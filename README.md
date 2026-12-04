@@ -11,6 +11,7 @@ Siedem trybów na lewitującej platformie, jeden w Twoim pokoju i jeden w okopie
 - **Kostucha** (`reaper.html`): horror w Mixed Reality na zeskanowanym pokoju. Z Twoich drzwi wychodzi kostucha i powoli idzie do Ciebie.
 - **Obrona okopów** (`trench.html`): stoisz w okopie ze swoją drużyną i odpierasz kolejne fale wroga; amunicja się kończy, a magazynki noszone są w kieszeniach.
 - **Godzilla** (`godzilla.html`): jesteś potworem wysokości ok. 95 m i rozbijasz miasto, a budynki rozpadają się stopniowo, zależnie od siły i miejsca uderzenia.
+- **Bitwa na orbicie** (`space.html`): dwie floty nad planetą — krążowniki wypuszczają myśliwce; oglądasz z zewnątrz albo pilotujesz myśliwiec z kokpitu.
 
 Między trybami przełączasz się przyciskiem na stronie albo w menu w VR.
 
@@ -570,6 +571,29 @@ miasto, a po nokaucie wali się na budynki. Oddech atomowy i rzucone przedmioty 
 uderzyć mocniej), `F` (trzymaj) — oddech, `R` — ryk, `E` — chwyć / rzuć, `T` — ogon, `M` — zwolnione tempo,
 `1`–`3` — rozmiar, `Enter` — odbuduj miasto, `O` — menu.
 
+## Tryb: Bitwa na orbicie
+
+Nad planetą (oceany, kontynenty, chmury, światła miast po nocnej stronie, poświata atmosfery) stoją naprzeciw siebie
+dwa krążowniki: **Aurora** (jasny, czerwone lasery) i **Morok** (ciemny, z pierścieniami, zielone lasery); w menu można
+wybrać po dwa na stronę. Krążowniki ostrzeliwują się z ciężkich baterii, a ich wieżyczki strzelają do myśliwców wroga.
+Z hangarów co kilka sekund startują myśliwce (**Jaskółka** i **Kosa**): walczą w powietrzu (pościg z wyprzedzeniem,
+uniki, gdy ktoś siedzi im na ogonie, odejście po przelocie), a część z nich atakuje wieżyczki krążowników i odpala
+torpedy. Zniszczony krążownik eksploduje seriami, pęka na części, a po chwili jego miejsce zajmuje nowy, który
+wyskakuje z nadprzestrzeni.
+
+**Widz:** lecisz swobodnie (VR: lewa gałka, spust — szybciej, prawa — obrót i góra/dół; komputer: `WASD`, `Q`/`E`,
+`Shift`). `A` / `V` — kolejny punkt widzenia: panorama, przy jednym i drugim krążowniku, w środku walki i **za myśliwcem**.
+
+**Pilot** (menu → „Pilotuj: Aurora / Morok”, na komputerze `1`/`2`): przejmujesz najbliższy własny myśliwiec albo
+startujesz z hangaru. W kokpicie widać nos i skrzydła maszyny, ramę owiewki, drążek, przepustnicę i ekran z radarem,
+osłonami, kadłubem, ciągiem, torpedami i celem. Sterowanie VR: prawa gałka — drążek (pochylenie, przechył), lewa —
+odchylenie i ciąg; można też **chwycić drążek i przepustnicę** w kokpicie. Prawy spust — lasery (zbieżne ok. 300 m
+przed nosem, zielony celownik), lewy spust — torpeda (namierza cel trzymany przy osi ok. 1 s — sygnał dźwiękowy),
+`A` — następny cel. Ramka pokazuje cel, żółty romb — gdzie celować z wyprzedzeniem. Osłony odnawiają się po chwili
+bez trafień; trafienia w kadłub czerwienią obraz i wibrują kontrolerami. Po zestrzeleniu wracasz do trybu widza.
+W menu: „Wyśrodkuj kokpit” ustawia głowę w fotelu pilota. Komputer: mysz — drążek, `A`/`D` — przechył, `W`/`S` —
+ciąg, LPM/spacja — lasery, PPM — torpeda, `T` — cel, `X` — wyjście.
+
 ## Parametry URL
 - `?seed=42`: inny losowy teren (las, kolory, ukształtowanie).
 - `?shadows=0`: wyłącza cienie, jeśli brakuje płynności.
@@ -608,6 +632,7 @@ uderzyć mocniej), `F` (trzymaj) — oddech, `R` — ryk, `E` — chwyć / rzuć
   - Miejsce sądu z wagą, niebo i piekło (`judgement.js`).
   - Dźwięki proceduralne i przebieg sceny.
 - `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/kaiju.js` (ciało, ogon, oddech), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
+- `src/space/models.js` (krążowniki, myśliwce, kokpit), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, lasery, torpedy, wybuchy), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
 - `src/trench/world.js`, `src/trench/soldiers.js`, `src/trench/gear.js`, `src/trench/smoke.js` (zasłony dymne), `src/trench/audio.js`, `src/trench/main.js`: tryb Obrona okopów.
   - Mapa okopów na siatce 1 m (stanowiska, łączniki, ziemianka), teren z lejami i drutem, linia wzroku i A*.
   - Żołnierze z części instancjonowanych, AI natarcia, walki w okopie i zaopatrzenia.

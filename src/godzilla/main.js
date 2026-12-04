@@ -154,7 +154,7 @@ class Menu extends CanvasPanel {
     btn(30, y, 660, 62, '↻ Odbuduj miasto', 'reset', '#2a5a3a'); y += 76;
     btn(30, y, 660, 58, `Rozmiar: ${o.size}`, 'size', '#3a3a5a'); y += 72;
     btn(30, y, 320, 58, o.slow ? 'Zwolnione tempo: WŁ.' : 'Zwolnione tempo: wył.', 'slow', '#4a3a2a'); btn(370, y, 320, 58, o.fight ? '🥊 Walka: zakończ' : '🥊 Walka z robotem', 'fight', '#7a2a1a'); y += 72;
-    btn(30, y, 210, 56, 'Okopy', 'mode:trench.html', '#2a3a5a'); btn(255, y, 210, 56, 'Bitwa średniow.', 'mode:medieval.html', '#2a3a5a'); btn(480, y, 210, 56, 'Artyleria', 'mode:index.html', '#2a3a5a'); y += 70;
+    btn(30, y, 210, 56, 'Okopy', 'mode:trench.html', '#2a3a5a'); btn(255, y, 210, 56, 'Bitwa średniow.', 'mode:medieval.html', '#2a3a5a'); btn(480, y, 210, 56, 'Kosmos', 'mode:space.html', '#2a3a5a'); y += 70;
     btn(30, y, 660, 56, 'Zamknij menu', 'close'); y += 80;
     c.font = '21px system-ui'; c.fillStyle = '#eef6ff';
     ['Bij pazurami — siła zależy od szybkości ruchu ręki.', 'Chwyt (grip): wyrwij kawałek budynku / złap auto, puść = rzut.', 'Spust: oddech atomowy · A/X: ryk (pękają szyby).', 'Lewa gałka: chód · prawa: obrót · klik prawej gałki: ogon.'].forEach((l, i) => c.fillText(l, 30, y + i * 28));

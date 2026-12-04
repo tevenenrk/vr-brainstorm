@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bitwa na orbicie VR</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; color: #e6ecff; }
+    #app canvas { display: block; }
+    #panel { position: fixed; left: 16px; top: 16px; max-width: 430px; background: rgba(8, 12, 28, 0.88); border: 1px solid rgba(120, 150, 255, 0.4); border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+    #panel h1 { margin: 0 0 6px; font-size: 20px; color: #eef2ff; }
+    #panel p { margin: 6px 0; font-size: 13px; line-height: 1.45; color: #c0cae6; }
+    .btns { display: flex; gap: 8px; margin: 12px 0 6px; flex-wrap: wrap; }
+    button, a.btn { font: 600 15px system-ui, sans-serif; padding: 10px 14px; border-radius: 10px; border: 0; background: #7a9aff; color: #06102a; cursor: pointer; text-decoration: none; }
+    button.alt, a.btn.alt { background: #d0d8ee; color: #101a33; }
+    button:disabled { background: #2a3248; color: #7a86a0; cursor: not-allowed; }
+    #xr-note { color: #ffcf8a; min-height: 1em; }
+    kbd { background: #1e2a48; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+    #hud { position: fixed; right: 16px; top: 16px; }
+    #hud canvas { width: 320px; height: auto; display: block; }
+    #msg { position: fixed; left: 0; right: 0; top: 20%; text-align: center; font: bold 28px system-ui, sans-serif; text-shadow: 0 2px 8px #000; pointer-events: none; }
+    #cross { position: fixed; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: rgba(255,255,255,0.6); pointer-events: none; }
+    #menu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; background: rgba(8, 12, 28, 0.94); border: 1px solid rgba(120, 150, 255, 0.5); border-radius: 14px; padding: 18px 22px; }
+    #menu button { display: block; width: 260px; margin: 8px 0; }
+    body.in-xr #panel, body.in-xr #hud, body.in-xr #msg, body.in-xr #cross, body.in-xr #menu { display: none !important; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="panel">
+    <h1>Bitwa na orbicie</h1>
+    <p>Nad planetą starły się dwie floty. Krążownik <b>Aurora</b> (czerwone lasery) i krążownik <b>Morok</b> (zielone lasery) ostrzeliwują się z ciężkich baterii, a z ich hangarów bez przerwy startują myśliwce, które walczą ze sobą i atakują wieżyczki wroga. Oglądaj bitwę z zewnątrz albo wskocz do kokpitu myśliwca.</p>
+    <div class="btns">
+      <button id="btn-vr">Wejdź w VR</button>
+      <button id="btn-start" class="alt">Graj na komputerze</button>
+      <a class="btn alt" href="godzilla.html">Godzilla</a>
+      <a class="btn alt" href="trench.html">Okopy</a>
+      <a class="btn alt" href="index.html">Artyleria</a>
+    </div>
+    <p id="xr-note"></p>
+    <p><b>VR — widz:</b> lewa gałka — lot (spust — szybciej), prawa — obrót i góra/dół, <kbd>A</kbd> — kolejny punkt widzenia (m.in. „za myśliwcem”), <kbd>Y</kbd>/<kbd>B</kbd> — menu (pilotuj Aurorę lub Moroka, liczba krążowników, zwolnione tempo).</p>
+    <p><b>VR — pilot:</b> prawa gałka — drążek (pochylenie, przechył), lewa — odchylenie i ciąg; możesz też chwycić drążek (prawa dłoń) i przepustnicę (lewa) w kokpicie. Prawy spust — lasery, lewy spust — torpeda (namierza cel trzymany na osi przez ok. 1 s), <kbd>A</kbd> — następny cel. Żółty romb pokazuje, gdzie celować z wyprzedzeniem.</p>
+    <p><b>Komputer:</b> widz: <kbd>WASD</kbd> + <kbd>Q</kbd>/<kbd>E</kbd> (<kbd>Shift</kbd> szybko), mysz, <kbd>V</kbd> — widok, <kbd>1</kbd>/<kbd>2</kbd> — pilotuj Aurorę/Moroka. Pilot: mysz — drążek, <kbd>A</kbd>/<kbd>D</kbd> — przechył, <kbd>W</kbd>/<kbd>S</kbd> — ciąg, LPM/spacja — lasery, PPM — torpeda, <kbd>T</kbd> — cel, <kbd>X</kbd> — wyjdź. <kbd>M</kbd> — zwolnione tempo, <kbd>R</kbd> — nowa bitwa, <kbd>O</kbd> — menu.</p>
+  </div>
+  <div id="hud"></div>
+  <div id="msg"></div>
+  <div id="cross"></div>
+  <div id="menu">
+    <button data-act="pilot:0">Pilotuj: Aurora (1)</button>
+    <button data-act="pilot:1">Pilotuj: Morok (2)</button>
+    <button data-act="observe">Tryb widza / widok (V)</button>
+    <button data-act="cruisers">Krążowniki: 1 / 2 na stronę</button>
+    <button data-act="restart">Nowa bitwa (R)</button>
+    <button data-act="mode:godzilla.html" class="alt">Godzilla</button>
+  </div>
+  <script type="module" src="./src/space/main.js"></script>
+</body>
+</html>
