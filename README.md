@@ -586,13 +586,15 @@ wyskakuje z nadprzestrzeni.
 
 **Pilot** (menu → „Pilotuj: Aurora / Morok”, na komputerze `1`/`2`): przejmujesz najbliższy własny myśliwiec albo
 startujesz z hangaru. W kokpicie widać nos i skrzydła maszyny, ramę owiewki, drążek, przepustnicę i ekran z radarem,
-osłonami, kadłubem, ciągiem, torpedami i celem. Sterowanie VR: prawa gałka — drążek (pochylenie, przechył), lewa —
-odchylenie i ciąg; można też **chwycić drążek i przepustnicę** w kokpicie. Prawy spust — lasery (zbieżne ok. 300 m
+osłonami, kadłubem, ciągiem, torpedami i celem. Sterowanie VR: **wyciągnij obie ręce przed siebie** — między dłońmi
+pojawia się kierownica. Statek leci tam, gdzie wskazują dłonie (góra/dół, lewo/prawo), a obrót dłoni jak kołem
+kierownicy obraca go wokół osi. Lewa gałka — przesuw w bok i w górę/dół, prawa gałka ↑/↓ — szybciej/wolniej
+(←/→ — dodatkowy przechył); można też **chwycić drążek i przepustnicę** w kokpicie. Prawy spust — szybka seria laserów (zbieżne ok. 300 m
 przed nosem, zielony celownik), lewy spust — torpeda (namierza cel trzymany przy osi ok. 1 s — sygnał dźwiękowy),
 `A` — następny cel. Ramka pokazuje cel, żółty romb — gdzie celować z wyprzedzeniem. Osłony odnawiają się po chwili
 bez trafień; trafienia w kadłub czerwienią obraz i wibrują kontrolerami. Po zestrzeleniu wracasz do trybu widza.
 W menu: „Wyśrodkuj kokpit” ustawia głowę w fotelu pilota. Komputer: mysz — drążek, `A`/`D` — przechył, `W`/`S` —
-ciąg, LPM/spacja — lasery, PPM — torpeda, `T` — cel, `X` — wyjście.
+ciąg, strzałki — przesuw, LPM/spacja — lasery, PPM — torpeda, `T` — cel, `X` — wyjście.
 
 ## Parametry URL
 - `?seed=42`: inny losowy teren (las, kolory, ukształtowanie).

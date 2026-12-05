@@ -145,7 +145,7 @@ class Menu extends CanvasPanel {
     btn(30, y, 210, 54, 'Godzilla', 'mode:godzilla.html', '#2a3448'); btn(255, y, 210, 54, 'Okopy', 'mode:trench.html', '#2a3448'); btn(480, y, 210, 54, 'Artyleria', 'mode:index.html', '#2a3448'); y += 68;
     btn(30, y, 660, 54, 'Zamknij menu', 'close'); y += 76;
     c.font = '20px system-ui'; c.fillStyle = '#eef3ff';
-    ['Kokpit: prawa gałka — pochylenie i przechył, lewa — odchylenie i ciąg.', 'Albo chwyć drążek (prawa) i przepustnicę (lewa) w kokpicie.', 'Prawy spust: lasery · lewy spust: torpeda (po namierzeniu) · A: następny cel.', 'Widz: lewa gałka — lot, prawa — obrót i góra/dół, spust — szybciej, A — widok.'].forEach((l, i) => c.fillText(l, 30, y + i * 28));
+    ['Kokpit: wyciągnij obie ręce — kierownica (wskaż kierunek, obróć = przechył).', 'Lewa gałka — przesuw w bok/góra-dół, prawa ↑↓ — ciąg (←→ przechył).', 'Prawy spust: lasery · lewy spust: torpeda (po namierzeniu) · A: następny cel.', 'Widz: lewa gałka — lot, prawa — obrót i góra/dół, spust — szybciej, A — widok.'].forEach((l, i) => c.fillText(l, 30, y + i * 28));
     this.tex.needsUpdate = true;
   }
 }
@@ -186,10 +186,56 @@ function grabControl(h) {
 }
 function cockpitQ(h) { return cockpitRoot.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(h.c.getWorldQuaternion(new THREE.Quaternion())); }
 
+// ---------- „kierownica”: obie ręce wyciągnięte przed siebie ----------
+// Kierunek, w który wskazują dłonie = gdzie leci statek (pochylenie / odchylenie),
+// przekręcenie dłoni jak koła kierownicy = przechył.
+const yoke = { on: false, p: 0, y: 0, r: 0, t: 0 };
+const yokeMesh = (() => {
+  const g = new THREE.Group(); g.visible = false; cockpitRoot.add(g);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false });
+  g.add(new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 8, 48), mat));
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(2, 0.06, 0.06), mat); g.add(bar);
+  const mark = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.22, 0.07), new THREE.MeshBasicMaterial({ color: 0xffd040, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false })); mark.position.y = 1; g.add(mark);
+  g.userData.mat = mat; return g;
+})();
+const YOKE_ON = 0.3, YOKE_OFF = 0.2;                     // jak daleko przed głową muszą być dłonie (m)
+const curve = (x, full, dead) => { const a = Math.max(0, Math.abs(x) - dead) / (full - dead); return Math.sign(x) * Math.min(1, a) ** 1.25; };
+function updateYoke(dt) {
+  const L = handBy('left'), R = handBy('right');
+  const ok = state.mode === 'pilot' && !menu.mesh.visible && L?.source && R?.source && !L.hold && !R.hold;
+  let on = false;
+  if (ok) {
+    const inv = cockpitRoot.matrixWorld.clone().invert();
+    const head = camera.getWorldPosition(V()).applyMatrix4(inv);
+    const pl = handInCockpit(L), pr = handInCockpit(R);
+    const reach = Math.min(head.z - pl.z, head.z - pr.z), span = pr.x - pl.x;
+    on = reach > (yoke.on ? YOKE_OFF : YOKE_ON) && span > 0.12 && span < 1.1;
+    if (on) {
+      // średni kierunek wskazywania obu kontrolerów (w układzie kokpitu)
+      const d = V().set(0, 0, -1).applyQuaternion(cockpitQ(L)).add(V().set(0, 0, -1).applyQuaternion(cockpitQ(R))).normalize();
+      const elev = Math.atan2(d.y, Math.hypot(d.x, d.z)), azim = Math.atan2(d.x, -d.z);
+      const ax = pr.clone().sub(pl), turn = Math.atan2(ax.y, ax.x);          // >0: prawa dłoń wyżej
+      const k = 1 - Math.exp(-dt * 14);
+      yoke.p += (curve(elev, 0.5, 0.06) - yoke.p) * k;
+      yoke.y += (curve(azim, 0.5, 0.06) - yoke.y) * k;
+      yoke.r += (curve(-turn, 0.65, 0.07) - yoke.r) * k;
+      // widoczne koło między dłońmi
+      const mid = pl.clone().add(pr).multiplyScalar(0.5), xA = ax.clone().normalize();
+      const zA = d.clone().negate().addScaledVector(xA, d.dot(xA)).normalize(), yA = V().crossVectors(zA, xA);
+      yokeMesh.position.copy(mid); yokeMesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, yA, zA));
+      yokeMesh.scale.setScalar(Math.max(0.1, ax.length() / 2));
+      if (!yoke.on) { pulse(L, 0.4, 40); pulse(R, 0.4, 40); if (!yoke.told) { yoke.told = true; msg('Kierownica: wskazuj dłońmi kierunek, obracaj jak kołem', 2.5); } }
+    }
+  }
+  if (!on) { yoke.p = yoke.y = yoke.r = 0; }
+  yoke.on = on; yokeMesh.visible = on;
+}
+
 // ---------- tryby: widz / pilot ----------
 function setObserver(at, lookAt) {
   state.mode = 'observe'; state.chase = null;
-  if (battle.player) { battle.player.player = false; battle.player.hp = 28; battle.player = null; }
+  if (battle.player) { battle.player.player = false; battle.player.hp = 28; battle.player.strafe.x = battle.player.strafe.y = 0; battle.player = null; }
+  yokeMesh.visible = false; yoke.on = false;
   cockpits.forEach((c) => { c.g.visible = false; }); dash.mesh.visible = false;
   scene.attach(rig);
   rig.position.copy(at || V().set(2200, 700, 300)); rig.quaternion.identity();
@@ -334,14 +380,17 @@ function toggleMenu() {
 // ---------- wejście VR ----------
 function pollXR(dt) {
   const f = battle.player;
-  let pitch = 0, roll = 0, yaw = 0;
+  let pitch = 0, roll = 0, yaw = 0; const strafe = { x: 0, y: 0 };
+  updateYoke(dt);
+  if (yoke.on) { pitch += yoke.p; yaw += yoke.y; roll += yoke.r; }
   for (const h of hands) {
     const gp = h.source?.gamepad; if (!gp) continue;
     const pr = gp.buttons.map((b) => b.pressed), down = (i) => pr[i] && !h.prev[i];
     const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0, dz = (v) => (Math.abs(v) < 0.12 ? 0 : v);
     if (state.mode === 'pilot' && f) {
-      if (h.hand === 'right') { pitch += dz(ay); roll += dz(ax); if (down(4)) pickTarget(true); }
-      else { yaw += dz(ax); state.throttle = clamp(state.throttle - dz(ay) * dt * 0.8, 0, 1); }
+      // prawa gałka: przód/tył — szybciej/wolniej (←/→ — dodatkowy przechył); lewa gałka: przesuw w bok i góra/dół
+      if (h.hand === 'right') { state.throttle = clamp(state.throttle - dz(ay) * dt * 0.9, 0, 1); roll += dz(ax) * 0.8; if (down(4)) pickTarget(true); }
+      else { strafe.x = dz(ax); strafe.y = -dz(ay); }
       // fizyczne sterowanie
       if (h.hold === 'stick') { const rel = h.q0.clone().invert().multiply(cockpitQ(h)), e = new THREE.Euler().setFromQuaternion(rel, 'XYZ'); pitch += clamp(e.x / 0.45); roll += clamp(-e.z / 0.45); yaw += clamp(-e.y / 0.5); }
       if (h.hold === 'throttle') { const p = handInCockpit(h); state.throttle = clamp(h.t0 + (h.p0.z - p.z) / 0.2, 0, 1); }
@@ -364,7 +413,7 @@ function pollXR(dt) {
     h.prev = pr;
   }
   if (state.mode === 'pilot' && f) {
-    f.ctrl.p = clamp(pitch); f.ctrl.r = clamp(roll); f.ctrl.y = clamp(yaw); f.throttle = state.throttle;
+    f.ctrl.p = clamp(pitch); f.ctrl.r = clamp(roll); f.ctrl.y = clamp(yaw); f.throttle = state.throttle; f.strafe.x = strafe.x; f.strafe.y = strafe.y;
     const r = handBy('right'); f.fire = !!(r && r.trigger && !r.blockFire && !menu.mesh.visible);
   }
 }
@@ -402,6 +451,7 @@ function updateDesktop(dt) {
     if (keys.has('KeyW')) state.throttle = clamp(state.throttle + dt * 0.6, 0, 1);
     if (keys.has('KeyS')) state.throttle = clamp(state.throttle - dt * 0.6, 0, 1);
     f.throttle = state.throttle; f.fire = mouse.down || keys.has('Space');
+    f.strafe.x = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0); f.strafe.y = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
     const sh = state.shake; camera.rotation.set((Math.random() - 0.5) * sh * 0.02, (Math.random() - 0.5) * sh * 0.02, 0);
     document.getElementById('cross').style.display = 'none';
   } else {
@@ -470,8 +520,8 @@ function updateHud(xr) {
     { text: `Morok: ${n(1)} myśl. · krążownik ${crTxt(1)}`, col: '#a8f0b0' },
     { text: `Zestrzelenia: A ${battle.kills[0]} · M ${battle.kills[1]}`, col: '#e8f0ff' },
     { text: state.mode === 'pilot' && f ? `Ty: kadłub ${Math.round(f.hp)} · osłony ${Math.round(f.shield)}` : 'Tryb widza', col: '#ffe8a0' },
-  ], hints: xr ? (state.mode === 'pilot' ? ['Prawa gałka: drążek · lewa: ster i ciąg', 'Prawy spust: lasery · lewy: torpeda · A: cel'] : ['Lewa gałka: lot · prawa: obrót, góra/dół', 'Spust: szybciej · A: punkt widzenia · Y/B: menu'])
-    : (state.mode === 'pilot' ? ['Mysz: drążek · A/D przechył · W/S ciąg', 'LPM/spacja lasery · PPM torpeda · T cel · X wyjdź'] : ['WASD/QE lot (Shift szybko) · V widok', '1 / 2: pilotuj Aurorę / Moroka · O menu']) });
+  ], hints: xr ? (state.mode === 'pilot' ? ['Ręce przed siebie = kierownica · L gałka: przesuw', 'P gałka ↑↓: ciąg · P spust: lasery · L: torpeda'] : ['Lewa gałka: lot · prawa: obrót, góra/dół', 'Spust: szybciej · A: punkt widzenia · Y/B: menu'])
+    : (state.mode === 'pilot' ? ['Mysz: drążek · A/D przechył · W/S ciąg · strzałki przesuw', 'LPM/spacja lasery · PPM torpeda · T cel · X wyjdź'] : ['WASD/QE lot (Shift szybko) · V widok', '1 / 2: pilotuj Aurorę / Moroka · O menu']) });
   banner.mesh.visible = xr; banner.draw(state.msgT > 0 ? state.msg : '');
   const dm = document.getElementById('msg'); dm.textContent = state.msgT > 0 ? state.msg : '';
   menu.draw({ mode: state.mode, n: battle.nCruisers, slow: state.slow });
@@ -521,4 +571,4 @@ async function startXR() {
   b.disabled = !vr; if (!vr) note.textContent = 'Brak gogli VR — gra na komputerze (mysz + klawiatura).';
 })();
 
-window.__space = { battle, state, pilot, setObserver, nextView, camera, rig, scene, THREE, look, keys, mouse, frame, pickTarget, fireTorpedo, cockpitRoot };
+window.__space = { yoke, updateYoke, hands, battle, state, pilot, setObserver, nextView, camera, rig, scene, THREE, look, keys, mouse, frame, pickTarget, fireTorpedo, cockpitRoot };

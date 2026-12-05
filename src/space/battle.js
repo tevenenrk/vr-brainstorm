@@ -9,6 +9,7 @@ export const LASER_COL = [0xff3a2a, 0x40ff50];          // strona A: czerwone, s
 export const SIDE_NAME = ['Aurora', 'Morok'];
 const FV = 920, TV = 700, HV = 430;                      // prędkości: laser myśliwca, wieżyczki, baterii
 const RATES = { p: 1.75, y: 0.95, r: 2.9 };
+const STRAFE_V = 55;                                    // m/s przesuwu bocznego gracza
 
 // ---------- efekty: kule ognia (billboardy), odłamki, błysk ----------
 class Fx {
@@ -160,7 +161,7 @@ export class Battle {
   // ---------- myśliwce ----------
   spawnFighter(side, pos, q, player = false) {
     const f = { side, pos: pos.clone(), q: q.clone(), speed: 120, throttle: 0.7, ctrl: { p: 0, y: 0, r: 0 }, hp: player ? 100 : 28, shield: player ? 60 : 0, maxShield: 60, shieldT: 0,
-      cd: 0, gun: 0, alive: true, player, vel: V(), fwd: V(), ai: { mode: 'launch', t: 0, target: null, retarget: 0, role: Math.random() < 0.3 ? 'bomber' : 'fighter', torp: 1 }, fire: false, torps: player ? 6 : 0 };
+      cd: 0, gun: 0, alive: true, player, vel: V(), fwd: V(), ai: { mode: 'launch', t: 0, target: null, retarget: 0, role: Math.random() < 0.3 ? 'bomber' : 'fighter', torp: 1 }, fire: false, torps: player ? 6 : 0, strafe: { x: 0, y: 0 }, slide: V() };
     this.fighters.push(f);
     return f;
   }
@@ -181,7 +182,7 @@ export class Battle {
   }
   fighterFire(f) {
     if (f.cd > 0) return;
-    f.cd = f.player ? 0.13 : 0.16;
+    f.cd = f.player ? 0.065 : 0.16;               // gracz: szybsza seria (dwa działa na zmianę ≈ 15 strz./s)
     const G = FIGHTER[f.side].guns[f.gun]; f.gun = 1 - f.gun;
     const p = V().fromArray(G).applyQuaternion(f.q).add(f.pos);
     const d = V().set(0, 0, -1).applyQuaternion(f.q);
@@ -299,12 +300,16 @@ export class Battle {
   }
   fly(f, dt) {
     const c = f.ctrl;
-    _e.set(c.p * RATES.p * dt, -c.y * RATES.y * dt, -c.r * RATES.r * dt, 'XYZ');
+    _e.set(c.p * RATES.p * dt, -c.y * RATES.y * (f.player ? 1.5 : 1) * dt, -c.r * RATES.r * dt, 'XYZ');
     f.q.multiply(_q.setFromEuler(_e)).normalize();
     const want = 70 + f.throttle * 160;
     f.speed += Math.max(-70 * dt, Math.min(70 * dt, want - f.speed));
     f.fwd.set(0, 0, -1).applyQuaternion(f.q);
     f.vel.copy(f.fwd).multiplyScalar(f.speed);
+    // przesuw boczny / pionowy (silniczki manewrowe, tylko gracz)
+    const k = 1 - Math.exp(-dt * 4);
+    f.slide.x += (f.strafe.x * STRAFE_V - f.slide.x) * k; f.slide.y += (f.strafe.y * STRAFE_V - f.slide.y) * k;
+    if (f.slide.x || f.slide.y) f.vel.add(_s.set(f.slide.x, f.slide.y, 0).applyQuaternion(f.q));
     f.pos.addScaledVector(f.vel, dt);
   }
   // ---------- krok symulacji ----------
