@@ -25,13 +25,30 @@ function taper(w0, h0, w1, h1, z0, z1, x, y, col, dy1 = 0) {
 }
 function rng(seed) { let a = seed; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 // „drobnica” na kadłubie: małe bloki na powierzchni prostopadłościanu
-function greebles(R, n, x0, x1, y, z0, z1, col, up = 1, size = 1) {
+function greebles(R, n, x0, x1, y, z0, z1, col, up = 1, size = 1, skip = null) {
   const out = [];
   for (let k = 0; k < n; k++) {
     const w = (3 + R() * 10) * size, h = (2 + R() * 6) * size, d = (3 + R() * 14) * size;
-    out.push(box(w, h, d, x0 + R() * (x1 - x0), y + up * h / 2, z0 + R() * (z1 - z0), col.map((c) => c * (0.8 + R() * 0.3))));
+    const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0), cm = col.map((c) => c * (0.8 + R() * 0.3));
+    if (skip && Math.hypot(x - skip[0], z - skip[1]) < skip[2]) continue;
+    out.push(box(w, h, d, x, y + up * h / 2, z, cm));
   }
   return out;
+}
+// reaktor — słaby punkt: kopuła z pierścieniem i świecącym rdzeniem na wierzchu kadłuba
+const vcyl = (r0, r1, h, x, y, z, col, seg = 16) => tint(new THREE.CylinderGeometry(r0, r1, h, seg).translate(x, y, z), col);
+function reactorParts(x, y, z, col, dk) {
+  // y — podstawa kopuły; rdzeń na wysokości y + 7.5
+  const ring = tint(new THREE.TorusGeometry(4.4, 0.9, 8, 20).rotateX(Math.PI / 2).translate(x, y + 6.5, z), dk);
+  return [vcyl(9, 11, 3, x, y + 1.5, z, col), vcyl(6.5, 8.5, 3.5, x, y + 4.5, z, dk), ring,
+    ...[0, 1, 2, 3].map((k) => { const a = k * Math.PI / 2 + Math.PI / 4; return box(1.4, 1.6, 1.4, x + Math.cos(a) * 5.5, y + 6.6, z + Math.sin(a) * 5.5, col); })];
+}
+function reactorCore(x, y, z, hex) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 12), new THREE.MeshBasicMaterial({ color: hex, toneMapped: false }));
+  m.position.set(x, y + 7.6, z);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 12), new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  m.add(halo);
+  return m;
 }
 const HULL_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
 const glowMat = (hex) => new THREE.MeshBasicMaterial({ color: hex, toneMapped: false });
@@ -47,9 +64,9 @@ export function cruiserA() {
   ]);
   const mid = mergeGeometries([
     box(110, 60, 220, 0, 0, 0, W), box(126, 20, 200, 0, -8, 0, W2),
-    box(70, 8, 50, 0, -33, 0, DK),                                     // wylot hangaru
     box(4, 62, 220, -56, 0, 0, RED), box(4, 62, 220, 56, 0, 0, RED),
-    ...greebles(R, 70, -50, 50, 30, -105, 105, W2), ...greebles(R, 40, -50, 50, -30, -105, 105, W2, -1),
+    ...greebles(R, 70, -50, 50, 30, -105, 105, W2, 1, 1, [0, 20, 16]), ...greebles(R, 40, -50, 50, -30, -105, 105, W2, -1, 1, [0, 0, 60]),
+    ...reactorParts(0, 30, 20, W2, DK),
   ]);
   const rear = mergeGeometries([
     box(130, 70, 160, 0, 0, 190, W), box(40, 46, 60, 0, 52, 130, W2), box(56, 14, 30, 0, 78, 120, W),   // mostek
@@ -65,12 +82,12 @@ export function cruiserA() {
   const eng = glowMat(0x7ac8ff);
   for (const [x, r] of [[-40, 18], [40, 18], [0, 24]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20), eng); m.position.set(x, 0, 295.5); lights.add(m); }
   for (let k = 0; k < 40; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 0.4), win); const s = R() < 0.5 ? -1 : 1; m.position.set(s * 63.4, -10 + R() * 22, -95 + R() * 190); m.rotation.y = Math.PI / 2; lights.add(m); }
+  const core = reactorCore(0, 30, 20, 0x8ae0ff); lights.add(core);
   return {
-    group: g, parts, lights, length: 640,
-    boxes: [[0, 0, -225, 70, 34, 115], [0, 0, 0, 63, 34, 110], [0, 5, 190, 65, 46, 105]],     // [cx, cy, cz, hx, hy, hz]
+    group: g, parts, lights, length: 640, core, reactor: [0, 37.6, 20], podY: -55,
+    boxes: [[0, 0, -225, 70, 34, 115], [0, 2, 0, 63, 32, 110], [0, 5, 190, 65, 46, 105]],     // [cx, cy, cz, hx, hy, hz]
     turrets: [[-35, 32, -60], [35, 32, -60], [-35, 32, 60], [35, 32, 60], [0, 32, -150], [-40, -32, 40], [40, -32, 40], [-50, 37, 200], [50, 37, 200], [0, -36, 200]],
     battery: [[-25, 22, -200], [25, 22, -200]],
-    hangar: { p: [0, -38, 0], dir: [0, -0.6, -1] },
     engines: [[-40, 0, 300], [40, 0, 300], [0, 0, 300]],
   };
 }
@@ -88,8 +105,9 @@ export function cruiserB() {
     cyl(40, 40, 300, 0, 0, 0, G, 16),
     ...[-90, 0, 90].map((z) => cyl(78, 78, 34, 0, 0, z, G2, 20)),
     ...[-90, 0, 90].map((z) => cyl(80, 80, 6, 0, 0, z, RED, 20)),
-    box(60, 10, 40, 0, -80, 0, DK),
-    ...greebles(R, 60, -30, 30, 38, -140, 140, G2), ...greebles(R, 40, -30, 30, -38, -140, 140, G2, -1),
+    box(30, 40, 120, 0, -60, 0, G2), box(34, 4, 124, 0, -78, 0, DK),                  // pylon hangaru
+    ...greebles(R, 60, -30, 30, 38, -140, 140, G2, 1, 1, [0, -45, 16]), ...greebles(R, 40, -30, 30, -38, -140, 140, G2, -1, 1, [0, 0, 75]),
+    ...reactorParts(0, 37, -45, G2, DK),
   ]);
   const rear = mergeGeometries([
     box(130, 86, 110, 0, 0, 200, G), box(16, 90, 70, 0, 80, 170, G2), box(40, 26, 40, 0, 128, 160, G),     // płetwa z mostkiem
@@ -103,12 +121,12 @@ export function cruiserB() {
   for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 0.5), win); m.position.set(-15 + k * 5, 132, 139.6); lights.add(m); }
   for (const [x, y] of [[-36, -22], [36, -22], [-36, 22], [36, 22]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(16, 18), eng); m.position.set(x, y, 277.5); lights.add(m); }
   for (let k = 0; k < 36; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 0.4), win); const a = R() * Math.PI * 2, z = [-90, 0, 90][(R() * 3) | 0]; m.position.set(Math.cos(a) * 78.6, Math.sin(a) * 78.6, z + (R() - 0.5) * 26); m.lookAt(0, 0, m.position.z); m.rotateY(Math.PI); lights.add(m); }
+  const core = reactorCore(0, 37, -45, 0xffa050); lights.add(core);
   return {
-    group: g, parts, lights, length: 620,
-    boxes: [[0, 0, -250, 60, 20, 95], [0, 0, 0, 78, 78, 150], [0, 10, 200, 66, 60, 60]],
+    group: g, parts, lights, length: 620, core, reactor: [0, 44.6, -45], podY: -105,
+    boxes: [[0, 0, -250, 60, 20, 95], [0, 0, 0, 40, 40, 150], [0, 0, -90, 78, 78, 17], [0, 0, 0, 78, 78, 17], [0, 0, 90, 78, 78, 17], [0, 10, 200, 66, 60, 60], [0, -60, 0, 15, 20, 60]],
     turrets: [[0, 80, -90], [0, 80, 90], [0, -80, 90], [-80, 0, -90], [80, 0, -90], [-80, 0, 90], [80, 0, 90], [0, 80, 0], [-46, 19, -280], [46, 19, -280]],
     battery: [[-46, 0, -345], [46, 0, -345]],
-    hangar: { p: [0, -88, 0], dir: [0, -0.6, -1] },
     engines: [[-36, -22, 280], [36, -22, 280], [-36, 22, 280], [36, 22, 280]],
   };
 }
@@ -149,4 +167,4 @@ export const FIGHTER = [
   { name: 'Jaskółka', guns: [[-5.3, 0, -2.4], [5.3, 0, -2.4]], engines: [[-1.3, 0, 5.6], [1.3, 0, 5.6]], glow: 0x8ad0ff, eye: [0, 0.95, -0.9] },
   { name: 'Kosa', guns: [[-0.8, -0.55, -5.6], [0.8, -0.55, -5.6]], engines: [[0, 0.2, 4.8], [-1.2, 0.15, 4.5], [1.2, 0.15, 4.5]], glow: 0xff7050, eye: [0, 1.0, -1.3] },
 ];
-export { HULL_MAT, glowMat, tint, box, cyl, taper, C };
+export { HULL_MAT, glowMat, tint, box, cyl, vcyl, taper, C, rng, greebles };

@@ -25,6 +25,15 @@ export class SpaceAudio {
       alarm: B(0.8, (t) => Math.sign(Math.sin(2 * Math.PI * (t < 0.4 ? 880 : 660) * t)) * 0.5 * Math.min(1, (0.8 - t) * 20)),
       warp: (() => { const n = lp(3000); return B(2.4, (t, s) => { const f = 60 + 2000 * Math.pow(t / 2.4, 3); s.p = (s.p || 0) + 2 * Math.PI * f / sr; return (Math.sin(s.p) * 0.6 + n() * 0.8) * Math.sin(Math.PI * t / 2.4); }); })(),
       launch: (() => { const n = lp(1200); return B(1.2, (t) => n() * 2 * Math.exp(-t * 2.5) * Math.min(1, t * 30)); })(),
+      warn: B(0.34, (t) => Math.sin(2 * Math.PI * (t < 0.15 ? 1150 : 860) * t) * (t % 0.17 < 0.13 ? 1 : 0) * 0.8),
+      missile: B(0.5, (t) => Math.sign(Math.sin(2 * Math.PI * 1900 * t)) * 0.35 * ((t * 12) % 1 < 0.55 ? 1 : 0)),
+      flare: (() => { const n = lp(4000); return B(0.9, (t) => n() * 1.5 * Math.exp(-t * 3) + Math.sin(2 * Math.PI * 300 * t) * Math.exp(-t * 30) * 0.8); })(),
+      pistol: sweep(2600, 500, 0.18, 18, 0.4),
+      zap: sweep(1500, 300, 0.2, 14, 0.6),
+      button: B(0.2, (t) => Math.sin(2 * Math.PI * 900 * t) * Math.exp(-t * 25) + Math.sin(2 * Math.PI * 1350 * t) * Math.exp(-t * 20) * (t > 0.08 ? 1 : 0)),
+      klaxon: B(1.2, (t) => (Math.sign(Math.sin(2 * Math.PI * 420 * t)) * 0.4 + Math.sin(2 * Math.PI * 630 * t) * 0.3) * Math.min(1, t * 30) * Math.min(1, (1.2 - t) * 6) * (t < 0.55 || t > 0.65 ? 1 : 0)),
+      step: (() => { const n = lp(600); return B(0.12, (t) => n() * 2 * Math.exp(-t * 50)); })(),
+      land: (() => { const n = lp(800); return B(1.6, (t, s) => { s.p = (s.p || 0) + 2 * Math.PI * (180 - 80 * t) / sr; return (n() * 1.2 + Math.sin(s.p) * 0.4) * Math.sin(Math.PI * t / 1.6); }); })(),
     };
     this.pool = [];
     for (let i = 0; i < 28; i++) { const a = new THREE.PositionalAudio(this.listener); a.setDistanceModel('inverse'); a.setRolloffFactor(1); scene.add(a); this.pool.push(a); }

@@ -25,9 +25,10 @@ export class Backdrop {
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); sg.setAttribute('color', new THREE.BufferAttribute(col, 3));
     this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, depthWrite: false, depthTest: false, fog: false, toneMapped: false }));
     this.stars.renderOrder = -100; this.stars.frustumCulled = false; this.group.add(this.stars);
+    // tło rysowane w przebiegu nieprzezroczystym (przed kadłubami i wnętrzami), mieszanie addytywne nadal działa
     // mgławica: duża sfera z miękkim kolorowym szumem
     this.nebula = new THREE.Mesh(new THREE.SphereGeometry(9500, 32, 16), new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, depthTest: false, transparent: true, blending: THREE.AdditiveBlending,
+      side: THREE.BackSide, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: NOISE + `varying vec3 vP; void main(){ float a = fbm(vP * 3.0), b = fbm(vP * 6.0 + 4.0);
         float m = smoothstep(0.5, 0.8, a) * exp(-pow(vP.y - 0.3 * vP.x, 2.0) * 6.0);
@@ -39,7 +40,7 @@ export class Backdrop {
     const c = cv.getContext('2d'), g = c.createRadialGradient(128, 128, 0, 128, 128, 128);
     g.addColorStop(0, 'rgba(255,255,250,1)'); g.addColorStop(0.08, 'rgba(255,245,220,1)'); g.addColorStop(0.2, 'rgba(255,210,150,0.4)'); g.addColorStop(1, 'rgba(255,160,80,0)');
     c.fillStyle = g; c.fillRect(0, 0, 256, 256);
-    this.sun = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+    this.sun = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
     this.sun.scale.setScalar(1500); this.sun.renderOrder = -99; this.group.add(this.sun);
     // planeta: kontynenty, oceany, chmury, światła miast po nocnej stronie
     this.planetDir = new THREE.Vector3(0.2, -0.85, -0.35).normalize();
@@ -76,7 +77,7 @@ export class Backdrop {
     this.planet.renderOrder = -98; this.planet.frustumCulled = false; this.group.add(this.planet);
     // poświata atmosfery
     this.atmo = new THREE.Mesh(new THREE.SphereGeometry(6950, 64, 32), new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, depthTest: false, transparent: true, blending: THREE.AdditiveBlending,
+      side: THREE.BackSide, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
       uniforms: { sun: { value: this.sunDir } },
       vertexShader: 'varying vec3 vN; varying vec3 vW; void main(){ vN = normalize(mat3(modelMatrix) * normal); vW = (modelMatrix * vec4(position,1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }',
       fragmentShader: `uniform vec3 sun; varying vec3 vN; varying vec3 vW;

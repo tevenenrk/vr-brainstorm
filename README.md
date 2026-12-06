@@ -11,7 +11,7 @@ Siedem trybów na lewitującej platformie, jeden w Twoim pokoju i jeden w okopie
 - **Kostucha** (`reaper.html`): horror w Mixed Reality na zeskanowanym pokoju. Z Twoich drzwi wychodzi kostucha i powoli idzie do Ciebie.
 - **Obrona okopów** (`trench.html`): stoisz w okopie ze swoją drużyną i odpierasz kolejne fale wroga; amunicja się kończy, a magazynki noszone są w kieszeniach.
 - **Godzilla** (`godzilla.html`): jesteś potworem wysokości ok. 95 m i rozbijasz miasto, a budynki rozpadają się stopniowo, zależnie od siły i miejsca uderzenia.
-- **Bitwa na orbicie** (`space.html`): dwie floty nad planetą — krążowniki wypuszczają myśliwce; oglądasz z zewnątrz albo pilotujesz myśliwiec z kokpitu.
+- **Bitwa na orbicie** (`space.html`): dwie floty nad planetą — krążowniki wypuszczają myśliwce; oglądasz z zewnątrz, pilotujesz myśliwiec z kokpitu (start z hangaru, znaczniki, flary, reaktor jako słaby punkt) albo jako żołnierz z oddziałem robisz abordaż krążownika wroga i odpalasz jego autodestrukcję.
 
 Między trybami przełączasz się przyciskiem na stronie albo w menu w VR.
 
@@ -584,17 +584,62 @@ wyskakuje z nadprzestrzeni.
 **Widz:** lecisz swobodnie (VR: lewa gałka, spust — szybciej, prawa — obrót i góra/dół; komputer: `WASD`, `Q`/`E`,
 `Shift`). `A` / `V` — kolejny punkt widzenia: panorama, przy jednym i drugim krążowniku, w środku walki i **za myśliwcem**.
 
-**Pilot** (menu → „Pilotuj: Aurora / Morok”, na komputerze `1`/`2`): przejmujesz najbliższy własny myśliwiec albo
-startujesz z hangaru. W kokpicie widać nos i skrzydła maszyny, ramę owiewki, drążek, przepustnicę i ekran z radarem,
-osłonami, kadłubem, ciągiem, torpedami i celem. Sterowanie VR: **wyciągnij obie ręce przed siebie** — między dłońmi
-pojawia się kierownica. Statek leci tam, gdzie wskazują dłonie (góra/dół, lewo/prawo), a obrót dłoni jak kołem
-kierownicy obraca go wokół osi. Lewa gałka — przesuw w bok i w górę/dół, prawa gałka ↑/↓ — szybciej/wolniej
-(←/→ — dodatkowy przechył); można też **chwycić drążek i przepustnicę** w kokpicie. Prawy spust — szybka seria laserów (zbieżne ok. 300 m
-przed nosem, zielony celownik), lewy spust — torpeda (namierza cel trzymany przy osi ok. 1 s — sygnał dźwiękowy),
-`A` — następny cel. Ramka pokazuje cel, żółty romb — gdzie celować z wyprzedzeniem. Osłony odnawiają się po chwili
-bez trafień; trafienia w kadłub czerwienią obraz i wibrują kontrolerami. Po zestrzeleniu wracasz do trybu widza.
-W menu: „Wyśrodkuj kokpit” ustawia głowę w fotelu pilota. Komputer: mysz — drążek, `A`/`D` — przechył, `W`/`S` —
-ciąg, strzałki — przesuw, LPM/spacja — lasery, PPM — torpeda, `T` — cel, `X` — wyjście.
+**Hangar i start:** każdy krążownik ma pod spodem duży **hangar** — otwarty w stronę kosmosu, z polem siłowym
+w wylocie i sztuczną grawitacją w środku. Po hangarze chodzą żołnierze obsługi, stoją zaparkowane myśliwce, skrzynie
+i konsole. Z tylnej ściany prowadzi korytarz do **centrum dowodzenia** (ekran taktyczny, hologram, czerwony przycisk
+autodestrukcji pod żółtą osłoną, strażnicy).
+
+**Pilot** (menu → „Pilotuj: Aurora / Morok”, na komputerze `1`/`2`): zawsze zaczynasz zaparkowany w hangarze swojego
+krążownika; prawa gałka do przodu — start. W kokpicie widać nos i skrzydła maszyny, ramę owiewki, drążek, przepustnicę
+i niski ekran (radar, osłony, kadłub, ciąg, torpedy, flary, cel, oddział) — schowany nisko, żeby nie zasłaniał widoku.
+Sterowanie VR: **wyciągnij obie ręce przed siebie na wysokości barków** (mniej więcej na szerokość barków, trzymane
+równo przez ćwierć sekundy) — między dłońmi pojawia się kierownica; dłonie trzymane przy ciele jej nie włączają.
+Statek leci tam, gdzie wskazują dłonie, a obrót dłoni jak kołem obraca go wokół osi. Lewa gałka — przesuw w bok
+i w górę/dół, prawa gałka ↑/↓ — szybciej/wolniej (←/→ — dodatkowy przechył); można też **chwycić drążek
+i przepustnicę**. **Prędkość czuć**: obok kokpitu przelatuje kosmiczny pył — smugi wydłużają się z prędkością,
+przy przyspieszaniu kontrolery lekko wibrują, a przy dużej prędkości trzęsie obrazem. Prawy spust — szybka seria
+laserów, lewy spust — torpeda (namierza cel trzymany przy osi ok. 1 s), `A` — następny cel, **klik lewej gałki** —
+wybór celu wzrokiem (myśliwiec albo element krążownika, na który patrzysz). Po zestrzeleniu wracasz do trybu widza.
+
+**Znaczniki na polu bitwy** (menu „Znaczniki”): czerwone romby — wrogie myśliwce, niebieskie pierścienie —
+sojusznicze, zielone pierścienie z kropką — Twój oddział. Nad krążownikami pasek kadłuba, a z bliska paski życia
+każdego elementu: wieżyczek, baterii głównych i reaktora. Żółty celownik — **reaktor wroga**.
+
+**Ostrzeżenia i flary:** gdy wrogi myśliwiec trzyma Cię na celowniku, słychać przerywany sygnał, na ekranie pojawia
+się „NAMIERZA CIĘ”, a jego znacznik zmienia się w pulsujący czerwony romb. Torpeda lecąca w Ciebie — szybki pisk,
+czerwony krzyżyk na torpedzie i odległość na ekranie. `X` w locie — **flary**: wabiki, które w większości przypadków
+ściągają torpedę na siebie (12 salw).
+
+**Słaby punkt krążownika:** na grzbiecie każdego krążownika świeci rdzeń **reaktora** (kopuła z pierścieniem). Trafienie
+laserem w sam rdzeń, torpeda w reaktor albo zniszczenie reaktora powoduje wielki wybuch i natychmiastowy koniec krążownika.
+Elementy mają własne paski życia: wieżyczki, baterie główne (po zniszczeniu przestają strzelać) i reaktor.
+
+**Lądowanie i pieszo:** wleć do hangaru (swojego albo wroga) i wciśnij `X` — myśliwiec ląduje na wolnym stanowisku.
+Drugie `X` — wysiadasz z **pistoletem laserowym** w prawej dłoni (lewa gałka — chód, prawa — obrót skokowy, prawy
+spust — strzał; komputer: `WASD`, mysz, LPM). W hangarze wroga żołnierze strzelają do Ciebie (strzał w głowę — podwójne
+obrażenia, zdrowie odnawia się po chwili bez trafień). Przejdź korytarzem do centrum dowodzenia i **dotknij dłonią
+czerwonego przycisku** (albo wyceluj w niego i pociągnij spust; komputer `E`) — włącza się alarm, światła robią się
+czerwone, na całym krążowniku podnosi się alarm, a po **2 minutach** krążownik wybucha. Wróć do myśliwca (`X` przy
+zielonym znaczniku), pchnij gałkę i uciekaj — kto zostanie w środku, zginie razem z krążownikiem.
+
+**Tryb żołnierza** (menu → „Żołnierz: Aurora / Morok”, komputer `3`/`4`): nowa bitwa, Ty i Twój **oddział**
+(liczba ludzi w menu „Oddział”, 0–8) siedzicie w myśliwcach w swoim hangarze. Gdy wystartujesz, oddział startuje za
+Tobą i leci w szyku. **Klik prawej gałki** — panel rozkazów (wybór gałką, puszczenie — wykonanie; komputer `5`/`6`/`7`):
+- **Atakujcie mój cel** — cel zaznaczony kliknięciem lewej gałki (myśliwiec albo element krążownika),
+- **Osłaniajcie mnie** — lecą przy Tobie i atakują tych, którzy Cię gonią,
+- **Abordaż krążownika** — lecą do hangaru wroga (zaznaczonego albo najbliższego krążownika), lądują, wysiadają
+  i czekają; gdy wylądujesz tam też, idą za Tobą i strzelają do strażników. Jeśli wylądujesz w hangarze wroga przy
+  rozkazie osłony, oddział sam leci za Tobą.
+
+Pieszo panel rozkazów ma: „Do ataku!”, „Za mną”, „Czekajcie tutaj”. Gdy odlecisz z abordowanego krążownika,
+oddział wraca do maszyn i leci za Tobą.
+
+**Nieśmiertelność** (menu, komputer `K`): nic Cię nie niszczy (trafienia tylko migają osłoną, wybuch krążownika
+wyrzuca Cię w kosmos), torpedy i flary się nie kończą — do przećwiczenia wszystkiego, zanim zginiesz.
+
+W menu: „Wyśrodkuj kokpit” ustawia głowę w fotelu pilota. Komputer — pilot: mysz — drążek, `A`/`D` — przechył,
+`W`/`S` — ciąg, strzałki — przesuw, LPM/spacja — lasery, PPM — torpeda, `T` — następny cel, `Z`/środkowy przycisk —
+cel na środku ekranu, `F` — flary, `X` — lądowanie/wysiadanie, `B` — tryb widza.
 
 ## Parametry URL
 - `?seed=42`: inny losowy teren (las, kolory, ukształtowanie).
@@ -634,7 +679,7 @@ ciąg, strzałki — przesuw, LPM/spacja — lasery, PPM — torpeda, `T` — ce
   - Miejsce sądu z wagą, niebo i piekło (`judgement.js`).
   - Dźwięki proceduralne i przebieg sceny.
 - `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/kaiju.js` (ciało, ogon, oddech), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
-- `src/space/models.js` (krążowniki, myśliwce, kokpit), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, lasery, torpedy, wybuchy), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
+- `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, korytarz, centrum dowodzenia, nawigacja pieszo), `src/space/troops.js` (żołnierze, oddział, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
 - `src/trench/world.js`, `src/trench/soldiers.js`, `src/trench/gear.js`, `src/trench/smoke.js` (zasłony dymne), `src/trench/audio.js`, `src/trench/main.js`: tryb Obrona okopów.
   - Mapa okopów na siatce 1 m (stanowiska, łączniki, ziemianka), teren z lejami i drutem, linia wzroku i A*.
   - Żołnierze z części instancjonowanych, AI natarcia, walki w okopie i zaopatrzenia.

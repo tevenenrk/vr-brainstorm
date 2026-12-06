@@ -7,7 +7,7 @@
   <style>
     html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; color: #e6ecff; }
     #app canvas { display: block; }
-    #panel { position: fixed; left: 16px; top: 16px; max-width: 430px; background: rgba(8, 12, 28, 0.88); border: 1px solid rgba(120, 150, 255, 0.4); border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+    #panel { position: fixed; left: 16px; top: 16px; max-width: 470px; max-height: calc(100% - 32px); overflow-y: auto; background: rgba(8, 12, 28, 0.88); border: 1px solid rgba(120, 150, 255, 0.4); border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
     #panel h1 { margin: 0 0 6px; font-size: 20px; color: #eef2ff; }
     #panel p { margin: 6px 0; font-size: 13px; line-height: 1.45; color: #c0cae6; }
     .btns { display: flex; gap: 8px; margin: 12px 0 6px; flex-wrap: wrap; }
@@ -41,9 +41,11 @@
       <a class="btn alt" href="index.html">Artyleria</a>
     </div>
     <p id="xr-note"></p>
-    <p><b>VR — widz:</b> lewa gałka — lot (spust — szybciej), prawa — obrót i góra/dół, <kbd>A</kbd> — kolejny punkt widzenia (m.in. „za myśliwcem”), <kbd>Y</kbd>/<kbd>B</kbd> — menu (pilotuj Aurorę lub Moroka, liczba krążowników, zwolnione tempo).</p>
-    <p><b>VR — pilot:</b> <b>wyciągnij obie ręce przed siebie</b> — pojawia się kierownica: wskaż dłońmi kierunek, a statek tam skręca (góra/dół, lewo/prawo); obróć dłonie jak kołem — statek obraca się wokół osi. Lewa gałka — przesuw w bok i w górę/dół, prawa gałka ↑/↓ — szybciej/wolniej (←/→ — dodatkowy przechył). Można też chwycić drążek i przepustnicę w kokpicie. Prawy spust — lasery (szybka seria), lewy spust — torpeda (namierza cel trzymany na osi przez ok. 1 s), <kbd>A</kbd> — następny cel. Żółty romb pokazuje, gdzie celować z wyprzedzeniem.</p>
-    <p><b>Komputer:</b> widz: <kbd>WASD</kbd> + <kbd>Q</kbd>/<kbd>E</kbd> (<kbd>Shift</kbd> szybko), mysz, <kbd>V</kbd> — widok, <kbd>1</kbd>/<kbd>2</kbd> — pilotuj Aurorę/Moroka. Pilot: mysz — drążek, <kbd>A</kbd>/<kbd>D</kbd> — przechył, <kbd>W</kbd>/<kbd>S</kbd> — ciąg, strzałki — przesuw w bok i góra/dół, LPM/spacja — lasery, PPM — torpeda, <kbd>T</kbd> — cel, <kbd>X</kbd> — wyjdź. <kbd>M</kbd> — zwolnione tempo, <kbd>R</kbd> — nowa bitwa, <kbd>O</kbd> — menu.</p>
+    <p><b>Start:</b> zawsze ruszasz z <b>hangaru</b> swojego krążownika (sztuczna grawitacja za polem siłowym, po hangarze chodzą żołnierze). <b>Tryb żołnierza</b> — nowa bitwa, Ty i Twój oddział (liczba ludzi w menu) siedzicie w myśliwcach; po starcie lecą za Tobą. <b>Nieśmiertelność</b> w menu pozwala przećwiczyć wszystko bez ginięcia.</p>
+    <p><b>VR — pilot:</b> <b>wyciągnij obie ręce przed siebie</b> (na wysokości barków) — pojawia się kierownica: wskaż dłońmi kierunek, obróć jak kołem = obrót statku. Lewa gałka — przesuw w bok/góra-dół, prawa ↑/↓ — ciąg (w hangarze: ↑ = start). Prawy spust — lasery, lewy — torpeda (namierza cel trzymany na osi ~1 s), <kbd>A</kbd> — następny cel, <b>klik lewej gałki</b> — wybór celu wzrokiem (myśliwiec albo element krążownika), <kbd>X</kbd> — flary (gdy słyszysz ostrzeżenie o torpedzie), a w hangarze <kbd>X</kbd> — lądowanie i wysiadanie. <b>Klik prawej gałki</b> — rozkazy dla oddziału: atak na zaznaczony cel, osłona, abordaż krążownika wroga (wlatują do jego hangaru, wysiadają i idą z Tobą).</p>
+    <p><b>VR — pieszo:</b> lewa gałka — chód, prawa — obrót, prawy spust — pistolet laserowy, <kbd>X</kbd> przy swoim myśliwcu — wsiadanie. W krążowniku wroga przejdź z hangaru korytarzem do centrum dowodzenia i <b>dotknij czerwonego przycisku</b> — za 2 minuty krążownik wybuchnie. Na kadłubach krążowników świeci <b>reaktor</b> (żółty znacznik): trafienie w sam rdzeń albo torpeda w reaktor niszczy krążownik od razu.</p>
+    <p><b>VR — widz:</b> lewa gałka — lot (spust — szybciej), prawa — obrót i góra/dół, <kbd>A</kbd> — kolejny punkt widzenia (także hangary), <kbd>Y</kbd>/<kbd>B</kbd> — menu.</p>
+    <p><b>Komputer:</b> <kbd>1</kbd>/<kbd>2</kbd> — pilot, <kbd>3</kbd>/<kbd>4</kbd> — tryb żołnierza, <kbd>K</kbd> — nieśmiertelność, <kbd>B</kbd> — tryb widza. Pilot: mysz — drążek, <kbd>A</kbd>/<kbd>D</kbd> — przechył, <kbd>W</kbd>/<kbd>S</kbd> — ciąg, strzałki — przesuw, LPM/spacja — lasery, PPM — torpeda, <kbd>Z</kbd>/środkowy — cel na środku ekranu, <kbd>T</kbd> — następny cel, <kbd>F</kbd> — flary, <kbd>X</kbd> — lądowanie/wysiadanie, <kbd>5</kbd>/<kbd>6</kbd>/<kbd>7</kbd> — rozkazy (atak/osłona/abordaż). Pieszo: <kbd>WASD</kbd>, mysz, LPM — strzał, <kbd>E</kbd> — przycisk, <kbd>X</kbd> — wsiądź. Widz: <kbd>WASD</kbd>+<kbd>Q</kbd>/<kbd>E</kbd>, <kbd>V</kbd> — widok. <kbd>M</kbd> — zwolnione tempo, <kbd>R</kbd> — nowa bitwa, <kbd>O</kbd> — menu.</p>
   </div>
   <div id="hud"></div>
   <div id="msg"></div>
@@ -51,7 +53,12 @@
   <div id="menu">
     <button data-act="pilot:0">Pilotuj: Aurora (1)</button>
     <button data-act="pilot:1">Pilotuj: Morok (2)</button>
-    <button data-act="observe">Tryb widza / widok (V)</button>
+    <button data-act="soldier:0">Żołnierz: Aurora (3)</button>
+    <button data-act="soldier:1">Żołnierz: Morok (4)</button>
+    <button data-act="squadN">Oddział: +2 ludzi (0–8)</button>
+    <button data-act="god">Nieśmiertelność wł./wył. (K)</button>
+    <button data-act="marks">Znaczniki wł./wył.</button>
+    <button data-act="observe">Tryb widza / widok (B, V)</button>
     <button data-act="cruisers">Krążowniki: 1 / 2 na stronę</button>
     <button data-act="restart">Nowa bitwa (R)</button>
     <button data-act="mode:godzilla.html" class="alt">Godzilla</button>
