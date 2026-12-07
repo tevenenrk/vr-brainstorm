@@ -33,6 +33,14 @@ export class SpaceAudio {
       button: B(0.2, (t) => Math.sin(2 * Math.PI * 900 * t) * Math.exp(-t * 25) + Math.sin(2 * Math.PI * 1350 * t) * Math.exp(-t * 20) * (t > 0.08 ? 1 : 0)),
       klaxon: B(1.2, (t) => (Math.sign(Math.sin(2 * Math.PI * 420 * t)) * 0.4 + Math.sin(2 * Math.PI * 630 * t) * 0.3) * Math.min(1, t * 30) * Math.min(1, (1.2 - t) * 6) * (t < 0.55 || t > 0.65 ? 1 : 0)),
       step: (() => { const n = lp(600); return B(0.12, (t) => n() * 2 * Math.exp(-t * 50)); })(),
+      // miecz świetlny
+      hum: B(2, (t) => { const w = Math.sin(2 * Math.PI * 0.5 * t); return Math.sin(2 * Math.PI * 92 * t) * 0.55 + Math.sin(2 * Math.PI * 184.5 * t + w) * 0.3 + Math.sin(2 * Math.PI * 277 * t) * 0.1 + (Math.random() - 0.5) * 0.06; }),
+      swing: (() => { const n = lp(1400); return B(0.45, (t, s) => { const f = 150 + 260 * Math.sin(Math.PI * t / 0.45); s.p = (s.p || 0) + 2 * Math.PI * f / sr; return (Math.sin(s.p) * 0.7 + Math.sin(s.p * 2.02) * 0.3 + n() * 0.8) * Math.sin(Math.PI * t / 0.45); }); })(),
+      clash: (() => { const n = lp(6000); return B(0.7, (t, s) => { s.p = (s.p || 0) + 2 * Math.PI * (620 + Math.random() * 400) / sr; return (n() * 1.6 * Math.exp(-t * 9) + Math.sin(s.p) * 0.6 * Math.exp(-t * 5) + (Math.random() < 0.08 ? (Math.random() - 0.5) * 1.5 : 0) * Math.exp(-t * 6)); }); })(),
+      deflect: (() => { const n = lp(5000); return B(0.3, (t, s) => { s.p = (s.p || 0) + 2 * Math.PI * (1400 - 2200 * t) / sr; return Math.sin(s.p) * Math.exp(-t * 12) + n() * Math.exp(-t * 25); }); })(),
+      ignite: B(0.7, (t, s) => { const f = 60 + 220 * Math.min(1, t / 0.35); s.p = (s.p || 0) + 2 * Math.PI * f / sr; return (Math.sin(s.p) * 0.7 + Math.sin(s.p * 2.01) * 0.3 + (Math.random() - 0.5) * 0.4 * Math.exp(-t * 6)) * Math.min(1, t * 30) * Math.min(1, (0.7 - t) * 5); }),
+      retract: B(0.45, (t, s) => { const f = 260 - 210 * (t / 0.45); s.p = (s.p || 0) + 2 * Math.PI * f / sr; return (Math.sin(s.p) * 0.7 + Math.sin(s.p * 2.01) * 0.3) * Math.min(1, t * 40) * (1 - t / 0.45); }),
+      cut: (() => { const n = lp(3000); return B(0.6, (t, s) => { s.p = (s.p || 0) + 2 * Math.PI * (300 - 200 * t) / sr; return n() * 1.4 * Math.exp(-t * 6) + Math.sin(s.p) * 0.5 * Math.exp(-t * 4); }); })(),
       land: (() => { const n = lp(800); return B(1.6, (t, s) => { s.p = (s.p || 0) + 2 * Math.PI * (180 - 80 * t) / sr; return (n() * 1.2 + Math.sin(s.p) * 0.4) * Math.sin(Math.PI * t / 1.6); }); })(),
     };
     this.pool = [];

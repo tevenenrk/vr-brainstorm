@@ -7,6 +7,7 @@ import { SpaceAudio } from './audio.js';
 import { Markers, SpeedDust, SHAPE } from './markers.js';
 import { Troops } from './troops.js';
 import { BUTTON, SPOTS, walkable } from './interior.js';
+import { makeSaber, setBlade, bladeEnds, segSeg2 } from './saber.js';
 
 const V = () => new THREE.Vector3();
 const Q = () => new THREE.Quaternion();
@@ -39,8 +40,8 @@ const markers = new Markers(scene);
 const dust = new SpeedDust(scene);
 
 const state = { mode: 'observe', side: 0, slow: false, msg: '', msgT: 0, throttle: 0.6, target: null, lockT: 0, locked: false, view: 0, chase: null, hurt: 0, shake: 0, beepT: 0,
-  god: false, marks: true, squadN: 4, soldier: false, cmdOpen: false, cmdSel: -1, warnT: 0, threats: [], torpIn: [], footKills: 0 };
-const foot = { c: null, hp: 100, hurtT: 0, cd: 0, ship: null, stepT: 0, mx: 0, my: 0 };
+  god: false, marks: true, squadN: 4, soldier: false, cmdOpen: false, cmdSel: -1, warnT: 0, threats: [], torpIn: [], footKills: 0, weapon: 'pistol', squadTotal: 0 };
+const foot = { c: null, hp: 100, hurtT: 0, cd: 0, ship: null, stepT: 0, mx: 0, my: 0, bladeK: 0, swingT: 0, swingCd: 0, prevA: V(), prevB: V(), tipSp: 0, whooshT: 0 };
 function msg(t, d = 3) { state.msg = t; state.msgT = d; }
 const SIDE_COL = [0xff7a5a, 0x7aff8a];
 
@@ -160,7 +161,7 @@ class Menu extends CanvasPanel {
     btn(30, y, 320, 56, 'Restart bitwy', 'restart', '#5a2a2a'); btn(370, y, 320, 56, 'Zamknij menu', 'close'); y += 68;
     btn(30, y, 210, 52, 'Godzilla', 'mode:godzilla.html', '#2a3448'); btn(255, y, 210, 52, 'Okopy', 'mode:trench.html', '#2a3448'); btn(480, y, 210, 52, 'Artyleria', 'mode:index.html', '#2a3448'); y += 74;
     c.font = '19px system-ui'; c.fillStyle = '#eef3ff';
-    ['Pilot: wyciągnij ręce — kierownica. Lewa gałka: przesuw, prawa ↑↓: ciąg.', 'Prawy spust: lasery · lewy: torpeda · A: cel · klik lewej gałki: cel wzrokiem', 'X: flary; w hangarze X — lądowanie i wysiadanie (pieszo X — wsiadanie).', 'Klik prawej gałki: rozkazy dla oddziału (gałką wybierasz).', 'Pieszo: lewa gałka — chód, prawy spust — pistolet, dotknij przycisku.'].forEach((l, i) => c.fillText(l, 30, y + i * 27));
+    ['Pilot: wyciągnij ręce — kierownica. Lewa gałka: przesuw, prawa ↑↓: ciąg.', 'Prawy spust: lasery · lewy: torpeda · A: cel · klik lewej gałki: cel wzrokiem', 'X: flary; w hangarze X — lądowanie i wysiadanie (pieszo X — wsiadanie).', 'Klik prawej gałki: rozkazy dla oddziału (gałką wybierasz).', 'Pieszo: L gałka — chód, P spust — strzał, A — pistolet/miecz świetlny.'].forEach((l, i) => c.fillText(l, 30, y + i * 27));
     this.tex.needsUpdate = true;
   }
 }
@@ -177,7 +178,18 @@ class Cmd extends CanvasPanel {
     this.tex.needsUpdate = true;
   }
 }
-const wrist = new Wrist(), banner = new Banner(), menu = new Menu(), cmd = new Cmd();
+// pasek pieszo (VR): zdrowie, broń, oddział — nisko w polu widzenia
+class FootHud extends CanvasPanel {
+  constructor() { super(760, 70, 0.34); this.mesh.material.depthTest = false; this.mesh.renderOrder = 9994; this.mesh.visible = false; }
+  draw(t) {
+    if (t === this.last) return; this.last = t;
+    const c = this.ctx; c.clearRect(0, 0, 760, 70); c.fillStyle = 'rgba(4,10,24,0.55)'; this.roundRect(4, 4, 752, 62, 18); c.fill();
+    c.fillStyle = '#d8ffe0'; c.textAlign = 'center'; c.font = 'bold 30px system-ui'; c.fillText(t, 380, 46);
+    this.tex.needsUpdate = true;
+  }
+}
+const wrist = new Wrist(), banner = new Banner(), menu = new Menu(), cmd = new Cmd(), footHud = new FootHud();
+camera.add(footHud.mesh); footHud.mesh.position.set(0, -0.3, -0.85); footHud.mesh.rotation.x = -0.35;
 camera.add(banner.mesh); banner.mesh.position.set(0, 0.24, -1.4);
 camera.add(cmd.mesh); cmd.mesh.position.set(0, -0.04, -0.6);
 scene.add(menu.mesh);
@@ -196,11 +208,27 @@ function pistolMesh(side) {
 }
 const pistols = [pistolMesh(0), pistolMesh(1)];
 const deskPistol = pistolMesh(0); camera.add(deskPistol); deskPistol.position.set(0.16, -0.15, -0.32); deskPistol.scale.setScalar(1.2);
+// ---------- miecz świetlny (druga broń pieszo) ----------
+const SABER_COL = 0x3aa8ff;
+const vrSaber = makeSaber(SABER_COL); vrSaber.rotation.x = 0.8; vrSaber.visible = false; setBlade(vrSaber, 0);
+const deskSaber = makeSaber(SABER_COL); camera.add(deskSaber); deskSaber.visible = false; setBlade(deskSaber, 0);
+// pozy miecza na komputerze: [x, y, z, rotX, rotY, rotZ]
+const DESK_POSE = { idle: [0.2, -0.22, -0.42, 1.05, 0.35, 0.15], raised: [0.3, -0.05, -0.3, 1.7, -0.6, -0.4], end: [-0.15, -0.3, -0.5, -0.35, 0.9, 0.5], block: [0.05, -0.14, -0.5, 0.15, 0, 1.45] };
 function pistolVis(on) {
-  const r = handBy('right'), xr = renderer.xr.isPresenting;
-  for (const [k, p] of pistols.entries()) { if (r && p.parent !== r.c) r.c.add(p); p.visible = on && xr && k === state.side; }
-  deskPistol.visible = on && !xr;
+  const r = handBy('right'), xr = renderer.xr.isPresenting, sab = state.weapon === 'saber';
+  for (const [k, p] of pistols.entries()) { if (r && p.parent !== r.c) r.c.add(p); p.visible = on && xr && k === state.side && !sab; }
+  if (r && vrSaber.parent !== r.c) r.c.add(vrSaber);
+  vrSaber.visible = on && xr && sab;
+  deskPistol.visible = on && !xr && !sab; deskSaber.visible = on && !xr && sab;
   deskPistol.children[3].material.color.setHex(state.side ? 0x50ff70 : 0xff5040);
+}
+function switchWeapon() {
+  if (state.mode !== 'foot') return;
+  state.weapon = state.weapon === 'saber' ? 'pistol' : 'saber';
+  if (state.weapon === 'saber') { foot.bladeK = 0; audio.ui('ignite', 0.7); msg('Miecz świetlny — tnij przeciwników, zasłaniaj się przed strzałami', 2.5); }
+  else { audio.ui('retract', 0.6); msg('Pistolet laserowy', 1.2); }
+  pistolVis(true);
+  const r = handBy('right'); pulse(r, 0.5, 60);
 }
 
 // ---------- kontrolery ----------
@@ -287,7 +315,7 @@ function updateYoke(dt) {
 
 // ---------- tryby: widz / pilot / pieszo ----------
 const camW = () => camera.getWorldPosition(V());
-function leaveFoot() { troops.player = null; foot.c = null; pistolVis(false); }
+function leaveFoot() { troops.player = null; troops.saber = null; troops.playerBlock = false; foot.c = null; pistolVis(false); audio.loop('hum', 'hum', 0); }
 function setObserver(at, lookAt) {
   state.mode = 'observe'; state.chase = null; toggleCmd(false);
   if (battle.player) { const p = battle.player; p.player = false; p.strafe.x = p.strafe.y = 0; if (!p.parked) p.hp = Math.min(p.hp, 28); battle.player = null; }
@@ -362,6 +390,7 @@ function soldierStart(side) {
     if (c.spots[i]) continue;
     const f = battle.spawnParked(c, i); f.squad = true; f.squadIdx = k++; f.hp = 80; f.shield = 60; f.ai.torp = 2;
   }
+  state.squadTotal = k;
   battle.squadCmd = { mode: 'cover', target: null, cruiser: null };
   msg(`Tryb żołnierza: oddział (${k}) czeka w myśliwcach. Startuj — polecą za Tobą. Klik prawej gałki — rozkazy`, 7);
 }
@@ -376,7 +405,7 @@ function enterFoot(c, ship) {
   toggleCmd(false);
   if (battle.player) { battle.player.player = false; battle.player.strafe.x = battle.player.strafe.y = 0; battle.player = null; }
   state.mode = 'foot'; state.target = null;
-  foot.c = c; foot.ship = ship; foot.hp = 100; foot.hurtT = 0; foot.cd = 0;
+  foot.c = c; foot.ship = ship; foot.hp = 100; foot.hurtT = 0; foot.cd = 0; foot.prevA.set(0, 0, 0); foot.prevB.set(0, 0, 0); foot.bladeK = 0; foot.tipSp = 0;
   cockpits.forEach((k) => { k.g.visible = false; }); dash.mesh.visible = false; yokeMesh.visible = false; yoke.on = false;
   for (const s of [reticle, leadMark, bracket]) s.visible = false;
   const p = ship ? ship.parkP : V().set(0, 0, 0);
@@ -467,10 +496,18 @@ battle.on.landed = (f, c) => {
   if (f.player) {
     enterFoot(c, f);
     // lądujesz u wroga przy rozkazie osłony — oddział leci za Tobą do tego samego hangaru
-    if (c.side !== state.side && battle.squadCmd.mode === 'cover' && battle.fighters.some((x) => x.alive && x.squad && !x.parked)) { battle.squadCmd = { mode: 'board', target: null, cruiser: c }; msg('Hangar wroga! Oddział leci za Tobą', 4); }
+    if (c.side !== state.side && state.squadTotal && !(battle.squadCmd.mode === 'board' && battle.squadCmd.cruiser === c)) {
+      const n = squadAlive();
+      if (n) { battle.squadCmd = { mode: 'board', target: null, cruiser: c }; msg(`Hangar wroga! Oddział (${n}) leci za Tobą — zielone znaczniki`, 4); }
+      else msg('Hangar wroga! Nie masz już oddziału — jesteś sam', 4);
+    }
     return;
   }
-  if (f.squad) { const s = troops.spawnSquad(c, f, f.side, f.squadIdx || 0); f.trooper = s; f.boarded = true; }
+  if (f.squad) {
+    const s = troops.spawnSquad(c, f, f.side, f.squadIdx || 0); f.trooper = s; f.boarded = true;
+    const n = troops.list.filter((x) => x.role === 'squad' && x.alive && x.c === c).length;
+    msg(foot.c === c ? `Oddział wylądował — ${n} ${n === 1 ? 'żołnierz idzie' : 'żołnierzy idzie'} do Ciebie` : `Oddział w hangarze wroga: ${n}. Wyląduj tam też (X)`, 3);
+  }
 };
 battle.on.reboard = (f) => { const s = f.trooper; if (s && s.alive) { troops.remove(s); f.trooper = null; } else { f.decor = true; f.squad = false; } };
 // żołnierze
@@ -478,10 +515,30 @@ troops.on.shot = (c, p, side, owner) => {
   if (owner === 'player') { audio.ui('pistol', 0.45, rnd(0.95, 1.05)); return; }
   const w = battle.fromInt(c, p); if (w.distanceTo(camW()) < 150) audio.play('zap', w, 0.6, rnd(0.9, 1.15), 6, 0.03);
 };
-troops.on.hit = (c, p) => battle.fx.spark(battle.fromInt(c, p), 2);
+troops.on.hit = (c, p) => battle.fx.spark(battle.fromInt(c, p), 3, false, 0.08);
 troops.on.impact = (c, p, side) => { if (Math.random() < 0.5) battle.fx.ball(battle.fromInt(c, p), 0.25, 0.15, null, side === 0 ? false : true, 0.8); };
-troops.on.kill = (s, b) => { if (b && b.owner === 'player') { state.footKills++; } };
-troops.on.playerHit = (dmg) => {
+troops.on.kill = (s, b) => {
+  if (b && b.owner === 'player') state.footKills++;
+  if (s.role === 'squad') { const n = squadAlive(); msg(n ? `Oddział: straciliśmy żołnierza! Zostało ${n}/${state.squadTotal}` : 'Oddział rozbity — nikt nie przeżył', 3); }
+  if (s.role === 'duelist' && foot.c === s.c) msg('Szermierz pokonany!', 2.5);
+};
+const tw = (c, p) => battle.fromInt(c, p);
+troops.on.deflect = (c, p, owner) => {
+  const w = tw(c, p); battle.fx.spark(w, 4, owner === 'player', 0.07);
+  if (w.distanceTo(camW()) < 60) audio.play('deflect', w, 0.9, rnd(0.9, 1.15), 4, 0.02);
+  if (owner === 'player') pulse(handBy('right'), 0.6, 40);
+};
+troops.on.clash = (c, p, parry) => {
+  const w = tw(c, p); battle.fx.spark(w, parry ? 8 : 5, true, 0.08); battle.fx.spark(w, 4, false, 0.08);
+  audio.play('clash', w, parry ? 1.2 : 0.9, rnd(0.9, 1.1), 5, 0.05);
+  if (foot.c === c) pulse(handBy('right'), parry ? 1 : 0.8, parry ? 160 : 90);
+  if (parry && foot.c === c) msg('Parada! Teraz tnij!', 1.2);
+};
+troops.on.cut = (c, p) => { const w = tw(c, p); battle.fx.spark(w, 7, false, 0.09); audio.play('cut', w, 1, rnd(0.9, 1.1), 5, 0.03); };
+troops.on.ignite = (c, p) => { const w = tw(c, V().set(p.x, 1.2, p.z)); if (w.distanceTo(camW()) < 60) audio.play('ignite', w, 1, 0.85, 6, 0.1); if (foot.c === c) msg('Szermierz zapalił miecz świetlny!', 2); };
+troops.on.swing = (c, p) => { const w = tw(c, V().set(p.x, 1.3, p.z)); if (w.distanceTo(camW()) < 40) audio.play('swing', w, 1, 0.85, 5, 0.05); };
+troops.on.playerHit = (dmg, b, kind) => {
+  if (kind === 'saber') { battle.fx.spark(camW().addScaledVector(V().set(0, -0.4, -0.5).applyQuaternion(camera.getWorldQuaternion(Q())), 1), 4, false, 0.06); audio.ui('cut', 0.8); }
   state.hurt = Math.min(1, state.hurt + (state.god ? 0.08 : 0.3)); for (const h of hands) pulse(h, 0.7, 80);
   audio.ui('hit', 0.7);
   if (state.god) return;
@@ -592,12 +649,20 @@ function command(i) {
     msg(`Oddział: abordaż krążownika ${SIDE_NAME[c.side]} — lecimy do hangaru! Leć za nami i wyląduj (X)`, 4);
   }
 }
+// ilu z oddziału żyje: pilot w myśliwcu albo żołnierz, który z niego wysiadł
+function squadAlive() {
+  let n = 0;
+  for (const f of battle.fighters) if (f.alive && f.squad && !(f.trooper && !f.trooper.alive)) n++;
+  for (const s of troops.list) if (s.role === 'squad' && s.alive && !(s.ship && s.ship.alive && s.ship.squad)) n++;
+  return n;
+}
 function squadInfo() {
-  const sq = battle.fighters.filter((f) => f.alive && f.squad);
-  if (!sq.length && !troops.list.some((s) => s.role === 'squad' && s.alive)) return '';
+  if (!state.squadTotal) return '';
+  const n = squadAlive(), sq = battle.fighters.filter((f) => f.alive && f.squad);
   const fly = sq.filter((f) => !f.parked && !f.land).length, onFoot = troops.list.filter((s) => s.role === 'squad' && s.alive).length;
-  const m = battle.squadCmd.mode;
-  return `ODDZIAŁ ${fly}✈ ${onFoot}🚶 ${m === 'attack' ? 'ATAK' : m === 'board' ? 'ABORDAŻ' : 'OSŁONA'}`;
+  const here = foot.c ? troops.list.filter((s) => s.role === 'squad' && s.alive && s.c === foot.c).length : 0;
+  const m = state.mode === 'foot' ? (troops.squadMode === 'hold' ? 'CZEKAJĄ' : 'ZA MNĄ') : battle.squadCmd.mode === 'attack' ? 'ATAK' : battle.squadCmd.mode === 'board' ? 'ABORDAŻ' : 'OSŁONA';
+  return `ODDZIAŁ ${n}/${state.squadTotal} · ✈${fly} 🚶${onFoot}${state.mode === 'foot' ? ` (tu ${here})` : ''} · ${m}`;
 }
 
 // ---------- menu ----------
@@ -658,8 +723,8 @@ function pollXR(dt) {
       else {
         if (Math.abs(ax) > 0.75 && !h.flick) { h.flick = true; snapTurn(ax > 0 ? -Math.PI / 6 : Math.PI / 6); }
         if (Math.abs(ax) < 0.35) h.flick = false;
-        if (down(4)) actionX();
-        if (h.trigger && !h.blockFire && !menu.mesh.visible) { const p = pistols[state.side]; firePistol(p.localToWorld(p.userData.muzzle.clone()), V().set(0, 0, -1).applyQuaternion(h.c.getWorldQuaternion(Q()))); }
+        if (down(4)) switchWeapon();
+        if (h.trigger && !h.blockFire && !menu.mesh.visible && state.weapon === 'pistol') { const p = pistols[state.side]; firePistol(p.localToWorld(p.userData.muzzle.clone()), V().set(0, 0, -1).applyQuaternion(h.c.getWorldQuaternion(Q()))); }
       }
     } else {
       // widz: lot
@@ -699,7 +764,7 @@ function firePistol(origin, dir) {
 function pressButton(c) {
   if (c.side === state.side) { msg('To Twój krążownik — autodestrukcja zablokowana', 2); audio.ui('button', 0.4); return; }
   if (c.selfT != null) return;
-  if (battle.selfDestruct(c, 120)) { audio.ui('button', 0.8); msg('AUTODESTRUKCJA URUCHOMIONA — masz 2 minuty! Uciekaj do myśliwca!', 5); }
+  if (battle.selfDestruct(c, 60)) { audio.ui('button', 0.8); msg('AUTODESTRUKCJA URUCHOMIONA — masz minutę! Uciekaj do myśliwca!', 5); }
 }
 function rayButton(o, d) {
   const c = foot.c; if (!c) return false;
@@ -729,11 +794,63 @@ function updateFoot(dt, xr) {
   // przycisk: dotknięcie dłonią
   if (xr && c.side !== state.side && c.selfT == null) { const bw = battle.fromInt(c, BUTTON); for (const h of hands) if (h.source && h.grip.getWorldPosition(V()).distanceTo(bw) < 0.2) { pressButton(c); pulse(h, 0.8, 80); } }
   // komputer: strzał
-  if (!xr && mouse.down && document.pointerLockElement === renderer.domElement) firePistol(deskPistol.localToWorld(deskPistol.userData.muzzle.clone()), V().set(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(Q())));
+  if (!xr && mouse.down && state.weapon === 'pistol' && document.pointerLockElement === renderer.domElement) firePistol(deskPistol.localToWorld(deskPistol.userData.muzzle.clone()), V().set(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(Q())));
+  updateSaber(dt, xr, c, fwd);
+}
+// miecz: wysuwanie ostrza, odbijanie strzałów (w troops.update), cięcie, zderzenia ostrzy
+const _sA = V(), _sB = V(), _p1 = V(), _p2 = V(), _bA = V(), _bB = V();
+function updateSaber(dt, xr, c, fwd) {
+  const on = state.weapon === 'saber';
+  foot.bladeK = clamp(foot.bladeK + dt * (on ? 5 : -6), 0, 1);
+  const g = xr ? vrSaber : deskSaber;
+  setBlade(vrSaber, foot.bladeK); setBlade(deskSaber, foot.bladeK);
+  foot.swingT -= dt; foot.swingCd -= dt; foot.whooshT -= dt;
+  if (!xr) {
+    // komputer: zamach LPM, garda PPM
+    let P;
+    if (foot.swingT > 0) { const u = 1 - foot.swingT / 0.32, e = u * u * (3 - 2 * u); P = DESK_POSE.raised.map((v, i) => v + (DESK_POSE.end[i] - v) * e); }
+    else P = mouse.right ? DESK_POSE.block : DESK_POSE.idle;
+    const k = foot.swingT > 0 ? 1 : Math.min(1, dt * 14);
+    deskSaber.position.lerp(V().set(P[0], P[1], P[2]), k);
+    deskSaber.rotation.set(deskSaber.rotation.x + (P[3] - deskSaber.rotation.x) * k, deskSaber.rotation.y + (P[4] - deskSaber.rotation.y) * k, deskSaber.rotation.z + (P[5] - deskSaber.rotation.z) * k);
+  }
+  if (!on || foot.bladeK < 0.5) { troops.saber = null; troops.playerBlock = false; audio.loop('hum', 'hum', 0); return; }
+  bladeEnds(g, _sA, _sB);
+  const A = battle.toInt(c, _sA), B = battle.toInt(c, _sB);
+  const sp = foot.prevB.lengthSq() ? B.distanceTo(foot.prevB) / Math.max(dt, 1e-3) : 0;
+  foot.tipSp += (sp - foot.tipSp) * Math.min(1, dt * 20);
+  troops.saber = { A, B, r: xr ? 0.1 : 0.13, assist: !xr, fwd: fwd.clone() };
+  troops.playerBlock = !xr && (mouse.right || foot.swingT > 0);
+  audio.loop('hum', 'hum', 0.12 + Math.min(0.3, foot.tipSp * 0.04), 1 + Math.min(0.35, foot.tipSp * 0.03));
+  if (xr && foot.tipSp > 5 && foot.whooshT <= 0) { foot.whooshT = 0.35; audio.ui('swing', Math.min(0.8, 0.3 + foot.tipSp * 0.04), rnd(0.9, 1.15)); }
+  const fast = xr ? foot.tipSp > 1.6 : foot.swingT > 0;
+  const pA = foot.prevA.lengthSq() ? foot.prevA : A, pB = foot.prevB.lengthSq() ? foot.prevB : B;
+  const P = troops.player, R = handBy('right');
+  for (const s of troops.list) {
+    if (!s.alive || s.c !== c || s.side === state.side) continue;
+    if (Math.abs(s.pos.x - P.pos.x) > 3.5 || Math.abs(s.pos.z - P.pos.z) > 3.5) continue;
+    // ostrze w ostrze (szermierz)
+    if (s.sb && s.sb.k > 0.5 && segSeg2(A, B, s.sb.A, s.sb.B, _p1) < (xr ? 0.12 : 0.16) ** 2) { troops.bladeClash(s, _p1.clone()); continue; }
+    if (!fast) continue;
+    // cięcie: ostrze (także położenia pośrednie przy szybkim zamachu) przecina ciało
+    let hitAt = null;
+    for (const u of [0.34, 0.67, 1]) {
+      _bA.lerpVectors(pA, A, u); _bB.lerpVectors(pB, B, u);
+      if (segSeg2(_bA, _bB, _p2.set(s.pos.x, 0.35, s.pos.z), V().set(s.pos.x, 1.78, s.pos.z), _p1) < 0.27 * 0.27) { hitAt = _p1.clone(); break; }
+    }
+    // komputer: zamach trafia wszystko tuż przed Tobą
+    if (!hitAt && !xr) { const dx = s.pos.x - P.pos.x, dz = s.pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < 2.1 && (dx * fwd.x + dz * fwd.z) / d > 0.55) hitAt = V().set(s.pos.x, 1.1, s.pos.z); }
+    if (hitAt) {
+      const sgn = (B.x - pB.x) * fwd.z - (B.z - pB.z) * fwd.x > 0 ? -1 : 1;
+      const r = troops.saberStrike(s, hitAt, sgn);
+      if (r === 'cut') pulse(R, 1, 70); else if (r === 'block') pulse(R, 0.9, 120);
+    }
+  }
+  foot.prevA.copy(A); foot.prevB.copy(B);
 }
 
 // ---------- komputer ----------
-const keys = new Set(), look = { yaw: 0, pitch: 0 }, mouse = { x: 0, y: 0, down: false };
+const keys = new Set(), look = { yaw: 0, pitch: 0 }, mouse = { x: 0, y: 0, down: false, right: false };
 renderer.domElement.addEventListener('click', () => { audio.resume(); if (!renderer.xr.isPresenting && document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.(); });
 document.addEventListener('mousemove', (e) => {
   if (document.pointerLockElement !== renderer.domElement) return;
@@ -742,11 +859,12 @@ document.addEventListener('mousemove', (e) => {
 });
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (document.pointerLockElement !== renderer.domElement) return;
-  if (e.button === 0) mouse.down = true;
+  if (e.button === 0) { mouse.down = true; if (state.mode === 'foot' && state.weapon === 'saber' && foot.swingCd <= 0) { foot.swingT = 0.32; foot.swingCd = 0.42; audio.ui('swing', 0.6, rnd(0.9, 1.1)); } }
+  if (e.button === 2) mouse.right = true;
   if (e.button === 1 && state.mode === 'pilot') gazeSelect();
   if (e.button === 2 && state.mode === 'pilot') fireTorpedo();
 });
-document.addEventListener('mouseup', (e) => { if (e.button === 0) mouse.down = false; });
+document.addEventListener('mouseup', (e) => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.right = false; });
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('keydown', (e) => {
   keys.add(e.code); audio.resume(); if (e.repeat) return;
@@ -761,6 +879,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && state.mode === 'pilot' && battle.player && !battle.player.parked) { if (!battle.dropFlares(battle.player)) msg('Brak flar', 1.2); }
   if (e.code === 'KeyZ' && state.mode === 'pilot') gazeSelect();
   if (e.code === 'KeyE' && state.mode === 'foot') { const P = troops.player; if (P && P.pos.distanceTo(BUTTON.clone().setY(0)) < 2.6) pressButton(foot.c); else rayButton(camW(), V().set(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(Q()))); }
+  if (e.code === 'KeyQ' && state.mode === 'foot') switchWeapon();
   if (e.code === 'KeyK') menuAction('god');
   if (e.code === 'KeyB') menuAction('observe');
   if (e.code === 'KeyV' && state.mode === 'observe') nextView();
@@ -826,6 +945,8 @@ function updateMarkers() {
         if (re && side !== null && c.side !== side) markers.add(e.world, 0xffd040, SHAPE.goal, 0.022, 0.55 + 0.3 * Math.sin(t * 5));
       }
       if (c.selfT != null) markers.add(c.pos, 0xff3020, SHAPE.ship, 0.12, pul);
+      // oddział, który wysiadł w tym krążowniku: znacznik przy wlocie hangaru
+      if (troops.list.some((s) => s.c === c && s.role === 'squad' && s.alive)) markers.add(battle.fromInt(c, V().set(0, 9, -30)), 0x60ff90, SHAPE.squad, 0.028, 0.95);
     }
   } else if (foot.c) {
     const c = foot.c;
@@ -834,8 +955,11 @@ function updateMarkers() {
     for (const s of troops.list) {
       if (s.c !== c || !s.alive) continue;
       if (s.side !== state.side && s.alert) markers.add(battle.fromInt(c, V().set(s.pos.x, 2.15, s.pos.z)), 0xff4030, SHAPE.enemy, 0.016, 0.75);
-      else if (s.role === 'squad') markers.add(battle.fromInt(c, V().set(s.pos.x, 2.15, s.pos.z)), 0x60ff90, SHAPE.squad, 0.014, 0.7);
+      else if (s.role === 'squad') markers.add(battle.fromInt(c, V().set(s.pos.x, 2.2, s.pos.z)), 0x60ff90, SHAPE.squad, 0.022, 0.95);
+      if (s.role === 'duelist' && s.side !== state.side) markers.add(battle.fromInt(c, V().set(s.pos.x, 2.3, s.pos.z)), 0xff3020, SHAPE.threat, 0.024, s.alert ? pul : 0.8);
     }
+    // myśliwce oddziału w drodze (widać przez ściany)
+    for (const e of battle.fighters) if (e.alive && e.squad && !e.parked) markers.add(e.pos, 0x60ff90, SHAPE.squad, 0.02, 0.9);
   }
   markers.end();
 }
@@ -913,9 +1037,9 @@ function updateHud(xr, alarm) {
     : state.mode === 'foot' ? `Pieszo: zdrowie ${Math.round(foot.hp)}${state.god ? ' · NIEŚM.' : ''} · trafienia ${state.footKills}` : 'Tryb widza';
   const hints = xr
     ? state.mode === 'pilot' ? (f && f.parked ? ['Prawa gałka ↑: START · X: wysiądź', 'Klik prawej gałki: rozkazy dla oddziału'] : ['Ręce przed siebie = kierownica · X: flary', 'Klik L gałki: cel wzrokiem · klik P: rozkazy'])
-      : state.mode === 'foot' ? ['L gałka: chód · P spust: pistolet · X: wsiądź', 'Dotknij czerwonego przycisku w centrum'] : ['Lewa gałka: lot · prawa: obrót, góra/dół', 'Spust: szybciej · A: punkt widzenia · Y/B: menu']
+      : state.mode === 'foot' ? ['L gałka: chód · P spust: strzał · A: pistolet/miecz', 'X: wsiądź · dotknij czerwonego przycisku'] : ['Lewa gałka: lot · prawa: obrót, góra/dół', 'Spust: szybciej · A: punkt widzenia · Y/B: menu']
     : state.mode === 'pilot' ? ['Mysz: drążek · W/S ciąg · strzałki przesuw · F flary', 'LPM lasery · PPM torpeda · Z cel · X ląd./wysiądź · 5/6/7 rozkazy']
-      : state.mode === 'foot' ? ['WASD chód · mysz · LPM strzał · E przycisk', 'X wsiądź · 5/6/7 rozkazy · B tryb widza'] : ['WASD/QE lot (Shift szybko) · V widok', '1/2 pilot · 3/4 żołnierz · K nieśmiert. · O menu'];
+      : state.mode === 'foot' ? ['WASD chód · LPM strzał/cięcie · PPM garda · Q broń', 'E przycisk · X wsiądź · 5/6/7 rozkazy · B widz'] : ['WASD/QE lot (Shift szybko) · V widok', '1/2 pilot · 3/4 żołnierz · K nieśmiert. · O menu'];
   wrist.draw({ rows: [
     { text: `Aurora: ${n(0)} myśl. · krążownik ${crTxt(0)}`, col: '#ffb0a0' },
     { text: `Morok: ${n(1)} myśl. · krążownik ${crTxt(1)}`, col: '#a8f0b0' },
@@ -924,6 +1048,8 @@ function updateHud(xr, alarm) {
     { text: squadInfo(), col: '#90ffa8' },
   ], hints });
   banner.mesh.visible = xr; banner.draw(state.msgT > 0 ? state.msg : '', alarm);
+  footHud.mesh.visible = xr && state.mode === 'foot';
+  if (footHud.mesh.visible) footHud.draw(`❤ ${Math.round(foot.hp)}${state.god ? ' ∞' : ''} · ${state.weapon === 'saber' ? 'MIECZ' : 'PISTOLET'} (A) · ${squadInfo() || 'bez oddziału'}`);
   const dm = document.getElementById('msg'); dm.textContent = state.msgT > 0 ? state.msg : ''; dm.style.color = alarm ? '#ff7060' : '';
   menu.draw({ mode: state.mode, n: battle.nCruisers, slow: state.slow, squadN: state.squadN, god: state.god, marks: state.marks });
   if (f && state.mode === 'pilot') {
@@ -973,4 +1099,4 @@ async function startXR() {
   b.disabled = !vr; if (!vr) note.textContent = 'Brak gogli VR — gra na komputerze (mysz + klawiatura).';
 })();
 
-window.__space = { battle, troops, state, foot, cmd, toggleCmd, dash, pilot, soldierStart, enterFoot, tryBoard, actionX, command, gazeSelect, pressButton, setObserver, nextView, camera, rig, scene, THREE, look, keys, mouse, frame, pickTarget, fireTorpedo, cockpitRoot, yoke, updateYoke, hands, markers };
+window.__space = { battle, troops, state, foot, cmd, toggleCmd, dash, switchWeapon, squadInfo, squadAlive, deskSaber, pilot, soldierStart, enterFoot, tryBoard, actionX, command, gazeSelect, pressButton, setObserver, nextView, camera, rig, scene, THREE, look, keys, mouse, frame, pickTarget, fireTorpedo, cockpitRoot, yoke, updateYoke, hands, markers };

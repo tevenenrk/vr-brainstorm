@@ -575,7 +575,7 @@ uderzyć mocniej), `F` (trzymaj) — oddech, `R` — ryk, `E` — chwyć / rzuć
 
 Nad planetą (oceany, kontynenty, chmury, światła miast po nocnej stronie, poświata atmosfery) stoją naprzeciw siebie
 dwa krążowniki: **Aurora** (jasny, czerwone lasery) i **Morok** (ciemny, z pierścieniami, zielone lasery); w menu można
-wybrać po dwa na stronę. Krążowniki ostrzeliwują się z ciężkich baterii, a ich wieżyczki strzelają do myśliwców wroga.
+wybrać po dwa na stronę. Krążowniki są bardzo wytrzymałe (sama wymiana ognia trwa kilka minut), ostrzeliwują się z ciężkich baterii, a ich wieżyczki strzelają do myśliwców wroga.
 Z hangarów co kilka sekund startują myśliwce (**Jaskółka** i **Kosa**): walczą w powietrzu (pościg z wyprzedzeniem,
 uniki, gdy ktoś siedzi im na ogonie, odejście po przelocie), a część z nich atakuje wieżyczki krążowników i odpala
 torpedy. Zniszczony krążownik eksploduje seriami, pęka na części, a po chwili jego miejsce zajmuje nowy, który
@@ -619,7 +619,14 @@ Drugie `X` — wysiadasz z **pistoletem laserowym** w prawej dłoni (lewa gałka
 spust — strzał; komputer: `WASD`, mysz, LPM). W hangarze wroga żołnierze strzelają do Ciebie (strzał w głowę — podwójne
 obrażenia, zdrowie odnawia się po chwili bez trafień). Przejdź korytarzem do centrum dowodzenia i **dotknij dłonią
 czerwonego przycisku** (albo wyceluj w niego i pociągnij spust; komputer `E`) — włącza się alarm, światła robią się
-czerwone, na całym krążowniku podnosi się alarm, a po **2 minutach** krążownik wybucha. Wróć do myśliwca (`X` przy
+czerwone, na całym krążowniku podnosi się alarm, a po **minucie** krążownik wybucha.
+
+**Miecz świetlny:** pieszo `A` (komputer `Q`) przełącza pistolet ↔ miecz świetlny w prawej dłoni. Szybkie cięcie
+przez przeciwnika przecina go na pół; ostrzem trzymanym na drodze strzału odbijasz go z powrotem w strzelca (na
+komputerze: LPM — zamach, PPM — garda, strzały z przodu odbijają się same). Tuż przy przycisku pilnuje **szermierz
+z czerwonym mieczem**: na alarm zapala miecz, podchodzi, zamierza się (widać zamach) i tnie (35 obrażeń). Paruje
+część Twoich cięć i odbija strzały z pistoletu — trzeba go pokonać mieczem. Jeśli zablokujesz jego zamach ostrzem
+(komputer: PPM), zachwieje się na chwilę — wtedy tnij. Wróć do myśliwca (`X` przy
 zielonym znaczniku), pchnij gałkę i uciekaj — kto zostanie w środku, zginie razem z krążownikiem.
 
 **Tryb żołnierza** (menu → „Żołnierz: Aurora / Morok”, komputer `3`/`4`): nowa bitwa, Ty i Twój **oddział**
@@ -631,7 +638,10 @@ Tobą i leci w szyku. **Klik prawej gałki** — panel rozkazów (wybór gałką
   i czekają; gdy wylądujesz tam też, idą za Tobą i strzelają do strażników. Jeśli wylądujesz w hangarze wroga przy
   rozkazie osłony, oddział sam leci za Tobą.
 
-Pieszo panel rozkazów ma: „Do ataku!”, „Za mną”, „Czekajcie tutaj”. Gdy odlecisz z abordowanego krążownika,
+Pieszo panel rozkazów ma: „Do ataku!”, „Za mną”, „Czekajcie tutaj”. Oddział widać zawsze: zielone pierścienie
+z kropką nad żołnierzami i myśliwcami oddziału (także przez ściany), a pasek u dołu widoku (VR) / panel (komputer)
+pokazuje „ODDZIAŁ żywi/wszyscy · w myśliwcach · pieszo (tutaj)”. Komunikat mówi, gdy ktoś zginie i ilu zostało.
+Swoich nie da się postrzelić ani przeciąć. Gdy wylądujesz w hangarze wroga, oddział (przy każdym rozkazie) leci za Tobą. Gdy odlecisz z abordowanego krążownika,
 oddział wraca do maszyn i leci za Tobą.
 
 **Nieśmiertelność** (menu, komputer `K`): nic Cię nie niszczy (trafienia tylko migają osłoną, wybuch krążownika
@@ -679,7 +689,7 @@ cel na środku ekranu, `F` — flary, `X` — lądowanie/wysiadanie, `B` — try
   - Miejsce sądu z wagą, niebo i piekło (`judgement.js`).
   - Dźwięki proceduralne i przebieg sceny.
 - `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/kaiju.js` (ciało, ogon, oddech), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
-- `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, korytarz, centrum dowodzenia, nawigacja pieszo), `src/space/troops.js` (żołnierze, oddział, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
+- `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, korytarz, centrum dowodzenia, nawigacja pieszo), `src/space/troops.js` (żołnierze, oddział, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/saber.js` (miecz świetlny), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
 - `src/trench/world.js`, `src/trench/soldiers.js`, `src/trench/gear.js`, `src/trench/smoke.js` (zasłony dymne), `src/trench/audio.js`, `src/trench/main.js`: tryb Obrona okopów.
   - Mapa okopów na siatce 1 m (stanowiska, łączniki, ziemianka), teren z lejami i drutem, linia wzroku i A*.
   - Żołnierze z części instancjonowanych, AI natarcia, walki w okopie i zaopatrzenia.

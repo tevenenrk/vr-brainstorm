@@ -56,7 +56,7 @@ class Fx {
     for (let k = 0; k < Math.min(30, 4 + size / 2); k++) this.debris(p, v0.clone().add(V().randomDirection().multiplyScalar(rnd(20, 60) + size * 1.5)), rnd(0.4, 1.2) * Math.max(1, size / 15), rnd(2, 5));
     if (size > this.lightE * 30) { this.light.position.copy(p); this.lightE = Math.min(4, size / 20); this.light.distance = 200 + size * 20; }
   }
-  spark(p, n = 3, blue = false) { for (let k = 0; k < n; k++) this.ball(p.clone().add(V().randomDirection().multiplyScalar(1.2)), rnd(1.5, 3.5), rnd(0.15, 0.35), V().randomDirection().multiplyScalar(rnd(10, 40)), blue); }
+  spark(p, n = 3, blue = false, sc = 1) { for (let k = 0; k < n; k++) this.ball(p.clone().add(V().randomDirection().multiplyScalar(1.2 * sc)), rnd(1.5, 3.5) * sc, rnd(0.15, 0.35), V().randomDirection().multiplyScalar(rnd(10, 40) * sc), blue); }
   debris(p, v, s, life) {
     if (this.debs.length >= 500) this.debs.shift();
     this.debs.push({ p: p.clone(), v, s, life, t: 0, q: new THREE.Quaternion().random(), w: V().randomDirection().multiplyScalar(rnd(1, 6)), c: new THREE.Color().setHSL(0, 0, rnd(0.25, 0.6)) });
@@ -123,12 +123,12 @@ export class Battle {
     I.group.position.set(0, M.podY, 0); M.group.add(I.group); M.parts.push(I.shell);
     for (const b of I.boxes) M.boxes.push([b[0], b[1] + M.podY, b[2], b[3], b[4], b[5]]);
     const pose = this.slotPose(side, k);
-    const c = { side, slot: k, M, g: M.group, pos: pose.p, q: pose.q, hp: 5200, maxHp: 5200, alive: true, dying: 0, launchT: rnd(0.5, 2), batT: rnd(2, 4), arriveT: arrive ? 0 : 99, inv: new THREE.Matrix4(),
+    const c = { side, slot: k, M, g: M.group, pos: pose.p, q: pose.q, hp: 18000, maxHp: 18000, alive: true, dying: 0, launchT: rnd(0.5, 2), batT: rnd(2, 4), arriveT: arrive ? 0 : 99, inv: new THREE.Matrix4(),
       int: I, intG: I.group, intInv: new THREE.Matrix4(), selfT: null, spots: SPOTS.map(() => null) };
     const el = (kind, local, hp, extra) => Object.assign({ kind, cruiser: c, side, local: V().fromArray(local), hp, maxHp: hp, alive: true, world: V(), vel: ZERO }, extra);
-    c.turrets = M.turrets.map((t) => el('turret', t, 70, { cd: rnd(0, 2), yaw: 0, up: t[1] >= 0 ? 1 : -1 }));
-    c.batteries = M.battery.map((b) => el('battery', b, 420));
-    c.reactor = el('reactor', M.reactor, 260);
+    c.turrets = M.turrets.map((t) => el('turret', t, 200, { cd: rnd(0, 2), yaw: 0, up: t[1] >= 0 ? 1 : -1 }));
+    c.batteries = M.battery.map((b) => el('battery', b, 1400));
+    c.reactor = el('reactor', M.reactor, 900);
     c.els = [...c.turrets, ...c.batteries, c.reactor];
     for (const e of c.els) e.pos = e.world;
     c.g.position.copy(c.pos); c.g.quaternion.copy(c.q);
@@ -332,7 +332,7 @@ export class Battle {
     }
     this.emit('cruiserDown', c, why);
   }
-  selfDestruct(c, t = 120) { if (!c.alive || c.selfT != null) return false; c.selfT = t; this.emit('selfDestruct', c); return true; }
+  selfDestruct(c, t = 60) { if (!c.alive || c.selfT != null) return false; c.selfT = t; this.emit('selfDestruct', c); return true; }
   // ---------- AI myśliwca ----------
   // pościg za myśliwcem T (z wyprzedzeniem); torpeda tylko w gracza
   dogfight(f, T, dt, o) {
@@ -411,7 +411,8 @@ export class Battle {
       if (f.boarded) { if (!flying || (cmd.mode === 'board' && cmd.cruiser === f.parked)) return; f.boarded = false; this.emit('reboard', f); A.wait = rnd(0.8, 2.2); }
       if (cmd.mode === 'board' && cmd.cruiser === f.parked) return;
       if (f.decor) return;
-      if (flying) { A.wait = (A.wait ?? rnd(0.4, 2.4)) - dt; if (A.wait <= 0) { A.wait = undefined; this.takeoff(f); } }
+      // startują za graczem albo na rozkaz abordażu innego krążownika (nawet gdy gracz już wysiadł)
+      if (flying || (cmd.mode === 'board' && cmd.cruiser && cmd.cruiser.alive && cmd.cruiser !== f.parked)) { A.wait = (A.wait ?? rnd(0.4, 2.4)) - dt; if (A.wait <= 0) { A.wait = undefined; this.takeoff(f); } }
       return;
     }
     if (A.mode === 'launch') { A.t += dt; f.ctrl.p = f.ctrl.y = f.ctrl.r = 0; f.throttle = 0.8; if (A.t > 2.2 && !f.inside) { A.mode = 'fight'; A.t = 0; } return; }

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { walkable, los, navTarget, heightAt } from './interior.js';
+import { makeSaber, setBlade, BLADE_LEN, segSeg2 } from './saber.js';
 
 // Żołnierze na pokładach krążowników (układ wnętrza danego krążownika: podłoga y = 0, przód −Z).
-// Role: crew — chodzą po hangarze, guard — pilnują korytarza i centrum dowodzenia, squad — Twój oddział.
+// Role: crew — chodzą po hangarze, guard — pilnują korytarza i centrum dowodzenia, squad — Twój oddział,
+// duelist — szermierz z mieczem świetlnym przy przycisku autodestrukcji (odbija strzały, tnie z bliska).
 const V = () => new THREE.Vector3();
 const rnd = (a, b) => a + Math.random() * (b - a);
 const CAP = 150, BCAP = 140;
@@ -10,9 +12,14 @@ const LOOK = [
   { armor: 0xdcdfe4, legs: 0xaab0b8, helm: 0xf2f2f2, visor: 0xff5040, squad: 0xb8e6b0 },
   { armor: 0x3c4048, legs: 0x2a2d33, helm: 0x23262b, visor: 0x50ff70, squad: 0x6a8a5a },
 ];
+const DUEL = { armor: 0x2a1416, legs: 0x1a0c0e, helm: 0x140808, visor: 0xff2a10 };
 const BOLT_COL = [0xff3a2a, 0x40ff50];
+const DUEL_COL = 0xff2a14;
+const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, -1);
+const POSE = { guard: [-0.25, 0.8, -0.55], block: [-0.92, 0.3, -0.25], raised: [0.35, 0.75, 0.55], end: [-0.55, -0.35, -0.75], stag: [0.25, 0.9, 0.4] };
+for (const k in POSE) POSE[k] = new THREE.Vector3(...POSE[k]).normalize();
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(1, 1, 1);
-const _a = V(), _b = V(), _c = V(), _col = new THREE.Color();
+const _a = V(), _b = V(), _c = V(), _d = V(), _col = new THREE.Color(), _m3 = new THREE.Matrix4(), _m4 = new THREE.Matrix4(), _wq = new THREE.Quaternion();
 
 function limb(a, b, r) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), L = A.distanceTo(B);
@@ -34,6 +41,9 @@ export class Troops {
     this.list = []; this.bolts = []; this.on = {};
     this.player = null;           // { c, pos (stopy), head, side, alive } — gracz pieszo
     this.squadMode = 'follow';    // follow | hold
+    this.saber = null;            // miecz gracza w układzie wnętrza: { A, B, r, assist, fwd } — odbija strzały
+    this.playerBlock = false;     // komputer: gracz trzyma gardę (PPM)
+    this.duelBlades = [0, 1].map(() => { const g = makeSaber(DUEL_COL); g.visible = false; scene.add(g); return g; });
     const mk = (geo, n, mat) => { const m = new THREE.InstancedMesh(geo, mat || new THREE.MeshLambertMaterial({ color: 0xffffff }), n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color()); m.frustumCulled = false; m.count = 0; scene.add(m); return m; };
     const mergeArms = () => { const a = limb([0.23, 1.38, 0], [0.13, 1.22, -0.26], 0.1), b = limb([-0.23, 1.38, 0], [0.04, 1.27, -0.5], 0.1); const g = new THREE.BufferGeometry(); const pa = [...a.toNonIndexed().attributes.position.array, ...b.toNonIndexed().attributes.position.array]; g.setAttribute('position', new THREE.Float32BufferAttribute(pa, 3)); g.computeVertexNormals(); return g; };
     this.mTorso = mk(new THREE.BoxGeometry(0.44, 0.6, 0.26), CAP);
@@ -51,7 +61,9 @@ export class Troops {
   emit(n, ...a) { const f = this.on[n]; if (f) f(...a); }
   spawn(c, side, role, pos, yaw = 0) {
     if (this.list.length >= CAP) return null;
-    const s = { c, side, role, pos: pos.clone().setY(0), yaw, hp: role === 'squad' ? 120 : 40, maxHp: role === 'squad' ? 120 : 40, alive: true, deadT: 0, fall: 0, phase: Math.random() * 6, spd: 0,
+    const hp = role === 'squad' ? 120 : role === 'duelist' ? 100 : 40;
+    const s = { c, side, role, pos: pos.clone().setY(0), yaw, hp, maxHp: hp, alive: true, deadT: 0, fall: 0, phase: Math.random() * 6, spd: 0, cut: null, cutCd: 0, clashCd: 0,
+      sb: role === 'duelist' ? { k: 0, lit: false, st: 'guard', t: 0, cd: 1, blockT: 0, A: V(), B: V(), A0: V(), B0: V(), dir: POSE.guard.clone(), hit: false } : null,
       cd: rnd(0.5, 1.5), alert: false, alertT: 0, seen: null, goal: null, idle: rnd(0, 3), post: pos.clone().setY(0), postYaw: yaw, strafe: 1, strafeT: 0, scanT: Math.random() * 0.3, tgt: null, idx: 0, ship: null };
     this.list.push(s);
     return s;
@@ -60,6 +72,7 @@ export class Troops {
   populate(c) {
     for (let k = 0; k < 8; k++) this.spawn(c, c.side, 'crew', this.hangarPoint(), rnd(-3, 3));
     for (const [x, z, y] of [[0, 50, 0], [0, 66, 0], [-8, 82, 0.6], [8, 82, -0.6], [-6, 92, 0.3], [6, 92, -0.3]]) this.spawn(c, c.side, 'guard', V().set(x, 0, z), y);
+    this.spawn(c, c.side, 'duelist', V().set(1.9, 0, 90.2), 0.25);
   }
   spawnSquad(c, ship, side, idx) {
     const p = ship.parkP.clone().add(V().set(ship.parkP.x > 0 ? -7 : 7, 0, 2));
@@ -87,6 +100,45 @@ export class Troops {
     if (b && b.owner === 'player' && this.player) s.seen = this.player.pos.clone();
     else if (b && b.owner && b.owner.pos) s.seen = b.owner.pos.clone();
     if (s.hp <= 0) { s.alive = false; s.deadT = 0; s.fall = 0; this.emit('kill', s, b); }
+  }
+  // cięcie mieczem: żołnierz pada przecięty na pół
+  cutDown(s, h, sgn, by) {
+    if (!s.alive) return;
+    s.alive = false; s.hp = 0; s.deadT = 0; s.fall = 0; s.cut = { h: Math.max(0.75, Math.min(1.45, h)), t: 0, sgn: sgn || 1 };
+    this.emit('kill', s, by || null);
+  }
+  // pocisk odbity od miecza: leci w strzelca (albo w bok)
+  deflect(b, at, side, owner, aimShooter = true) {
+    const sh = b.owner, P = this.player;
+    let aim = null;
+    if (aimShooter) {
+      if (sh === 'player' && P) aim = _d.copy(P.head).setY(P.head.y - 0.35);
+      else if (sh && sh.pos && sh.alive) aim = _d.set(sh.pos.x, 1.2, sh.pos.z);
+    }
+    const dir = aim ? aim.clone().sub(at).normalize().add(V().randomDirection().multiplyScalar(0.03)).normalize()
+      : b.v.clone().normalize().negate().add(V().randomDirection().multiplyScalar(0.5)).normalize();
+    if (!aim && dir.y < -0.2) dir.y = -dir.y * 0.3;
+    b.p.copy(at); b.prev.copy(at); b.v.copy(dir).multiplyScalar(Math.max(42, b.v.length() * 1.15));
+    b.side = side; b.owner = owner; b.life = 2.5; b.dmg = owner === 'player' ? 40 : Math.max(b.dmg, 20);
+    this.emit('deflect', b.c, at, owner);
+  }
+  // gracz trafia mieczem żołnierza; szermierz może sparować
+  saberStrike(s, at, sgn) {
+    if (!s.alive || s.cutCd > 0) return 'none';
+    const sb = s.sb;
+    if (sb && sb.k > 0.5 && sb.st !== 'stagger' && sb.st !== 'swing' && this.player) {
+      const P = this.player, off = Math.abs(Math.atan2(Math.sin(Math.atan2(-(P.pos.x - s.pos.x), -(P.pos.z - s.pos.z)) - s.yaw), Math.cos(Math.atan2(-(P.pos.x - s.pos.x), -(P.pos.z - s.pos.z)) - s.yaw)));
+      if (off < 1.3 && Math.random() < 0.6) { s.cutCd = 0.35; sb.st = 'guard'; sb.blockT = 0.35; sb.cd = Math.min(sb.cd, 0.25); this.emit('clash', s.c, at, false); return 'block'; }
+    }
+    this.cutDown(s, at.y, sgn, { owner: 'player' }); this.emit('cut', s.c, at, s);
+    return 'cut';
+  }
+  // ostrze gracza zderzyło się z ostrzem szermierza
+  bladeClash(s, at) {
+    if (s.clashCd > 0 || !s.sb) return;
+    s.clashCd = 0.25; const sb = s.sb;
+    if (sb.st === 'swing') { sb.st = 'stagger'; sb.t = 0; this.emit('clash', s.c, at, true); }
+    else { if (sb.st === 'windup') { sb.st = 'guard'; sb.cd = 0.5; } this.emit('clash', s.c, at, false); }
   }
   // najbliższy widoczny wróg (żołnierz albo gracz) w tym samym krążowniku
   findTarget(s) {
@@ -122,8 +174,9 @@ export class Troops {
   update(dt) {
     const P = this.player;
     for (const s of this.list) {
-      if (!s.alive) { s.deadT += dt; s.fall = Math.min(Math.PI / 2, s.fall + dt * 4.5); continue; }
-      s.cd -= dt; s.alertT -= dt; s.scanT -= dt;
+      if (!s.alive) { s.deadT += dt; if (s.cut) { s.cut.t += dt; if (s.cut.t > 0.45) s.fall = Math.min(Math.PI / 2, s.fall + dt * 3); } else s.fall = Math.min(Math.PI / 2, s.fall + dt * 4.5); continue; }
+      s.cd -= dt; s.alertT -= dt; s.scanT -= dt; s.cutCd -= dt; s.clashCd -= dt;
+      if (s.role === 'duelist') { this.duelist(s, dt, P); s.phase += s.spd * dt * 3.2; continue; }
       if (s.alertT <= 0) s.alert = false;
       if (s.scanT <= 0) { s.scanT = 0.25; s.tgt = this.findTarget(s); if (s.tgt) { s.alert = true; s.alertT = Math.max(s.alertT, 10); s.seen = s.tgt.pos.clone(); for (const o of this.list) if (o.alive && !o.alert && o.c === s.c && o.side === s.side && o.role !== 'squad' && Math.hypot(o.pos.x - s.pos.x, o.pos.z - s.pos.z) < 20) { o.alert = true; o.alertT = 10; o.seen = s.seen.clone(); } } }
       const T = s.tgt && (T0(s.tgt)) ? s.tgt : null;
@@ -187,19 +240,90 @@ export class Troops {
       const b = this.bolts[i];
       b.life -= dt; b.prev.copy(b.p); b.p.addScaledVector(b.v, dt);
       let hit = b.life <= 0;
-      if (!hit && (b.p.y < 0.02 || b.p.y > heightAt(b.p.x, b.p.z) - 0.02 || !walkable(b.p.x, b.p.z, 0))) { hit = true; this.emit('impact', b.c, b.p, b.side); }
+      if (!hit && (b.p.y < 0.02 || b.p.y > heightAt(b.p.x, b.p.z) - 0.02 || !walkable(b.p.x, b.p.z, 0, b.p.y < 1.0))) { hit = true; this.emit('impact', b.c, b.p, b.side); }
+      // miecz gracza: odbija wrogie strzały
+      const SB = this.saber;
+      if (!hit && SB && P && P.alive && P.c === b.c && b.side !== P.side) {
+        let def = segSeg2(b.prev, b.p, SB.A, SB.B, _c, _b) < SB.r * SB.r;
+        if (!def && SB.assist && b.roll === undefined && segDist2(b.prev, b.p, P.head) < 1.4 * 1.4 && b.v.dot(SB.fwd) < -0.3 * b.v.length()) { b.roll = Math.random(); def = b.roll < 0.85; if (def) _b.copy(P.head).addScaledVector(SB.fwd, 0.6).setY(P.head.y - 0.3); }
+        if (def) { this.deflect(b, _b.clone(), P.side, 'player', SB.assist || Math.random() < 0.7); continue; }
+      }
+      let deflected = false;
       if (!hit) for (const s of this.list) {
         if (!s.alive || s.c !== b.c || s.side === b.side || s === b.owner) continue;
         const head = segDist2(b.prev, b.p, _a.set(s.pos.x, 1.62, s.pos.z)) < 0.19 * 0.19;
         if (head || segDist2(b.prev, b.p, _a.set(s.pos.x, 1.12, s.pos.z)) < 0.34 * 0.34 || segDist2(b.prev, b.p, _a.set(s.pos.x, 0.55, s.pos.z)) < 0.22 * 0.22) {
+          const sb = s.sb;
+          if (sb && sb.k > 0.5 && sb.st !== 'stagger' && b.v.x * -Math.sin(s.yaw) + b.v.z * -Math.cos(s.yaw) < 0 && Math.random() < 0.9) {
+            this.deflect(b, _a.set(s.pos.x, 1.2, s.pos.z).add(_c.set(-Math.sin(s.yaw), 0, -Math.cos(s.yaw)).multiplyScalar(0.55)).clone(), s.side, s); deflected = true; break;
+          }
           this.damage(s, b.dmg * (head ? 2 : 1), b); this.emit('hit', b.c, b.p, s); hit = true; break;
         }
       }
+      if (deflected) continue;
       if (!hit && P && P.alive && P.c === b.c && b.side !== P.side && b.owner !== 'player') {
         if (segDist2(b.prev, b.p, P.head) < 0.22 * 0.22 || segDist2(b.prev, b.p, _a.copy(P.head).setY(P.head.y - 0.5)) < 0.3 * 0.3) { hit = true; this.emit('playerHit', b.dmg * 0.8, b); }
       }
       if (hit) this.bolts.splice(i, 1);
     }
+  }
+  // szermierz: pilnuje przycisku, na alarm zapala miecz, podchodzi i tnie (zamach — widać, kiedy się zamierza)
+  duelist(s, dt, P) {
+    const sb = s.sb; sb.cd -= dt; sb.t += dt; sb.blockT -= dt;
+    sb.A0.copy(sb.A); sb.B0.copy(sb.B);
+    let T = null, d = 1e9;
+    if (P && P.alive && P.c === s.c && P.side !== s.side) {
+      const dp = Math.hypot(P.pos.x - s.pos.x, P.pos.z - s.pos.z);
+      if ((s.alert || dp < 16 || P.pos.z > 76) && (dp < 3 || los(s.pos.x, s.pos.z, P.pos.x, P.pos.z))) { T = { pos: P.pos, head: P.head, player: true }; d = dp; }
+    }
+    if (!T) for (const o of this.list) {
+      if (!o.alive || o.c !== s.c || o.side === s.side) continue;
+      const dd = Math.hypot(o.pos.x - s.pos.x, o.pos.z - s.pos.z);
+      if (dd < 16 && dd < d && los(s.pos.x, s.pos.z, o.pos.x, o.pos.z)) { T = o; d = dd; }
+    }
+    if (T) { s.alert = true; s.alertT = Math.max(s.alertT, 6); }
+    const want = !!T || s.alert;
+    sb.k = Math.max(0, Math.min(1, sb.k + dt * (want ? 3 : -1.5)));
+    if (want && !sb.lit) { sb.lit = true; this.emit('ignite', s.c, s.pos); }
+    if (!want) sb.lit = false;
+    let pose = POSE.guard;
+    if (!T) {
+      sb.st = 'guard';
+      if (Math.hypot(s.post.x - s.pos.x, s.post.z - s.pos.z) > 0.4) { this.move(s, s.post, 2.4, dt); this.faceTo(s, _a.x, _a.z, dt, 4); }
+      else { let a = s.postYaw - s.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); s.yaw += a * Math.min(1, dt * 2); }
+    } else {
+      const off = this.faceTo(s, T.pos.x, T.pos.z, dt, sb.st === 'swing' ? 3 : 8);
+      if (sb.st === 'stagger') { pose = POSE.stag; if (sb.t > 0.85) { sb.st = 'guard'; sb.cd = 0.5; } }
+      else if (sb.st === 'windup') {
+        pose = _d.copy(POSE.guard).lerp(POSE.raised, Math.min(1, sb.t / 0.35)).normalize();
+        if (d > 1.6) this.move(s, T.pos, 1.5, dt);
+        if (sb.t > 0.5) { sb.st = 'swing'; sb.t = 0; sb.hit = false; this.emit('swing', s.c, s.pos); }
+      } else if (sb.st === 'swing') {
+        const u = Math.min(1, sb.t / 0.22), e = u * u * (3 - 2 * u);
+        pose = _d.copy(POSE.raised).lerp(POSE.end, e).normalize();
+        if (!sb.hit && sb.t > 0.13) {
+          sb.hit = true;
+          if (d < 2.5 && off < 0.7) {
+            if (T.player) {
+              if (this.playerBlock && Math.random() < 0.85) { sb.st = 'stagger'; sb.t = 0; this.emit('clash', s.c, _a.copy(sb.B).lerp(sb.A, 0.4), true); }
+              else this.emit('playerHit', 35, null, 'saber');
+            } else { this.cutDown(T, 1.1, 1, s); this.emit('cut', s.c, _a.set(T.pos.x, 1.1, T.pos.z), T); }
+          }
+        }
+        if (sb.st === 'swing' && sb.t > 0.32) { sb.st = 'guard'; sb.t = 0; sb.cd = rnd(0.6, 1.4); }
+      } else {
+        if (sb.blockT > 0) pose = POSE.block;
+        if (d > 1.7) this.move(s, T.pos, d > 5 ? 4.2 : 3.2, dt);
+        else if (d < 1.1) this.move(s, _b.set(s.pos.x + (s.pos.x - T.pos.x) / d, 0, s.pos.z + (s.pos.z - T.pos.z) / d), 2, dt);
+        if (d < 2.3 && sb.cd <= 0 && off < 0.5) { sb.st = 'windup'; sb.t = 0; }
+      }
+    }
+    // ostrze w układzie wnętrza
+    if (sb.st === 'swing') sb.dir.copy(pose); else sb.dir.lerp(pose, Math.min(1, dt * 12)).normalize();
+    const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), hx = 0.22, hz = -0.32;
+    sb.A.set(s.pos.x + hx * cy + hz * sy, sb.st === 'windup' ? 1.3 : 1.15, s.pos.z - hx * sy + hz * cy);
+    const dx = sb.dir.x * cy + sb.dir.z * sy, dz = -sb.dir.x * sy + sb.dir.z * cy;
+    sb.B.set(sb.A.x + dx * BLADE_LEN * sb.k, sb.A.y + sb.dir.y * BLADE_LEN * sb.k, sb.A.z + dz * BLADE_LEN * sb.k);
   }
   render(camWorld) {
     const near = new Map();
@@ -208,14 +332,22 @@ export class Troops {
       const c = s.c;
       if (!near.has(c)) near.set(c, c.g.visible && c.intG.getWorldPosition(_a).distanceTo(camWorld) < 800);
       if (!near.get(c) || n >= CAP) continue;
-      const lk = LOOK[s.side];
+      const lk = s.role === 'duelist' ? DUEL : LOOK[s.side];
       _e.set(s.fall, s.yaw, 0); _q.setFromEuler(_e);
       _m.compose(s.pos, _q, _s).premultiply(c.intG.matrixWorld);
-      this.mTorso.setMatrixAt(n, _m2.multiplyMatrices(_m, this.P.torso)); this.mTorso.setColorAt(n, _col.setHex(s.role === 'squad' ? lk.squad : lk.armor));
-      this.mArm.setMatrixAt(n, _m); this.mArm.setColorAt(n, _col);
-      this.mHead.setMatrixAt(n, _m2.multiplyMatrices(_m, this.P.head)); this.mHead.setColorAt(n, _col.setHex(lk.helm));
-      this.mVisor.setMatrixAt(n, _m2.multiplyMatrices(_m, this.P.visor)); this.mVisor.setColorAt(n, _col.setHex(s.alive ? lk.visor : 0x222222));
-      this.mGun.setMatrixAt(n, _m2.multiplyMatrices(_m, this.P.gun)); this.mGun.setColorAt(n, _col.setHex(0xffffff));
+      // przecięty: górna połowa odpada w bok i spada na podłogę
+      let U = _m;
+      if (s.cut) {
+        const u = Math.min(1, s.cut.t * 2.2), h = s.cut.h;
+        _e.set(0, s.yaw, 0); _q.setFromEuler(_e); _m3.compose(s.pos, _q, _s).premultiply(c.intG.matrixWorld);
+        _m4.makeTranslation(s.cut.sgn * 0.35 * u, h - (h - 0.25) * u * u, 0.15 * u).multiply(_m2.makeRotationZ(s.cut.sgn * u * 1.45)).multiply(_m2.makeTranslation(0, -h, 0));
+        U = _m3.multiply(_m4);
+      }
+      this.mTorso.setMatrixAt(n, _m2.multiplyMatrices(U, this.P.torso)); this.mTorso.setColorAt(n, _col.setHex(s.role === 'squad' ? lk.squad : lk.armor));
+      this.mArm.setMatrixAt(n, U); this.mArm.setColorAt(n, _col);
+      this.mHead.setMatrixAt(n, _m2.multiplyMatrices(U, this.P.head)); this.mHead.setColorAt(n, _col.setHex(lk.helm));
+      this.mVisor.setMatrixAt(n, _m2.multiplyMatrices(U, this.P.visor)); this.mVisor.setColorAt(n, _col.setHex(s.alive ? lk.visor : 0x222222));
+      if (s.role === 'duelist') this.mGun.setMatrixAt(n, _m2.makeScale(0, 0, 0)); else this.mGun.setMatrixAt(n, _m2.multiplyMatrices(U, this.P.gun)); this.mGun.setColorAt(n, _col.setHex(0xffffff));
       const sw = s.alive ? Math.sin(s.phase) * Math.min(0.6, s.spd * 0.2) : 0;
       for (const k of [-1, 1]) { _m2.makeRotationX(sw * k).setPosition(k * 0.11, 0.86, 0); this.mLeg.setMatrixAt(nl, _m2.premultiply(_m)); this.mLeg.setColorAt(nl++, _col.setHex(lk.legs)); }
       n++;
@@ -229,6 +361,18 @@ export class Troops {
       this.mBolt.setMatrixAt(nb, _m); this.mBolt.setColorAt(nb++, _col.setHex(BOLT_COL[b.side]));
     }
     this.mBolt.count = nb; this.mBolt.instanceMatrix.needsUpdate = true; this.mBolt.instanceColor.needsUpdate = true;
+    // miecze szermierzy (dwa najbliższe)
+    let k = 0;
+    const ds = this.list.filter((s) => s.role === 'duelist' && s.alive && s.sb.k > 0.01 && near.get(s.c)).sort((a, b) => a.c.intG.getWorldPosition(_a).distanceToSquared(camWorld) - b.c.intG.getWorldPosition(_b).distanceToSquared(camWorld));
+    for (const s of ds) {
+      if (k >= this.duelBlades.length) break;
+      const g = this.duelBlades[k++], sb = s.sb;
+      g.visible = true; g.position.copy(sb.A).applyMatrix4(s.c.intG.matrixWorld);
+      s.c.intG.getWorldQuaternion(_wq);
+      g.quaternion.setFromUnitVectors(FWD, _b.copy(sb.B).sub(sb.A).normalize()).premultiply(_wq);
+      setBlade(g, sb.k);
+    }
+    for (; k < this.duelBlades.length; k++) this.duelBlades[k].visible = false;
   }
 }
 // cel wciąż ważny?

@@ -15,9 +15,14 @@ export const BUTTON = new THREE.Vector3(0, 1.15, 91.6);
 export const SPOTS = [[0, 4], [-14, 4], [14, 4], [-28, 4], [28, 4], [-7, 24], [7, 24], [-21, 24], [21, 24]];
 export const PARK_Y = 2.2;
 
-export function walkable(x, z, r = 0.3) {
-  for (const R of RECTS) if (x >= R[0] + r && x <= R[1] - r && z >= R[2] + r && z <= R[3] - r) return true;
-  return false;
+// przeszkody na podłodze (stół, pulpity, piedestał, stanowiska): [x0, x1, z0, z1]
+export const OBST = [[-3.6, 3.6, 83.4, 86.6], [-12, -9.75, 79, 93], [9.75, 12, 79, 93], [-0.55, 0.55, 91.05, 92.15],
+  ...[-30, -18, -6, 6, 18, 30].map((x) => [x - 3, x + 3, 32, 35])];
+export function walkable(x, z, r = 0.3, obst = true) {
+  let ok = false;
+  for (const R of RECTS) if (x >= R[0] + r && x <= R[1] - r && z >= R[2] + r && z <= R[3] - r) { ok = true; break; }
+  if (ok && obst) for (const O of OBST) if (x > O[0] - r && x < O[1] + r && z > O[2] - r && z < O[3] + r) return false;
+  return ok;
 }
 export function heightAt(x, z) {
   let h = 0;
@@ -28,6 +33,12 @@ export const roomOf = (z) => (z < 35 ? 0 : z < 77 ? 1 : 2);
 // następny punkt drogi z (fx,fz) do (tx,tz) — pomieszczenia leżą w linii: hangar — korytarz — centrum
 export function navTarget(fx, fz, tx, tz, out) {
   const a = roomOf(fz), b = roomOf(tz);
+  if (a === 2 && b === 2) {
+    // obejście stołu w centrum dowodzenia
+    let cross = false;
+    for (let i = 1; i < 12 && !cross; i++) { const u = i / 12, x = fx + (tx - fx) * u, z = fz + (tz - fz) * u; cross = Math.abs(x) < 4.1 && z > 82.9 && z < 87.1; }
+    if (cross) { const sx = fx + tx >= 0 ? 4.7 : -4.7; return Math.abs(fx) < 4.3 ? out.set(sx, 0, fz) : out.set(sx, 0, tz); }
+  }
   if (a === b) return out.set(tx, 0, tz);
   if (a === 0) return Math.abs(fx) > 1.2 || fz < 31 ? out.set(0, 0, 32) : out.set(0, 0, 37);
   if (a === 1) return b > a ? out.set(0, 0, 80) : out.set(0, 0, 32);
@@ -35,7 +46,7 @@ export function navTarget(fx, fz, tx, tz, out) {
 }
 export function los(ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, n = Math.ceil(Math.hypot(dx, dz) / 0.5);
-  for (let i = 1; i < n; i++) { const t = i / n; if (!walkable(ax + dx * t, az + dz * t, 0)) return false; }
+  for (let i = 1; i < n; i++) { const t = i / n; if (!walkable(ax + dx * t, az + dz * t, 0, false)) return false; }
   return true;
 }
 
