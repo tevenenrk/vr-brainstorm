@@ -52,7 +52,8 @@ export class Robot {
   }
   spawn(pos, yaw, S) { this.root.position.copy(pos); this.root.rotation.y = yaw; this.root.scale.setScalar(S); this.bar.scale.set(0.24 / S, 0.038 / S, 1);     // sprite liczy rozmiar w układzie widoku (skala gracza)
     this.root.visible = true; this.reset(); this.active = true; }
-  hide() { this.root.visible = false; this.active = false; }
+  hide() { this.root.visible = false; this.active = false; this.punch = null; }
+  setViewScale(vs) { this.bar.scale.set(0.24 / vs, 0.038 / vs, 1); }
   // punkty trafień (świat): głowa, pierś, brzuch
   spheres(S) {
     this.root.updateMatrixWorld(true);

@@ -101,7 +101,7 @@ export class City {
     }
     // budżet segmentów (wydajność gogli)
     // budżet: proporcjonalnie niższe budynki, gdy segmentów za dużo
-    const total = out.reduce((s, b) => s + b.nx * b.ny * b.nz, 0), f = Math.min(1, 14000 / total);
+    const total = out.reduce((s, b) => s + b.nx * b.ny * b.nz, 0), f = Math.min(1, 12500 / total);
     if (f < 1) for (const b of out) b.ny = Math.max(2, Math.round(b.ny * f));
     this.genTotal = total;
     // samochody na krawężnikach

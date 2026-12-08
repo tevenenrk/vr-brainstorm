@@ -7,7 +7,7 @@
   <style>
     html, body { margin: 0; height: 100%; background: #a8b4c0; overflow: hidden; font-family: system-ui, sans-serif; color: #e8f0f6; }
     #app canvas { display: block; }
-    #panel { position: fixed; left: 16px; top: 16px; max-width: 420px; background: rgba(14, 24, 34, 0.88); border: 1px solid rgba(120, 190, 255, 0.4); border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.35); }
+    #panel { position: fixed; left: 16px; top: 16px; max-width: 520px; max-height: calc(100% - 32px); overflow-y: auto; box-sizing: border-box; background: rgba(14, 24, 34, 0.88); border: 1px solid rgba(120, 190, 255, 0.4); border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.35); }
     #panel h1 { margin: 0 0 6px; font-size: 20px; color: #e8f4ff; }
     #panel p { margin: 6px 0; font-size: 13px; line-height: 1.45; color: #c8d8e6; }
     .btns { display: flex; gap: 8px; margin: 12px 0 6px; flex-wrap: wrap; }
@@ -21,7 +21,21 @@
     #msg { position: fixed; left: 0; right: 0; top: 22%; text-align: center; font: bold 30px system-ui, sans-serif; text-shadow: 0 2px 8px #000; pointer-events: none; }
     #cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.7); pointer-events: none; }
     #menu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; background: rgba(14, 24, 34, 0.94); border: 1px solid rgba(120, 190, 255, 0.5); border-radius: 14px; padding: 18px 22px; }
-    #menu button { display: block; width: 260px; margin: 8px 0; }
+    #menu { width: 420px; max-width: calc(100% - 32px); box-sizing: border-box; max-height: calc(100% - 32px); overflow-y: auto; }
+    #menu h2 { margin: 0 0 8px; font-size: 18px; }
+    #menu button { display: block; width: 100%; margin: 7px 0; }
+    #menu .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    #menu .grid button { margin: 0; padding: 8px 6px; font-size: 13px; }
+    #menu button.cur, #modes button.cur { background: #ffb45a; color: #2a1400; }
+    #menu button.warn { background: #c88ab8; color: #200818; }
+    #modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
+    #modes button { text-align: left; padding: 10px 12px; background: #24384a; color: #e8f4ff; }
+    #modes button span { display: block; font: 12px system-ui, sans-serif; color: #b8cad8; margin-top: 3px; }
+    #modes button.cur span { color: #4a2a08; }
+    #mode-desc { color: #ffd8a0; min-height: 1.2em; }
+    details summary { cursor: pointer; font-size: 13px; color: #a8c8e0; margin: 8px 0 2px; }
+    .btns.small a.btn { font-size: 13px; padding: 7px 10px; }
+    @media (max-width: 560px) { #panel { left: 8px; right: 8px; max-width: none; } #modes { grid-template-columns: 1fr; } #hud canvas { width: 220px; } }
     body.in-xr #panel, body.in-xr #hud, body.in-xr #msg, body.in-xr #cross, body.in-xr #menu { display: none !important; }
   </style>
   <script type="importmap">
@@ -31,31 +45,41 @@
 <body>
   <div id="app"></div>
   <div id="panel">
-    <h1>Godzilla</h1>
-    <p>Jesteś Godzillą (ok. 95 m wzrostu) i wychodzisz z zatoki do miasta. Budynki rozpadają się stopniowo: lekki cios zbija szyby i kruszy okładzinę, mocniejszy wybija dziurę, a energia idzie w głąb w kierunku ciosu. Co straci podparcie, odpada jako bryła i spada, miażdżąc to, na co trafi. Przeciążone słupy pękają po chwili, więc podcięty budynek przechyla się i wali piętro po piętrze.</p>
+    <h1>Godzilla — menu główne</h1>
+    <p>Wybierz tryb, potem wejdź w VR albo graj na komputerze. Powrót do tego menu (⌂ w menu gry) przeładowuje stronę i czyści pamięć.</p>
+    <div id="modes">
+      <button data-mode="free"><b>Swobodnie</b><span>Jesteś potworem, bez przeciwnika</span></button>
+      <button data-mode="robot"><b>Walka z robotem</b><span>Robot-bokser od pierwszej chwili</span></button>
+      <button data-mode="rival"><b>Walka z potworem</b><span>Czerwony rywal: pazury, ogon, ogień</span></button>
+      <button data-mode="watch"><b>Obserwacja walki</b><span>Potwór kontra robot, latająca kamera</span></button>
+      <button data-mode="rampage"><b>Obserwacja potwora</b><span>Potwór niszczy miasto, Ty patrzysz</span></button>
+      <button data-mode="resident"><b>Mieszkaniec</b><span>Jesteś człowiekiem na ulicy — przeżyj</span></button>
+    </div>
+    <p id="mode-desc"></p>
     <div class="btns">
       <button id="btn-vr">Wejdź w VR</button>
       <button id="btn-start" class="alt">Graj na komputerze</button>
+    </div>
+    <p id="xr-note"></p>
+    <details>
+      <summary>Sterowanie i opis</summary>
+      <p>Budynki rozpadają się stopniowo: lekki cios zbija szyby i kruszy okładzinę, mocniejszy wybija dziurę. Co straci podparcie, odpada jako bryła i spada. Zniszczone budynki płoną i dymią, ogień powoli przenosi się na sąsiednie segmenty. Po ulicach chodzą mieszkańcy — uciekają przed potworami, giną pod stopami, gruzem, w ogniu i od promienia.</p>
+      <p><b>Potwór (VR):</b> bij pazurami (siła z szybkości ręki), chwyt (grip) wyrywa kawałek budynku albo łapie auto — puść w ruchu, by rzucić. Spust — oddech atomowy, <kbd>A</kbd>/<kbd>X</kbd> — ryk, lewa gałka — chód, prawa — obrót, klik prawej gałki — ogon, <kbd>Y</kbd>/<kbd>B</kbd> — menu. W walce blokuj ciosy dłonią przed twarzą. Patrząc w dół, widzisz własną pierś, brzuch, nogi i ogon (ciało dopasowuje się do wzrostu, także na siedząco).</p>
+      <p><b>Potwór (komputer):</b> <kbd>WASD</kbd> (<kbd>Shift</kbd> szybciej), LPM / PPM — pięści (przytrzymaj = mocniej), <kbd>F</kbd> — oddech, <kbd>R</kbd> — ryk, <kbd>E</kbd> — chwyć / rzuć, <kbd>T</kbd> — ogon, <kbd>B</kbd> — robot, <kbd>N</kbd> — rywal, <kbd>1</kbd>–<kbd>3</kbd> — rozmiar, <kbd>M</kbd> — zwolnione tempo, <kbd>O</kbd> — menu.</p>
+      <p><b>Obserwator:</b> lewa gałka / <kbd>WASD</kbd> — lot, prawa gałka w górę/dół / <kbd>Spacja</kbd> <kbd>C</kbd> — wysokość, chwyt / <kbd>Shift</kbd> — szybciej, <kbd>A</kbd>/<kbd>X</kbd> / <kbd>G</kbd> — kamera śledzi akcję.</p>
+      <p><b>Mieszkaniec:</b> lewa gałka / <kbd>WASD</kbd> — chód, chwyt / <kbd>Shift</kbd> — bieg. Ściany budynków zatrzymują. Zabija stopa potwora, spadający gruz i walące się bryły, promień, ogon i pazury; ogień parzy. Po śmierci odradzasz się jako inny mieszkaniec dalej od potwora.</p>
+    </details>
+    <div class="btns small">
       <a class="btn alt" href="trench.html">Okopy</a>
       <a class="btn alt" href="space.html">Bitwa kosmiczna</a>
       <a class="btn alt" href="medieval.html">Bitwa średniowieczna</a>
       <a class="btn alt" href="index.html">Artyleria</a>
     </div>
-    <p id="xr-note"></p>
-    <p><b>VR:</b> bij pazurami — siła zależy od szybkości ręki (powolne pchnięcie tylko kruszy, szybki cios przebija). Chwyt (grip) przy budynku wyrywa jego kawałek, przy aucie albo dużym gruzie — łapie; puść w ruchu, by rzucić. Spust — oddech atomowy (gdzie patrzysz). <kbd>A</kbd>/<kbd>X</kbd> — ryk (pękają szyby w okolicy). Lewa gałka — chód (nogi depczą, co pod nimi), prawa — obrót, klik prawej gałki — zamach ogonem, <kbd>Y</kbd>/<kbd>B</kbd> — menu (odbudowa miasta, rozmiar, zwolnione tempo, <b>walka z robotem</b>). W walce bij robota pięściami (siła z szybkości ręki, w głowę mocniej), a jego ciosy blokuj dłonią przed twarzą; trafienie robota czerwieni obraz i odpycha cię do tyłu.</p>
-    <p><b>Komputer:</b> klik — przechwyć mysz, <kbd>WASD</kbd> (<kbd>Shift</kbd> szybciej), LPM / PPM — lewa / prawa pięść (przytrzymaj, by uderzyć mocniej), <kbd>F</kbd> (trzymaj) — oddech, <kbd>R</kbd> — ryk, <kbd>E</kbd> — chwyć / rzuć, <kbd>T</kbd> — ogon, <kbd>M</kbd> — zwolnione tempo, <kbd>B</kbd> — walka z robotem, <kbd>1</kbd>–<kbd>3</kbd> — rozmiar, <kbd>Enter</kbd> — odbuduj miasto, <kbd>O</kbd> — menu.</p>
   </div>
   <div id="hud"></div>
   <div id="msg"></div>
   <div id="cross"></div>
-  <div id="menu">
-    <button data-act="reset">Odbuduj miasto</button>
-    <button data-act="size">Zmień rozmiar</button>
-    <button data-act="slow">Zwolnione tempo</button>
-    <button data-act="fight">Walka z robotem (B)</button>
-    <button data-act="mode:trench.html" class="alt">Okopy</button>
-    <button data-act="mode:index.html" class="alt">Artyleria</button>
-  </div>
+  <div id="menu"></div>
   <script type="module" src="./src/godzilla/main.js"></script>
 </body>
 </html>

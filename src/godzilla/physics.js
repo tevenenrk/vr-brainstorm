@@ -169,9 +169,10 @@ export class Dust {
   }
   clear() { this.list.length = 0; }
   // jasność 0..1, rozmiar startowy/końcowy (m), czas życia
-  spawn(p, v, s0, s1, life, bright = 0.62, alpha = 0.7) {
+  // rise: wypór (m/s²) — dym unosi się wysoko, pył opada
+  spawn(p, v, s0, s1, life, bright = 0.62, alpha = 0.7, rise = 0.1) {
     if (this.list.length >= this.cap) this.list.shift();
-    this.list.push({ x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, s0, s1, life, t: 0, br: bright, al: alpha, rot: Math.random() * 6, sp: (Math.random() - 0.5) * 0.4 });
+    this.list.push({ x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, s0, s1, life, t: 0, br: bright, al: alpha, rot: Math.random() * 6, sp: (Math.random() - 0.5) * 0.4, rise });
   }
   update(dt) {
     const A = this.a.array, Bb = this.b.array;
@@ -180,7 +181,7 @@ export class Dust {
       const d = this.list[i]; d.t += dt;
       if (d.t >= d.life) { this.list.splice(i, 1); continue; }
       const k = Math.exp(-dt * 0.9);
-      d.vx *= k; d.vy = d.vy * k + 0.1 * dt; d.vz *= k;
+      d.vx *= k; d.vy = d.vy * k + d.rise * dt; d.vz *= k;
       d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.rot += d.sp * dt;
     }
     for (const d of this.list) {

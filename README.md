@@ -532,9 +532,52 @@ albo uzupełnij w arsenale / zabierz poległemu / podnieś, `F` — przyciągnij
 
 ## Tryb: Godzilla
 
-Widok 1:1 w skali potwora (rig jest powiększony ok. 60×, więc miasto wygląda jak makieta pod stopami, a zawalenia
-trwają tyle, ile trwałyby naprawdę). Wychodzisz z zatoki do miasta z ok. 120 budynków: kamienice z cegły, biurowce
-z betonu i szklane wieżowce w śródmieściu, plus zaparkowane auta.
+Strona zaczyna się od **menu głównego z sześcioma trybami** (wybór trybu, potem „Wejdź w VR” albo „Graj na
+komputerze”). Przycisk „⌂ Menu główne” w menu gry przeładowuje stronę, co czyści pamięć; tryby można też
+przełączać w trakcie gry (w VR z menu Y/B) — wtedy miasto, gruz, pożary i mieszkańcy są czyszczeni na miejscu.
+Tryb można podać w adresie: `godzilla.html?mode=free|robot|rival|watch|rampage|resident`.
+
+| Tryb | Kim jesteś | Co się dzieje |
+|---|---|---|
+| Swobodnie (`free`) | potworem | miasto bez przeciwnika (robota i rywala można wezwać z menu: `B` / `N`) |
+| Walka z robotem (`robot`) | potworem | robot-bokser nadchodzi od razu, po nokaucie przychodzi następny |
+| Walka z potworem (`rival`) | potworem | czerwony potwór SI: pazury, doskok, garda, obrót z uderzeniem ogonem, ognisty oddech, ryk; po nokaucie wstaje na drugą rundę |
+| Obserwacja walki (`watch`) | latającą kamerą | potwór SI kontra robot; po nokaucie robota nadchodzi nowy |
+| Obserwacja potwora (`rampage`) | latającą kamerą | potwór SI wychodzi z zatoki i niszczy miasto |
+| Mieszkaniec (`resident`) | człowiekiem (1:1) | potwór SI wychodzi z zatoki i burzy budynki w Twojej okolicy — przeżyj |
+
+**Potwór SI** ma ten sam model co gracz, ale z głową (pysk, żuchwa, świecące oczy). Bez przeciwnika depcze niskie
+domy, okłada pazurami wysokie, zieje w budynki przed sobą, ryczy (pękają szyby) i zamiata ogonem. W walce podchodzi,
+zadaje ciosy z doskokiem i kombinacje, zasłania się przed nadlatującą pięścią, a seria ciosów nie ogłusza go bez końca.
+
+**Płonące ruiny.** Rozgrzane promieniem segmenty zawsze zapalają się, zniszczone budynki (od 20% i 50% zniszczeń)
+płoną w kilku miejscach, ogień pojawia się też tam, gdzie spadła bryła. Pożar to płomienie (jeden draw call),
+ciemny dym unoszący się wysoko i migoczące światło przy najbliższym ognisku; ogień powoli osłabia sąsiednie segmenty
+i czasem przeskakuje dalej, spada razem z gruzem, gaśnie po 1–2 minutach. Liczba ognisk jest ograniczona (64).
+
+**Mieszkańcy** (300) chodzą chodnikami, skręcają na skrzyżowaniach, a gdy zbliża się potwór albo robot — uciekają
+biegiem (część z rękami w górze), wybierając ulice prowadzące dalej od zagrożenia. Giną pod stopami, od lecącego
+gruzu i aut, pod walącymi się bryłami, od promienia, ogona i pazurów oraz w ogniu; licznik ofiar jest na nadgarstku.
+
+**Mieszkaniec (tryb).** Skala 1:1 — potwór ma 95 m. Lewa gałka / `WASD` — chód, chwyt / `Shift` — bieg, prawa
+gałka — obrót; ściany budynków zatrzymują, gruz można przechodzić. Zabija stopa potwora i robota, lecący gruz,
+walące się bryły, promień, ogon i pazury; ogień parzy. Na nadgarstku: czas przetrwania (i rekord), odległość do
+potwora, zdrowie. Po śmierci odradzasz się jako ktoś inny, na ulicy dalej od potwora.
+
+**Obserwator.** Latająca kamera w skali 1:1: lewa gałka / `WASD` — lot, prawa gałka w górę/dół / `Spacja`, `C` —
+wysokość, chwyt / `Shift` — szybciej, `A`/`X` / `G` — kamera śledzi akcję (przesuwa się razem z walczącymi).
+
+**Własne ciało.** Tułów jest wysunięty pod oczy i odchylony do tyłu, więc patrząc w dół widać pierś z pasami brzucha,
+barki, ręce z pazurami, a przy kroku stopy. W VR ciało dopasowuje się do wysokości głowy (na siedząco nie jesteś
+„w środku” tułowia).
+
+**Wydajność.** Mniej segmentów budynków (budżet 12 500), mniej odłamków na pęknięcie i niższy limit gruzu (1500),
+limit dymu z pożarów, jedno światło dla wszystkich ognisk (światła są przeliczane względem skali widza). Na komputerze
+pełny krok symulacji w najcięższej scenie (walka + 64 ogniska) to ok. 2,5 ms.
+
+Widok potwora jest 1:1 w jego skali (rig powiększony ok. 60×, więc miasto wygląda jak makieta pod stopami, a zawalenia
+trwają tyle, ile trwałyby naprawdę). Miasto ma ok. 120 budynków: kamienice z cegły, biurowce z betonu i szklane
+wieżowce w śródmieściu, plus zaparkowane auta.
 
 **Jak rozpadają się budynki.** Każdy budynek składa się z segmentów (jedno piętro × 4 m × 4 m). Segment ma strop,
 słupy, ściankę działową i — na zewnątrz — płyty fasady (okna, okładzinę, dach). Uszkodzenia są liczone, a nie
@@ -561,15 +604,15 @@ klik prawej gałki — zamach ogonem, ogon zahacza o budynki także przy skręta
 rozmiar potwora (55 / 95 / 145 m), zwolnione tempo. Na lewym nadgarstku: procent zniszczeń, zburzone budynki,
 siła ostatniego i najmocniejszego ciosu, zapas oddechu.
 
-**Walka z robotem** (menu → „Walka z robotem”, na komputerze `B`): nadchodzi robot podobnej wielkości i boksuje —
+**Walka z robotem** (tryb „Walka z robotem” albo menu → „Robot”, na komputerze `B`): nadchodzi robot podobnej wielkości i boksuje —
 proste, sierpowe i podbródkowe, czasem kombinacja; robi gardę, gdy widzi nadlatującą pięść. Twoje ciosy liczą się
 z szybkości ręki (głowa ×1,5, garda pochłania większość), trafiony robot się zatacza i bywa odrzucony na budynki.
 Jego ciosy zablokujesz dłonią przed twarzą; trafienie czerwieni obraz i odpycha cię do tyłu. Robot depcze i taranuje
 miasto, a po nokaucie wali się na budynki. Oddech atomowy i rzucone przedmioty też go ranią.
 
 **Na komputerze:** `WASD` (`Shift` szybciej), mysz — rozglądanie, LPM / PPM — lewa / prawa pięść (przytrzymaj, by
-uderzyć mocniej), `F` (trzymaj) — oddech, `R` — ryk, `E` — chwyć / rzuć, `T` — ogon, `M` — zwolnione tempo,
-`1`–`3` — rozmiar, `Enter` — odbuduj miasto, `O` — menu.
+uderzyć mocniej), `F` (trzymaj) — oddech, `R` — ryk, `E` — chwyć / rzuć, `T` — ogon, `B` — robot, `N` — rywal,
+`M` — zwolnione tempo, `1`–`3` — rozmiar, `Enter` — odbuduj miasto, `O` — menu (tryby, menu główne).
 
 ## Tryb: Bitwa na orbicie
 
@@ -688,7 +731,7 @@ cel na środku ekranu, `F` — flary, `X` — lądowanie/wysiadanie, `B` — try
   - Tunel ze światłem.
   - Miejsce sądu z wagą, niebo i piekło (`judgement.js`).
   - Dźwięki proceduralne i przebieg sceny.
-- `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/kaiju.js` (ciało, ogon, oddech), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
+- `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/kaiju.js` (ciało, głowa, ogon, oddech), `src/godzilla/ai.js` (potwór sterowany przez SI), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/fire.js` (pożary i dym), `src/godzilla/people.js` (mieszkańcy), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
 - `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, korytarz, centrum dowodzenia, nawigacja pieszo), `src/space/troops.js` (żołnierze, oddział, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/saber.js` (miecz świetlny), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
 - `src/trench/world.js`, `src/trench/soldiers.js`, `src/trench/gear.js`, `src/trench/smoke.js` (zasłony dymne), `src/trench/audio.js`, `src/trench/main.js`: tryb Obrona okopów.
   - Mapa okopów na siatce 1 m (stanowiska, łączniki, ziemianka), teren z lejami i drutem, linia wzroku i A*.

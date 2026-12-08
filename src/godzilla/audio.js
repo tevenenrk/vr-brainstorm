@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Dźwięki generowane proceduralnie.
 export class KaijuAudio {
   constructor(camera, scene) {
-    this.listener = new THREE.AudioListener(); camera.add(this.listener);
+    this.scene = scene; this.listener = new THREE.AudioListener(); camera.add(this.listener);
     const ctx = this.ctx = this.listener.context, sr = ctx.sampleRate;
     const B = (dur, fn) => { const n = Math.floor(sr * dur), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0), st = {}; for (let i = 0; i < n; i++) d[i] = fn(i / sr, st); let m = 0; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(d[i])); if (m > 0) for (let i = 0; i < n; i++) d[i] /= m; return b; };
     const lp = (cut) => { let y = 0; const a = Math.min(1, cut * 2 * Math.PI / sr); return () => (y += a * ((Math.random() * 2 - 1) - y)); };
@@ -20,6 +20,12 @@ export class KaijuAudio {
       charge: B(1.2, (t, s) => { const f = 80 + t * 500; s.p = (s.p || 0) + 2 * Math.PI * f / sr; return (Math.sin(s.p) * 0.6 + (Math.random() - 0.5) * 0.3) * t; }),
       woosh: (() => { const n = lp(900); return B(0.5, (t) => n() * Math.sin(Math.PI * t / 0.5) * 3); })(),
       splash: (() => { const n = lp(2500), m = lp(300); return B(1.5, (t) => (n() * Math.exp(-t * 3) + m() * 2 * Math.exp(-t * 2)) * Math.min(1, t * 30)); })(),
+      // krzyk (proste „aaa”: piła z wibrato, opadająca)
+      scream: B(1.3, (t, s) => { const f = 820 - 260 * t + 40 * Math.sin(t * 38); s.p = (s.p || 0) + 2 * Math.PI * f / sr; const saw = ((s.p / (2 * Math.PI)) % 1) * 2 - 1; return (saw * 0.5 + Math.sin(s.p) * 0.6 + Math.sin(s.p * 2) * 0.3) * Math.min(1, t * 12) * Math.min(1, (1.3 - t) * 3); }),
+      // tłum w panice: wiele krzyków i tupot
+      crowd: (() => { const n = lp(500), vs = Array.from({ length: 9 }, () => ({ o: Math.random() * 3, f: 500 + Math.random() * 500, d: 0.6 + Math.random() * 0.8, p: 0 })); return B(3, (t) => { let v = n() * 0.8; for (const q of vs) { const u = ((t - q.o + 3) % 3); if (u < q.d) { const f = q.f * (1 - u * 0.25) + 30 * Math.sin(u * 40); q.p += 2 * Math.PI * f / sr; v += (Math.sin(q.p) + 0.4 * Math.sin(q.p * 2)) * Math.sin(Math.PI * u / q.d) * 0.35; } } return v + (Math.random() < 0.003 ? (Math.random() - 0.5) * 2 : 0); }); })(),
+      // trzask ognia
+      fire: (() => { const n = lp(300), m = lp(2500); return B(2.5, (t) => n() * 2.2 + m() * 0.25 + (Math.random() < 0.006 ? (Math.random() - 0.5) * 4 : 0)); })(),
       metal: B(0.8, (t) => (Math.sin(2 * Math.PI * 420 * t) * 0.6 + Math.sin(2 * Math.PI * 690 * t) * 0.4 + (Math.random() - 0.5) * Math.exp(-t * 30)) * Math.exp(-t * 6)),
     };
     this.pool = [];
@@ -39,6 +45,16 @@ export class KaijuAudio {
     a.setBuffer(this.buffers[name]); a.setRefDistance(ref); a.setVolume(vol); a.playbackRate = rate * (0.92 + Math.random() * 0.16);
     a.position.copy(pos); a.updateMatrixWorld(); a.play();
   }
+  // zapętlony dźwięk w miejscu (np. oddech potwora SI)
+  ploop(key, name, pos, vol, rate = 1, ref = 120) {
+    if (!this.ok) return;
+    let a = this.loops[key];
+    if (!a) { a = this.loops[key] = new THREE.PositionalAudio(this.listener); a.setBuffer(this.buffers[name]); a.setLoop(true); a.setDistanceModel('inverse'); this.scene.add(a); }
+    a.setRefDistance(ref); a.setVolume(vol); a.playbackRate = rate; a.position.copy(pos); a.updateMatrixWorld();
+    if (vol > 0.001 && !a.isPlaying) a.play();
+    if (vol <= 0.001 && a.isPlaying) a.pause();
+  }
+  stopAll() { for (const a of Object.values(this.loops)) if (a.isPlaying) a.pause(); }
   ui(name, vol = 1, rate = 1) { if (!this.ok) return; const a = this.flat[this.fi]; this.fi = (this.fi + 1) % 3; if (a.isPlaying) a.stop(); a.setBuffer(this.buffers[name]); a.setVolume(vol); a.playbackRate = rate; a.play(); }
   loop(key, name, vol, rate = 1) {
     if (!this.ok) return;
