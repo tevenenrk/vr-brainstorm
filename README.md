@@ -532,10 +532,10 @@ albo uzupełnij w arsenale / zabierz poległemu / podnieś, `F` — przyciągnij
 
 ## Tryb: Godzilla
 
-Strona zaczyna się od **menu głównego z sześcioma trybami** (wybór trybu, potem „Wejdź w VR” albo „Graj na
+Strona zaczyna się od **menu głównego z ośmioma trybami** (wybór trybu, potem „Wejdź w VR” albo „Graj na
 komputerze”). Przycisk „⌂ Menu główne” w menu gry przeładowuje stronę, co czyści pamięć; tryby można też
 przełączać w trakcie gry (w VR z menu Y/B) — wtedy miasto, gruz, pożary i mieszkańcy są czyszczeni na miejscu.
-Tryb można podać w adresie: `godzilla.html?mode=free|robot|rival|watch|rampage|resident`.
+Tryb można podać w adresie: `godzilla.html?mode=free|robot|rival|watch|rampage|resident|residentFight|hero`.
 
 | Tryb | Kim jesteś | Co się dzieje |
 |---|---|---|
@@ -545,6 +545,26 @@ Tryb można podać w adresie: `godzilla.html?mode=free|robot|rival|watch|rampage
 | Obserwacja walki (`watch`) | latającą kamerą | potwór SI kontra robot; po nokaucie robota nadchodzi nowy |
 | Obserwacja potwora (`rampage`) | latającą kamerą | potwór SI wychodzi z zatoki i niszczy miasto |
 | Mieszkaniec (`resident`) | człowiekiem (1:1) | potwór SI wychodzi z zatoki i burzy budynki w Twojej okolicy — przeżyj |
+| Mieszkaniec w czasie walki (`residentFight`) | człowiekiem (1:1) | potwór SI i robot walczą na alei, przy której stoisz — przewracają się na budynki, depczą ulice; przeżyj |
+| Superbohater (`hero`) | latającym bohaterem (1:1) | potwór SI niszczy miasto, dopóki nie podlecisz — wtedy walczy z Tobą |
+
+**Superbohater.** Lewa gałka — lot tam, gdzie patrzysz (także w górę i w dół), prawa gałka w górę/dół — wysokość,
+**lewy spust — turbo** (ok. 600 km/h), `A`/`X` — zryw do przodu. **Taran**: wbij się w potwora z dużą prędkością —
+obrażenia rosną z prędkością, odbijasz się. Szybki lot przebija budynki. **Prawy spust — laser z oczu** (dwie
+wiązki zbiegają się tam, gdzie patrzysz; ranią potwora, rozgrzewają i rozsadzają segmenty, podpalają; ok. 7 s, potem
+oczy stygną). **Chwyt** łapie auto, gruz albo wyrywa kawałek budynku — każdy ciężar; puszczony w zamachu leci bardzo
+daleko (prędkość ręki × 16, co najmniej ok. 250 km/h) i rani potwora. Pięści też ranią (siła z szybkości dłoni)
+i kruszą ściany. **Cios potwora** (pazury, ogon) odrzuca Cię na kilkadziesiąt metrów — przez budynki; jego oddech
+parzy i spycha. Po nokaucie spadasz i po chwili wracasz do walki. Trafiony potwór widocznie reaguje: odchyla się od
+ciosu, głowa odskakuje, skóra błyska czerwienią, ryczy z bólu, leci pył. Na komputerze: `WASD` lot, `Spacja`/`C`
+wysokość, `Shift` turbo, `Q` zryw, LPM — cios, PPM / `F` — laser, `E` — chwyć / rzuć.
+
+**Tempo olbrzymów.** Potwory SI i robot poruszają się w tempie ok. 0,6 prawdziwego (kroki, ciosy, obroty, upadki),
+a potwór gracza chodzi wolniej i cięższym krokiem — czuć masę, jak w filmie. Siła uderzeń w miasto się nie zmienia.
+
+**Ruch uliczny.** Ok. 110 aut jeździ prawym pasem ulic, skręca na skrzyżowaniach, trzyma odstęp, zawraca przed
+gruzem i zatrzymuje się przed mieszkańcem na jezdni; przed potworem ucieka szybciej i skręca od niego. Popchnięte,
+zgniecione albo złapane auto przestaje jechać i staje się zwykłym przedmiotem.
 
 **Potwór SI** ma ten sam model co gracz, ale z głową (pysk, żuchwa, świecące oczy). Bez przeciwnika depcze niskie
 domy, okłada pazurami wysokie, zieje w budynki przed sobą, ryczy (pękają szyby) i zamiata ogonem. W walce podchodzi,
@@ -569,7 +589,9 @@ wysokość, chwyt / `Shift` — szybciej, `A`/`X` / `G` — kamera śledzi akcj�
 
 **Własne ciało.** Tułów jest wysunięty pod oczy i odchylony do tyłu, więc patrząc w dół widać pierś z pasami brzucha,
 barki, ręce z pazurami, a przy kroku stopy. W VR ciało dopasowuje się do wysokości głowy (na siedząco nie jesteś
-„w środku” tułowia).
+„w środku” tułowia). W goglach ciało i dłonie wcześniej znikały: WebXR liczy wspólny frustum obu oczu z pozycji oczu
+w świecie, a przy rig-u powiększonym 60× jego bliska płaszczyzna wypadała ok. 2 m (gracza) przed oczami i odcinała
+wszystko bliżej — teraz obiekty sceny nie są odrzucane frustumem.
 
 **Wydajność.** Mniej segmentów budynków (budżet 12 500), mniej odłamków na pęknięcie i niższy limit gruzu (1500),
 limit dymu z pożarów, jedno światło dla wszystkich ognisk (światła są przeliczane względem skali widza). Na komputerze
@@ -590,7 +612,10 @@ odgrywane z gotowej animacji:
   (kamienica 1 segment, biurowiec 2, wieżowiec 3). Co traci podparcie, odpada jako **bryła sztywna** — spada,
   obraca się, odbija i przechyla na resztkach konstrukcji;
 - **spadająca bryła miażdży** to, na co spadnie (energia zależy od jej masy i prędkości uderzenia), a sama też się
-  kruszy — dlatego oderwana góra wieżowca przebija kolejne piętra (zawalenie piętro po piętrze);
+  kruszy. Wysoka bryła oparta o grunt albo ruinę kruszy się od dołu warstwa po warstwie pod własnym ciężarem
+  (jak przy wyburzeniu), zamiast stać jako sztywna, przechylona wieża; podpory pod nią też pękają;
+- **bryły zderzają się ze sobą** (kule segmentów nie przenikają się), a gdy leżący fragment zostanie rozbity,
+  podłoże w tym miejscu opada — gruz nie wisi już na niewidzialnych słupach;
 - **przeciążenie**: ciężar pięter nad brakującymi segmentami przechodzi na sąsiednie słupy. Nadwyrężone
   i przeciążone segmenty pękają po chwili (słychać trzeszczenie), więc podcięty z jednej strony budynek łamie się
   stopniowo i przechyla w stronę zniszczeń;
@@ -731,7 +756,7 @@ cel na środku ekranu, `F` — flary, `X` — lądowanie/wysiadanie, `B` — try
   - Tunel ze światłem.
   - Miejsce sądu z wagą, niebo i piekło (`judgement.js`).
   - Dźwięki proceduralne i przebieg sceny.
-- `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/kaiju.js` (ciało, głowa, ogon, oddech), `src/godzilla/ai.js` (potwór sterowany przez SI), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/fire.js` (pożary i dym), `src/godzilla/people.js` (mieszkańcy), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
+- `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/kaiju.js` (ciało, głowa, ogon, oddech), `src/godzilla/ai.js` (potwór sterowany przez SI), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/fire.js` (pożary i dym), `src/godzilla/people.js` (mieszkańcy), `src/godzilla/traffic.js` (ruch uliczny), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
 - `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, korytarz, centrum dowodzenia, nawigacja pieszo), `src/space/troops.js` (żołnierze, oddział, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/saber.js` (miecz świetlny), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
 - `src/trench/world.js`, `src/trench/soldiers.js`, `src/trench/gear.js`, `src/trench/smoke.js` (zasłony dymne), `src/trench/audio.js`, `src/trench/main.js`: tryb Obrona okopów.
   - Mapa okopów na siatce 1 m (stanowiska, łączniki, ziemianka), teren z lejami i drutem, linia wzroku i A*.

@@ -28,12 +28,14 @@ export class KaijuAI {
     this.bar.renderOrder = 20; this.bar.position.y = 2.05; this.rig.add(this.bar);
     this.maxHp = 260; this.S = 60; this.yaw = 0; this.active = false; this.rig.visible = false; this.showBar = true;
     this.foe = null; this.focus = null; this.autoRise = true;
-    this.onStep = null; this.onRoar = null; this.onLand = null; this.onSwing = null; this.onCharge = null; this.onRise = null;
+    this.tempo = 0.62;                 // olbrzymy poruszają się wolniej niż człowiek — czuć masę (filmowo)
+    this.foeRange = Infinity;          // dalej niż to: przeciwnik ignorowany, potwór niszczy miasto
+    this.onStep = null; this.onRoar = null; this.onLand = null; this.onSwing = null; this.onCharge = null; this.onRise = null; this.onHurt = null;
     this.reset();
   }
   reset() {
     this.hp = this.maxHp; this.alive = true; this.mode = 'go'; this.punch = null; this.stun = 0; this.guard = 0; this.atkT = 1.5;
-    this.vel = V(); this.spd = 0; this.tilt = 0; this.spin = null; this.breath = null; this.firing = false; this.roar = 0;
+    this.vel = V(); this.spd = 0; this.tilt = 0; this.lean = 0; this.tiltDir = V().set(0, 0, 1); this.spin = null; this.breath = null; this.firing = false; this.roar = 0;
     this.roarT = rnd(5, 9); this.breathT = rnd(9, 15); this.tailT = rnd(6, 10); this.koT = 0; this.landed = false; this.rising = false;
     this.bTarget = null; this.smashT = 0; this.hitFlash = 0; this.strafe = Math.random() < 0.5 ? 1 : -1; this.lastBar = -1; this.speed = 0;
     this.rig.quaternion.identity(); this.k.glow = 0; this.k.jawOpen = 0; this.k.headPitch = 0; this.k.swing = 0;
@@ -66,10 +68,14 @@ export class KaijuAI {
     let d = dmg * (part === 'head' ? 1.2 : 1);
     if (this.guard > 0 && part !== 'belly') d *= 0.3;
     this.hp = Math.max(0, this.hp - d);
-    this.hitFlash = 0.2;
     const k = Math.min(1, d / 20), h = dir.clone().setY(0); if (h.lengthSq() < 1e-6) h.copy(this.fwd()).negate(); h.normalize();
     this.vel.addScaledVector(h, (0.12 + k * 0.4) * this.S);
-    this.tilt = Math.min(0.5, this.tilt + 0.12 + k * 0.35);
+    // widoczna reakcja: odchylenie od ciosu, głowa odskakuje, skóra błyska, ryk bólu
+    this.tiltDir.lerp(h, this.tilt > 0.05 ? 0.5 : 1).normalize();
+    this.tilt = Math.min(0.7, this.tilt + 0.15 + k * 0.45);
+    if (this.k.head) { this.k.headPitch += part === 'head' ? 0.45 : 0.2; this.k.jawOpen = 1; }
+    this.hitFlash = 0.25;
+    if (this.onHurt) this.onHurt(this, d, part, h);
     if (d > 9 && this.stunImm <= 0) { this.stun = Math.max(this.stun, 0.15 + k * 0.35); this.stunImm = 1.6; if (Math.random() < 0.5) this.punch = null; if (this.breath && Math.random() < 0.5) this.endBreath(); }
     else if (this.guard <= 0 && !this.punch && Math.random() < 0.5) this.guard = rnd(0.5, 0.9);     // seria ciosów: zasłania się
     if (this.hp <= 0) {
@@ -113,14 +119,20 @@ export class KaijuAI {
   }
   startSpin() { this.spin = { t: 0, dur: 1.35, dir: Math.random() < 0.5 ? -1 : 1, hit: false }; this.tailT = rnd(7, 12); this.punch = null; }
 
-  update(dt) {
+  update(dtReal) {
     if (!this.active) return;
+    const dt = dtReal * this.tempo;
     const S = this.S, K = this.k, pos = this.rig.position;
-    this.hitFlash = Math.max(0, this.hitFlash - dt);
+    this.hitFlash = Math.max(0, this.hitFlash - dtReal);
+    K.setFlash(this.hitFlash / 0.25);
     if (this.mode === 'ko') { this.updateKO(dt); return; }
     this.stun = Math.max(0, this.stun - dt); this.stunImm = (this.stunImm || 0) - dt; this.guard = Math.max(0, this.guard - dt); this.tilt = Math.max(0, this.tilt - dt * 1.2);
+    this.lean += (this.tilt - this.lean) * Math.min(1, dtReal * (this.tilt > this.lean ? 14 : 3));
+    if (this.lean > 0.002) this.rig.quaternion.setFromAxisAngle(V().set(this.tiltDir.z, 0, -this.tiltDir.x), this.lean * 0.42); else this.rig.quaternion.identity();
     this.roarT -= dt; this.breathT -= dt; this.tailT -= dt; this.atkT -= dt;
-    const foe = this.foe && this.foe.alive() ? this.foe : null;
+    let foe = this.foe && this.foe.alive() ? this.foe : null;
+    if (foe && this.foeRange < Infinity) { const fp = foe.pos(); if (Math.hypot(fp.x - pos.x, fp.z - pos.z) > this.foeRange) foe = null; }
+    this.engaged = !!foe;
     let goal = null, stop = 0, face = null, want = 0;
     const busy = this.punch || this.spin || this.breath || this.roar > 0;
     if (foe) {

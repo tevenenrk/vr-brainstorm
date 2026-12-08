@@ -26,6 +26,10 @@ export class KaijuAudio {
       crowd: (() => { const n = lp(500), vs = Array.from({ length: 9 }, () => ({ o: Math.random() * 3, f: 500 + Math.random() * 500, d: 0.6 + Math.random() * 0.8, p: 0 })); return B(3, (t) => { let v = n() * 0.8; for (const q of vs) { const u = ((t - q.o + 3) % 3); if (u < q.d) { const f = q.f * (1 - u * 0.25) + 30 * Math.sin(u * 40); q.p += 2 * Math.PI * f / sr; v += (Math.sin(q.p) + 0.4 * Math.sin(q.p * 2)) * Math.sin(Math.PI * u / q.d) * 0.35; } } return v + (Math.random() < 0.003 ? (Math.random() - 0.5) * 2 : 0); }); })(),
       // trzask ognia
       fire: (() => { const n = lp(300), m = lp(2500); return B(2.5, (t) => n() * 2.2 + m() * 0.25 + (Math.random() < 0.006 ? (Math.random() - 0.5) * 4 : 0)); })(),
+      // wiatr przy locie (pętla)
+      wind: (() => { const n = lp(420), m = lp(1800); return B(2, (t) => n() * 2.4 + m() * 0.5 * (0.6 + 0.4 * Math.sin(t * 9))); })(),
+      // laser z oczu (brzęczenie)
+      laser: B(1, (t) => { const ph = t * 880; return (((ph % 1) * 2 - 1) * 0.35 + Math.sin(2 * Math.PI * 1320 * t) * 0.3 + Math.sin(2 * Math.PI * 55 * t) * 0.4 + (Math.random() - 0.5) * 0.25) * (0.85 + 0.15 * Math.sin(2 * Math.PI * 30 * t)); }),
       metal: B(0.8, (t) => (Math.sin(2 * Math.PI * 420 * t) * 0.6 + Math.sin(2 * Math.PI * 690 * t) * 0.4 + (Math.random() - 0.5) * Math.exp(-t * 30)) * Math.exp(-t * 6)),
     };
     this.pool = [];

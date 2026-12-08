@@ -8,6 +8,7 @@ import { Fire } from './fire.js';
 import { People } from './people.js';
 import { KaijuAudio } from './audio.js';
 import { Robot } from './robot.js';
+import { Traffic } from './traffic.js';
 
 const params = new URLSearchParams(location.search);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -16,7 +17,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const SIZES = [{ S: 35, name: 'mały (55 m)' }, { S: 60, name: 'klasyczny (95 m)' }, { S: 90, name: 'ogromny (145 m)' }];
 let sizeI = 1, S = SIZES[sizeI].S;
 const EYE = 1.6;
-const K = { hand: 0.022, held: 0.05, body: 0.6, tail: 0.035 };    // energia uderzenia = K · v² (v w m/s świata)
+const K = { hand: 0.022, held: 0.05, body: 0.6, tail: 0.035, hero: 0.03, fist: 8 };    // energia uderzenia = K · v² (v w m/s świata)
 const FOG_D = 0.0011;
 // tryby: widok 'kaiju' (jesteś potworem), 'drone' (obserwator z lotu ptaka), 'human' (mieszkaniec)
 const MODES = {
@@ -26,7 +27,10 @@ const MODES = {
   watch: { name: 'Obserwacja walki', short: 'Obserwuj walkę', view: 'drone', desc: 'Potwór kontra robot. Latasz kamerą i patrzysz z bliska.' },
   rampage: { name: 'Obserwacja: potwór w mieście', short: 'Obserwuj potwora', view: 'drone', desc: 'Potwór bez przeciwnika niszczy miasto, Ty patrzysz.' },
   resident: { name: 'Mieszkaniec', short: 'Mieszkaniec', view: 'human', desc: 'Jesteś człowiekiem na ulicy, potwór wychodzi z zatoki. Przeżyj.' },
+  residentFight: { name: 'Mieszkaniec w czasie walki', short: 'Mieszk.: walka', view: 'human', desc: 'Potwór i robot walczą w centrum miasta, a Ty jesteś na ulicy obok. Przeżyj.' },
+  hero: { name: 'Superbohater', short: 'Superbohater', view: 'hero', desc: 'Latasz (turbo), taranujesz potwora, strzelasz laserem z oczu, rzucasz czym chcesz.' },
 };
+const GIANT_T = 0.62;           // tempo olbrzymów (robot, potwory SI): wolniej = czuć masę
 let mode = MODES[params.get('mode')] ? params.get('mode') : 'free';
 const view = () => MODES[mode].view;
 let VS = S;                     // skala widza (rig): potwór = S, mieszkaniec i obserwator = 1
@@ -57,10 +61,10 @@ const sun = new THREE.DirectionalLight(0xfff0dc, 1.9); sun.position.set(-300, 50
 const city = new City(scene, Number(params.get('seed')) || 7);
 const frags = new Bodies(scene, city, new THREE.BoxGeometry(1, 1, 1), 1500);
 const carGeo = (() => { const a = new THREE.BoxGeometry(1, 0.5, 1).translate(0, -0.2, 0), b = new THREE.BoxGeometry(0.8, 0.45, 0.5).translate(0, 0.25, 0.05); const g = new THREE.BufferGeometry(); const pos = [], nor = []; for (const x of [a, b]) { const ni = x.toNonIndexed(); pos.push(...ni.attributes.position.array); nor.push(...ni.attributes.normal.array); } g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g; })();
-const cars = new Bodies(scene, city, carGeo, 900);
+const cars = new Bodies(scene, city, carGeo, 1000);
 const dust = new Dust(scene, 520);
 const clusters = new Clusters(city);
-const kaiju = new Kaiju(rig, scene);
+const kaiju = new Kaiju(rig, scene); kaiju.cadence = 0.72;      // ciężki, wolny krok
 const audio = new KaijuAudio(camera, scene);
 const robot = new Robot(scene);
 const fire = new Fire(scene, city, dust);
@@ -80,10 +84,12 @@ const blackout = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBas
 blackout.renderOrder = 9801; blackout.position.set(0, 0, -0.11); camera.add(blackout);
 const CAR_COLS = [0xb03028, 0x2a4a8a, 0xd8d4c8, 0x1e1e22, 0x8a8a8e, 0xc8a030, 0x3a6a3a];
 function spawnCars() {
-  cars.clear();
+  cars.clear(); traffic.clear();
   for (const c of city.carSpots) cars.spawn({ p: new THREE.Vector3(c.x, 0.8, c.z), s: [4.4, 1.6, 2.0], q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw + Math.PI / 2), color: CAR_COLS[(Math.random() * CAR_COLS.length) | 0], kind: 5, mass: 0.5, sleep: true, w: [0, 0, 0] });
 }
-spawnCars();
+const traffic = new Traffic(cars, city, CAR_COLS);
+function spawnCars0() { spawnCars(); traffic.spawn(110); }
+spawnCars0();
 
 const stats = { hits: 0, maxE: 0, lastE: 0, lastT: 0 };
 const state = { started: false, php: 100, phurtT: 0, hurt: 0, koT: 0, wonT: 0, slow: false, msg: '', msgT: 0, shake: 0, breath: 0, breathCool: 0, charging: 0, roarCool: 0, t: 0,
@@ -217,7 +223,7 @@ class Menu extends CanvasPanel {
     let y = 74;
     c.font = 'bold 20px system-ui'; c.fillStyle = '#0e2234'; c.fillText('TRYB (zmiana czyści miasto):', 30, y + 16); y += 26;
     MODE_KEYS.forEach((k, i) => { btn(30 + (i % 3) * 223, y + Math.floor(i / 3) * 64, 213, 56, MODES[k].short, 'mode:' + k, k === o.mode ? '#a8542a' : '#2a3a5a'); });
-    y += 140;
+    y += Math.ceil(MODE_KEYS.length / 3) * 64 + 12;
     btn(30, y, 660, 56, '↻ Odbuduj miasto', 'reset', '#2a5a3a'); y += 68;
     btn(30, y, 320, 56, `Rozmiar: ${o.size}`, 'size', '#3a3a5a'); btn(370, y, 320, 56, o.slow ? 'Zwolnione tempo: WŁ.' : 'Zwolnione tempo: wył.', 'slow', '#4a3a2a'); y += 68;
     if (o.view === 'kaiju') { btn(30, y, 320, 56, o.robot ? '🥊 Robot: zakończ' : '🥊 Robot: walcz', 'fight', '#7a2a1a'); btn(370, y, 320, 56, o.rival ? '🦖 Rywal: zakończ' : '🦖 Rywal: walcz', 'rival', '#7a2a1a'); y += 68; }
@@ -227,6 +233,7 @@ class Menu extends CanvasPanel {
     c.font = '20px system-ui'; c.fillStyle = '#eef6ff';
     const help = o.view === 'kaiju' ? ['Bij pazurami — siła z szybkości ręki. Chwyt: wyrwij / rzuć.', 'Spust: oddech · A/X: ryk · klik prawej gałki: ogon.']
       : o.view === 'drone' ? ['Lewa gałka: lot · prawa: góra/dół i obrót.', 'Chwyt: szybciej · A/X: śledzenie akcji wł./wył.']
+        : o.view === 'hero' ? ['Lewa gałka: lot (gdzie patrzysz) · lewy spust: turbo · A/X: zryw.', 'Prawy spust: laser z oczu · chwyt: łap i rzucaj · bij pięściami.']
         : ['Lewa gałka: chód (chwyt = bieg) · prawa: obrót.', 'Uciekaj przed stopami, gruzem, ogniem i promieniem!'];
     help.forEach((l, i) => c.fillText(l, 30, y + i * 26));
     this.tex.needsUpdate = true;
@@ -255,7 +262,7 @@ const hands = [0, 1].map((i) => {
   const h = { i, c, grip, ray, source: null, hand: null, side: i === 0 ? -1 : 1, local: { pos: V().set(i ? 0.22 : -0.22, 1.25, -0.3), q: new THREE.Quaternion() }, world: V(), last: V(), vel: V(), hist: [], trigger: false, squeeze: false, held: null, prev: [] };
   // ludzka dłoń (mieszkaniec, obserwator): prosta bryła na uchwycie kontrolera
   const hm = new THREE.Group(); hm.visible = false; grip.add(hm); h.handMesh = hm;
-  const skinM = new THREE.MeshLambertMaterial({ color: 0xd8a888 });
+  const skinM = h.skinM = new THREE.MeshLambertMaterial({ color: 0xd8a888 });
   hm.add(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.025, 0.09).translate(0, 0, 0.0), skinM));
   for (let k = 0; k < 4; k++) hm.add(new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.018, 0.06).translate(-0.027 + k * 0.018, 0, -0.07), skinM));
   hm.add(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.05).rotateY(i ? -0.6 : 0.6).translate(i ? -0.045 : 0.045, 0, -0.02), skinM));
@@ -263,7 +270,7 @@ const hands = [0, 1].map((i) => {
   c.addEventListener('disconnected', () => { h.source = null; });
   c.addEventListener('selectstart', () => { audio.resume(); h.trigger = true; if (menu.mesh.visible && h.hand === 'right') { if (menu.hover >= 0) menuAction(menu.buttons[menu.hover].act); } });
   c.addEventListener('selectend', () => { h.trigger = false; });
-  c.addEventListener('squeezestart', () => { audio.resume(); h.squeeze = true; if (view() === 'kaiju') grab(h); });
+  c.addEventListener('squeezestart', () => { audio.resume(); h.squeeze = true; if (view() === 'kaiju') grab(h); else if (view() === 'hero') heroGrab(h); });
   c.addEventListener('squeezeend', () => { h.squeeze = false; release(h); });
   return h;
 });
@@ -307,7 +314,7 @@ function stomp(pw, sd, who) {
   for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; dust.spawn(pw.clone().add(V().set(Math.cos(a) * r, 1.5, Math.sin(a) * r)), V().set(Math.cos(a) * 10, 1, Math.sin(a) * 10), 3, 12, 3, 0.66, 0.55); }
   hazard(pw, r * 1.1, 200, 'stopa potwora');
   if (who === 'player') { state.shake = Math.max(state.shake, 0.35); pulse(handOf(sd), 0.3, 40); }
-  else state.shake = Math.max(state.shake, view() === 'human' ? Math.max(0, 1 - d / 450) * 0.9 : view() === 'drone' ? Math.max(0, 1 - d / 400) * 0.3 : Math.max(0, 1 - d / (5 * S)) * 0.3);
+  else state.shake = Math.max(state.shake, view() === 'human' ? Math.max(0, 1 - d / 450) * 0.9 : view() === 'drone' || view() === 'hero' ? Math.max(0, 1 - d / 400) * 0.3 : Math.max(0, 1 - d / (5 * S)) * 0.3);
 }
 kaiju.onStep = (base, sd) => stomp(rig.localToWorld(base.clone()), sd, 'player');
 // upadek wielkiego ciała (nokaut): miażdży budynki wzdłuż kierunku upadku
@@ -363,6 +370,7 @@ function release(h) {
   const H = h.held; if (!H) return;
   h.held = null;
   const peak = h.hist.reduce((a, v) => (v.lengthSq() > a.lengthSq() ? v : a), h.vel);
+  if (view() === 'hero') { heroThrow(h, H, peak); return; }
   H.sys.setVel(H.i, peak.clone().multiplyScalar(1.15));
   H.sys.state[H.i] = 0;
   H.sys.w[H.i * 3] = rnd(-2, 2); H.sys.w[H.i * 3 + 1] = rnd(-2, 2);
@@ -417,16 +425,26 @@ function getAI(key) {
   ai.onLand = (a) => {
     fallCrush(a.pos().clone(), a.fallDir, 'upadający potwór');
     if (a.foe === PLAYER_F) msg(`K.O.! ${a.label} leży — zaraz się podniesie`, 4);
+    else if (a.foe === HERO_F) msg('K.O.! Pokonałeś potwora — ale on zaraz wstanie', 4);
     else if (a.foe === ROBOT_F) msg('Robot znokautował potwora!', 4);
   };
-  ai.onRise = (a) => { if (a.foe === PLAYER_F) msg('Rywal wstaje! Druga runda', 3); };
+  ai.onRise = (a) => { if (a.foe === PLAYER_F) msg('Rywal wstaje! Druga runda', 3); else if (a.foe === HERO_F) msg('Potwór wstaje — jeszcze nie koniec!', 3); };
+  // trafiony potwór: ryk bólu, pył z miejsca trafienia, wstrząs u obserwatora
+  ai.onHurt = (a, d, part, dir) => {
+    const h = a.head();
+    if (d > 4) audio.play('roar', h, Math.min(1.4, 0.45 + d / 25), (key === 'rival' ? 1.55 : 1.35) + Math.random() * 0.2, 220, 0.7);
+    if (d > 6 && dust.list.length < 460) { const p = part === 'head' ? h : a.chest(); dust.spawn(p, dir.clone().multiplyScalar(12).add(V().set(0, 3, 0)), 4, 12 + d * 0.4, 1.6, 0.72, 0.5); }
+    if (view() !== 'kaiju' && d > 10) { const dd = camPos().distanceTo(h); state.shake = Math.max(state.shake, Math.max(0, 1 - dd / 400) * 0.45); }
+  };
   ai.setViewScale(VS);
+  ai.rig.traverse((x) => { x.frustumCulled = false; }); ai.k.beamOuter.frustumCulled = ai.k.beamCore.frustumCulled = false;
   return ai;
 }
 // wszyscy żywi uczestnicy (cele oddechu)
 function fighters() {
   const out = [];
   if (view() === 'kaiju') out.push(PLAYER_F);
+  if (view() === 'hero') out.push(HERO_F);
   if (robot.active) out.push(ROBOT_F);
   for (const a of ais) if (a.active) out.push(aiF(a));
   return out;
@@ -527,11 +545,12 @@ function applyView() {
   rig.scale.setScalar(VS);
   scene.fog.density = FOG_D * VS; dust.mat.uniforms.fogD.value = scene.fog.density; dust.mat.uniforms.invS.value = 1 / VS;
   fire.mat.uniforms.fogD.value = scene.fog.density; fire.mat.uniforms.invS.value = 1 / VS; fire.setViewScale(VS);
-  camera.near = v === 'kaiju' ? 0.02 : v === 'human' ? 0.05 : 0.2; camera.far = v === 'kaiju' ? 140 : 3600; camera.updateProjectionMatrix();
+  camera.near = v === 'kaiju' ? 0.02 : v === 'drone' ? 0.2 : 0.05; camera.far = v === 'kaiju' ? 140 : 3600; camera.updateProjectionMatrix();
   kaiju.setVisible(v === 'kaiju'); kaiju.inited = false;
-  for (const h of hands) h.handMesh.visible = v !== 'kaiju';
+  for (const h of hands) { h.handMesh.visible = v !== 'kaiju'; h.skinM.color.setHex(v === 'hero' ? 0xc0202a : 0xd8a888); }
   robot.setViewScale(VS); for (const a of Object.values(AIS)) a.setViewScale(VS);
-  document.getElementById('cross').style.display = v === 'kaiju' ? 'block' : 'none';
+  document.getElementById('cross').style.display = v === 'kaiju' || v === 'hero' ? 'block' : 'none';
+  setLasers(false);
 }
 function lookAtWorld(target) {
   // obrót rig-u tak, by patrzeć na cel (w VR obraca całą przestrzeń gry)
@@ -544,7 +563,7 @@ function clearWorld() {
   for (const h of hands) h.held = null;
   clusters.clear(); frags.clear(); dust.clear(); fire.clear();
   if (city.brokenChunks > 0) city.reset();
-  spawnCars(); people.reset();
+  spawnCars0(); people.reset();
   audio.stopAll();
   state.php = 100; state.koT = 0; state.wonT = 0; state.hurt = 0; state.rhp = 100; state.rdead = 0; state.deaths = 0; state.aliveT = 0; state.best = 0;
   state.breath = 0; state.breathCool = 0; state.charging = 0; state.followPrev = null;
@@ -553,6 +572,7 @@ function clearWorld() {
 function setMode(m) {
   mode = m;
   clearWorld();
+  for (const a of Object.values(AIS)) { a.foeRange = Infinity; a.maxHp = m === 'hero' ? 650 : 260; }
   applyView();
   rig.rotation.set(0, 0, 0); look.yaw = 0; look.pitch = -0.15; bodyYaw = 0; camera.position.set(0, EYE, 0);
   const v = view();
@@ -576,12 +596,28 @@ function setMode(m) {
     lookAtWorld(V().set(20, 50, WATER_Z + 120));
     state.follow = true;
     msg('Potwór wychodzi z zatoki…', 4);
-  } else {
+  } else if (m === 'resident') {
     const a = getAI('beast'); a.spawn(V().set(40, 0, WATER_Z + 240), 0, S); ais = [a];
     a.foe = null; a.focus = V();
     rig.position.set(92.6, 0, 196); rig.updateMatrixWorld(true);
     lookAtWorld(V().set(40, 30, WATER_Z + 200)); look.pitch = 0.05;
     msg('Słyszysz ryk od strony zatoki… Uciekaj, kryj się, przeżyj!', 5);
+  } else if (m === 'residentFight') {
+    // walka olbrzymów kilka przecznic dalej: potwór kontra robot, mieszkaniec na ulicy obok
+    // olbrzymy na środku alei, mieszkaniec na chodniku tej samej alei — widać walkę wzdłuż ulicy
+    const a = getAI('beast'); a.spawn(V().set(0, 0, 30), 0, S); ais = [a];
+    robot.spawn(V().set(0, 0, -80), Math.PI, S); robot.setViewScale(VS);
+    a.foe = ROBOT_F; robot.foe = aiF(a); a.focus = null;
+    rig.position.set(8.6, 0, 215); rig.updateMatrixWorld(true);
+    lookAtWorld(V().set(0, 60, -20)); look.pitch = 0.15;
+    msg('Potwór i robot walczą kilka przecznic stąd… Nie daj się zgnieść!', 5);
+  } else if (m === 'hero') {
+    const a = getAI('beast'); a.maxHp = 650; a.spawn(V().set(20, 0, WATER_Z + 150), 0, S); ais = [a];
+    a.foe = HERO_F; a.focus = null; a.foeRange = 4.5 * S;
+    resetHero();
+    rig.position.set(10, 55, HALF - 150); rig.updateMatrixWorld(true);
+    lookAtWorld(V().set(20, 60, WATER_Z + 150));
+    msg('Jesteś superbohaterem! Potwór wychodzi z zatoki — leć i walcz', 5);
   }
   menu.last = ''; buildDomMenu(); markModeCards();
   try { history.replaceState(null, '', '?mode=' + m + (params.get('seed') ? '&seed=' + params.get('seed') : '')); } catch (e) { /* plik lokalny */ }
@@ -620,7 +656,7 @@ function setSize() {
 }
 function resetCity() {
   clusters.clear(); frags.clear(); dust.clear(); fire.clear();
-  city.reset(); spawnCars(); people.reset();
+  city.reset(); spawnCars0(); people.reset();
   stats.maxE = 0; stats.lastE = 0;
   msg('Miasto odbudowane', 2);
 }
@@ -650,6 +686,10 @@ function snapTurn(a) {
   const h0 = camPos(); rig.rotation.y += a; rig.updateMatrixWorld(true);
   const h1 = camPos(); rig.position.x += h0.x - h1.x; rig.position.z += h0.z - h1.z;
 }
+function camDirs3() {
+  const q = camera.getWorldQuaternion(new THREE.Quaternion());
+  return [V().set(0, 0, -1).applyQuaternion(q), V().set(1, 0, 0).applyQuaternion(q)];
+}
 function camFlatDirs() {
   const q = camera.getWorldQuaternion(new THREE.Quaternion()), f = V().set(0, 0, -1).applyQuaternion(q), r = V().set(1, 0, 0).applyQuaternion(q);
   f.y = 0; r.y = 0; f.normalize(); r.normalize();
@@ -658,15 +698,19 @@ function camFlatDirs() {
 let bodyYaw = 0, walkSpeed = 0, tailSwing = 0;
 function pollXR(dt) {
   const v = view();
+  if (v === 'hero') { heroIn.mv.set(0, 0, 0); heroIn.up = 0; heroIn.turbo = false; }
   for (const h of hands) {
     const gp = h.source?.gamepad; if (!gp) continue;
     const pr = gp.buttons.map((b) => b.pressed), down = (i) => pr[i] && !h.prev[i];
     const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0;
-    if (h.hand === 'left') {
+    if (h.hand === 'left' && v === 'hero') {
+      if (Math.abs(ax) > 0.15 || Math.abs(ay) > 0.15) { const [f, r] = camDirs3(); heroIn.mv.copy(f.multiplyScalar(-ay).add(r.multiplyScalar(ax))); }
+      heroIn.turbo = h.trigger && !menu.mesh.visible;
+    } else if (h.hand === 'left') {
       if (Math.abs(ax) > 0.15 || Math.abs(ay) > 0.15) {
         const [f, r] = camFlatDirs();
         const run = hands.some((x) => x.squeeze);
-        const sp = v === 'kaiju' ? 26 * slowWalk : v === 'human' ? (run ? 7 : 3.2) : (run ? 140 : 45);
+        const sp = v === 'kaiju' ? 17 * slowWalk : v === 'human' ? (run ? 7 : 3.2) : (run ? 140 : 45);
         const mv = f.multiplyScalar(-ay).add(r.multiplyScalar(ax)).multiplyScalar(sp);
         walkSpeed = mv.length();
         if (v === 'kaiju') moveRig(mv.x * dt, mv.z * dt); else if (v === 'human') humanMove(mv.x * dt, mv.z * dt); else droneMove(mv.x * dt, 0, mv.z * dt);
@@ -675,10 +719,11 @@ function pollXR(dt) {
       if (Math.abs(ax) > 0.75 && !h.flick) { h.flick = true; snapTurn(ax > 0 ? -Math.PI / 6 : Math.PI / 6); }
       if (Math.abs(ax) < 0.35) h.flick = false;
       if (v === 'drone' && Math.abs(ay) > 0.2 && Math.abs(ax) < 0.6) droneMove(0, -ay * (hands.some((x) => x.squeeze) ? 90 : 30) * dt, 0);
+      if (v === 'hero' && Math.abs(ay) > 0.2 && Math.abs(ax) < 0.6) heroIn.up = -ay;
       if (down(3) && v === 'kaiju') tailSwing = 1;
     }
     if (down(5)) toggleMenu();
-    if (down(4)) { if (v === 'kaiju') roar(); else if (v === 'drone') { state.follow = !state.follow; msg(state.follow ? 'Kamera śledzi akcję' : 'Kamera stoi w miejscu', 1.5); } }
+    if (down(4)) { if (v === 'kaiju') roar(); else if (v === 'hero') heroIn.dash = true; else if (v === 'drone') { state.follow = !state.follow; msg(state.follow ? 'Kamera śledzi akcję' : 'Kamera stoi w miejscu', 1.5); } }
     h.prev = pr;
   }
 }
@@ -688,8 +733,25 @@ const keys = new Set(), look = { yaw: 0, pitch: -0.15 };
 const punch = [{ t: -1, charge: 0, holding: false, dur: 0.3 }, { t: -1, charge: 0, holding: false, dur: 0.3 }];
 renderer.domElement.addEventListener('click', () => { audio.resume(); if (!renderer.xr.isPresenting && document.pointerLockElement !== renderer.domElement && state.started) renderer.domElement.requestPointerLock?.(); });
 document.addEventListener('mousemove', (e) => { if (document.pointerLockElement === renderer.domElement) { look.yaw -= e.movementX * 0.0022; look.pitch = Math.max(-1.45, Math.min(1.2, look.pitch - e.movementY * 0.0022)); } });
-renderer.domElement.addEventListener('mousedown', (e) => { if (document.pointerLockElement !== renderer.domElement || view() !== 'kaiju') return; const k = e.button === 2 ? 1 : e.button === 0 ? 0 : -1; if (k < 0) return; punch[k].holding = true; punch[k].charge = 0; });
-document.addEventListener('mouseup', (e) => { const k = e.button === 2 ? 1 : e.button === 0 ? 0 : -1; if (k < 0 || !punch[k].holding) return; const P = punch[k]; P.holding = false; P.dur = 0.34 - 0.26 * Math.min(1, P.charge / 0.8); P.t = 0; audio.play('woosh', camPos(), 0.6 + P.charge, 0.8 + P.charge * 0.4, 40); });
+renderer.domElement.addEventListener('mousedown', (e) => {
+  if (document.pointerLockElement !== renderer.domElement) return;
+  const v = view();
+  if (v === 'hero' && e.button === 2) { keys.add('Mouse2'); return; }
+  if (v !== 'kaiju' && v !== 'hero') return;
+  let k = e.button === 2 ? 1 : e.button === 0 ? 0 : -1; if (k < 0) return;
+  if (v === 'hero') { k = hero.nextHand; hero.nextHand = 1 - k; }
+  punch[k].holding = true; punch[k].charge = 0;
+});
+document.addEventListener('mouseup', (e) => {
+  if (e.button === 2) keys.delete('Mouse2');
+  for (const P of punch) {
+    if (!P.holding) continue;
+    // olbrzym: wolniejszy, cięższy zamach; bohater: szybki cios
+    const giant = view() === 'kaiju';
+    P.holding = false; P.dur = (0.34 - 0.26 * Math.min(1, P.charge / 0.8)) * (giant ? 1.5 : 0.6); P.back = giant ? 0.45 : 0.18; P.t = 0;
+    audio.play('woosh', camPos(), 0.6 + P.charge, (giant ? 0.65 : 1.2) + P.charge * 0.4, 40);
+  }
+});
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('keydown', (e) => {
   keys.add(e.code); audio.resume(); if (e.repeat) return;
@@ -700,6 +762,10 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyE') { const h = handOf(1); if (h.held) { h.hist = [V().set(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(110).add(V().set(0, 18, 0))]; h.vel.copy(h.hist[0]); release(h); } else grab(h); }
     if (e.code === 'KeyB') { if (robot.active && robot.foe === PLAYER_F) stopFight(); else startFight(); }
     if (e.code === 'KeyN') { if (rivalOn()) stopRival(); else startRival(); }
+  }
+  if (v === 'hero') {
+    if (e.code === 'KeyE') { const h = handOf(1); if (h.held) { const f = camDirs3()[0]; heroThrow(h, h.held, null, f.multiplyScalar(150).add(V().set(0, 6, 0))); h.held = null; } else heroGrab(h, true); }
+    if (e.code === 'KeyQ') heroIn.dash = true;
   }
   if (e.code === 'KeyG' && v === 'drone') { state.follow = !state.follow; msg(state.follow ? 'Kamera śledzi akcję' : 'Kamera stoi w miejscu', 1.5); }
   if (e.code === 'KeyM') state.slow = !state.slow;
@@ -717,12 +783,20 @@ function updateDesktop(dt) {
   if (keys.has('KeyW')) mv.add(f); if (keys.has('KeyS')) mv.sub(f); if (keys.has('KeyD')) mv.add(r); if (keys.has('KeyA')) mv.sub(r);
   const fast = keys.has('ShiftLeft') || keys.has('ShiftRight');
   if (mv.lengthSq()) {
-    mv.normalize().multiplyScalar(v === 'kaiju' ? (fast ? 42 : 24) * slowWalk : v === 'human' ? (fast ? 7 : 3.2) : (fast ? 140 : 45));
+    mv.normalize().multiplyScalar(v === 'kaiju' ? (fast ? 28 : 16) * slowWalk : v === 'human' ? (fast ? 7 : 3.2) : (fast ? 140 : 45));
     walkSpeed = mv.length();
-    if (v === 'kaiju') moveRig(mv.x * dt, mv.z * dt); else if (v === 'human') humanMove(mv.x * dt, mv.z * dt); else droneMove(mv.x * dt, 0, mv.z * dt);
+    if (v === 'kaiju') moveRig(mv.x * dt, mv.z * dt); else if (v === 'human') humanMove(mv.x * dt, mv.z * dt); else if (v === 'drone') droneMove(mv.x * dt, 0, mv.z * dt);
   }
-  if (v === 'drone') { const up = (keys.has('Space') ? 1 : 0) - (keys.has('KeyC') || keys.has('ControlLeft') ? 1 : 0); if (up) droneMove(0, up * (fast ? 90 : 30) * dt, 0); }
-  if (v !== 'kaiju') return;
+  const up = (keys.has('Space') ? 1 : 0) - (keys.has('KeyC') || keys.has('ControlLeft') ? 1 : 0);
+  if (v === 'drone' && up) droneMove(0, up * (fast ? 90 : 30) * dt, 0);
+  if (v === 'hero') {
+    // lot w kierunku patrzenia (z pochyleniem), Spacja/C: w górę/w dół
+    const [f3, r3] = camDirs3(), m3 = V();
+    if (keys.has('KeyW')) m3.add(f3); if (keys.has('KeyS')) m3.sub(f3); if (keys.has('KeyD')) m3.add(r3); if (keys.has('KeyA')) m3.sub(r3);
+    if (m3.lengthSq() > 1) m3.normalize();
+    heroIn.mv.copy(m3); heroIn.up = up; heroIn.turbo = fast;
+  }
+  if (v !== 'kaiju' && v !== 'hero') return;
   // pięści: odpoczynek → (naciąganie) → cios; siła zależy od czasu naciągania
   for (let k = 0; k < 2; k++) {
     const P = punch[k], sd = k === 0 ? -1 : 1, h = handOf(sd);
@@ -732,9 +806,9 @@ function updateDesktop(dt) {
     if (P.holding) o.z += Math.min(1, P.charge / 0.8) * 0.12;
     if (P.t >= 0) {
       P.t += dt;
-      const u = P.t < P.dur ? (P.t / P.dur) ** 2 : Math.max(0, 1 - (P.t - P.dur) / 0.3);
+      const bk = P.back || 0.3, u = P.t < P.dur ? (P.t / P.dur) ** 2 : Math.max(0, 1 - (P.t - P.dur) / bk);
       o = rest.clone().lerp(tgt, u);
-      if (P.t > P.dur + 0.3) P.t = -1;
+      if (P.t > P.dur + bk) P.t = -1;
     }
     h.local.pos.copy(o).applyQuaternion(camera.quaternion).add(camera.position);
     h.local.q.copy(camera.quaternion);
@@ -755,7 +829,7 @@ function updateHands(dt, xr) {
       const { sys, i } = h.held;
       if (sys.state[i] !== 2) { h.held = null; continue; }
       const wq = rig.getWorldQuaternion(new THREE.Quaternion()).multiply(h.local.q);
-      const off = V().set(0, 0, -sys.s[i * 3 + 2] * 0.5 - 0.02 * S).applyQuaternion(wq);
+      const off = V().set(0, view() === 'hero' ? 0.6 + sys.s[i * 3 + 1] * 0.3 : 0, -sys.s[i * 3 + 2] * 0.5 - (view() === 'hero' ? 0.25 : 0.02 * S)).applyQuaternion(wq);
       sys.p[i * 3] = h.world.x + off.x; sys.p[i * 3 + 1] = h.world.y + off.y; sys.p[i * 3 + 2] = h.world.z + off.z;
       sys.q.set([wq.x, wq.y, wq.z, wq.w], i * 4);
     }
@@ -818,9 +892,9 @@ function robotUpdate(dt) {
   const live = T && T.alive();
   if (!live) robot.atkT = Math.max(robot.atkT, 0.6);
   const tHead = T ? T.head() : robot.root.position.clone().add(V().set(0, 1.6 * S, -S));
-  robot.update(dt, S, tHead, T && live ? T.handsW() : []);
+  robot.update(dt * GIANT_T, S, tHead, T && live ? T.handsW() : []);
   robot.root.position.y += (city.terrainAt(robot.root.position.x, robot.root.position.z) * 0.6 - robot.root.position.y) * Math.min(1, dt * 3);
-  const rp = robot.root.position, rv = rp.clone().sub(robotPrev).divideScalar(Math.max(dt, 1e-3)); robotPrev.copy(rp);
+  const rp = robot.root.position, rv = rp.clone().sub(robotPrev).divideScalar(Math.max(dt * GIANT_T, 1e-3)); robotPrev.copy(rp);
   if (rv.length() < 300) robot.colliders(S).forEach((c, k) => { hitCity('rb' + k, c.p, c.r, rv, 'body', 1, false); if (rv.length() > 3) hazard(c.p.clone().setY(0), c.r, 200, 'robot'); });
   robot.fists().forEach((f, k) => { if (f.striking) hitCity('rf' + k, f.p, 0.08 * S, f.v, 'hand', 1, false); });
   const P = robot.punch;
@@ -866,7 +940,7 @@ function aiWorld(ai, dt) {
   const key = ai.label;
   if (ai.alive) {
     const cs = ai.colliders(), pc = aiPrevC.get(ai);
-    cs.forEach((p, k) => { const v = pc ? p.clone().sub(pc[k]).divideScalar(Math.max(dt, 1e-3)) : V(); if (v.length() < 400) hitCity(key + 'b' + k, p, 0.24 * S, v, 'body', 1, false); });
+    cs.forEach((p, k) => { const v = pc ? p.clone().sub(pc[k]).divideScalar(Math.max(dt * ai.tempo, 1e-3)) : V(); if (v.length() < 400) hitCity(key + 'b' + k, p, 0.24 * S, v, 'body', 1, false); });
     aiPrevC.set(ai, cs);
     ai.handsW.forEach((h, i) => hitCity(key + 'h' + i, h.p, 0.085 * S, h.v, 'hand', 2.5, false));
     for (const c of ai.k.tailColliders(S)) hitCity(key + c.key, c.p, c.r, c.v, 'tail', 1, false);
@@ -959,6 +1033,260 @@ function separate() {
   }
 }
 
+
+// ---------- superbohater ----------
+const hero = { vel: V(), hp: 100, koT: 0, tumble: 0, ramCool: 0, dashCool: 0, hurtT: 0, laser: 1, laserCool: 0, laserAcc: 0, nextHand: 1, thrown: [], speed: 0, lasering: false };
+const heroIn = { mv: V(), up: 0, turbo: false, dash: false };
+function resetHero() { Object.assign(hero, { hp: 100, koT: 0, tumble: 0, ramCool: 0, dashCool: 0, hurtT: 0, laser: 1, laserCool: 0, laserAcc: 0, speed: 0 }); hero.vel.set(0, 0, 0); hero.thrown.length = 0; }
+const heroBody = () => camPos().add(V().set(0, -0.6, 0));
+const HERO_F = {
+  name: 'Bohater',
+  head: () => camPos(), chest: () => heroBody(), pos: () => camPos(),
+  handsW: () => hands.map((h) => ({ p: h.world, v: h.vel })),
+  blockers: () => [],
+  spheres: () => [{ part: 'head', p: camPos(), r: 1.3 }, { part: 'chest', p: heroBody(), r: 1.7 }],
+  hurt: (d, dir, part) => heroHurt(d * (part === 'head' ? 1.2 : 1), dir),
+  burn: (dt, f) => { heroHurt(24 * dt, f, false); hero.vel.addScaledVector(f, 60 * dt); },
+  alive: () => view() === 'hero' && hero.hp > 0 && hero.koT <= 0,
+};
+// cios olbrzyma: bohater odlatuje na kilkadziesiąt metrów (i przebija się przez budynki)
+function heroHurt(d, dir, knock = true) {
+  if (hero.koT > 0 || view() !== 'hero') return;
+  hero.hp = Math.max(0, hero.hp - d * 0.85); hero.hurtT = 3;
+  state.hurt = Math.min(1, state.hurt + (knock ? 0.35 + d / 30 : d / 12));
+  if (knock) {
+    const h = (dir ? dir.clone() : V().set(0, 0, 1)).setY(0); if (h.lengthSq() < 1e-6) h.set(0, 0, 1); h.normalize();
+    hero.vel.copy(h).multiplyScalar(42 + d * 3.2).add(V().set(0, 12 + d * 0.9, 0));
+    hero.tumble = 1.1; state.shake = Math.max(state.shake, 0.8);
+    const c = camPos(); audio.play('thud', c, 1.4, 0.9, 30, 0.05); audio.play('crash', c, 1, 0.8, 30, 0.05); audio.play('woosh', c, 1.2, 0.5, 30, 0.05);
+    for (const hh of hands) pulse(hh, 1, 250);
+    msg(d > 12 ? 'Potężny cios — lecisz!' : 'Oberwałeś!', 1.2);
+  } else for (const hh of hands) pulse(hh, 0.3, 30);
+  if (hero.hp <= 0) { hero.koT = 5; hero.tumble = 0; msg('Nokaut! Spadasz… wracasz do walki za chwilę', 4); setLasers(false); }
+}
+// lasery z oczu: dwie czerwone wiązki zbiegające się w punkcie trafienia
+const laserMeshes = (() => {
+  // stożek: cienki przy oku, szerszy przy celu (z bliska nie zasłania widoku)
+  const g = new THREE.CylinderGeometry(1, 0.06, 1, 8, 1, true).translate(0, 0.5, 0);
+  const out = [];
+  for (let k = 0; k < 2; k++) for (const [col, op, r] of [[0xff2010, 0.6, 0.35], [0xfff0e0, 0.95, 0.1]]) {
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));
+    m.userData.r = r; m.userData.eye = k; m.visible = false; m.frustumCulled = false; scene.add(m); out.push(m);
+  }
+  return out;
+})();
+const laserLight = new THREE.PointLight(0xff3020, 0, 60, 1.5); scene.add(laserLight);
+function setLasers(on) { for (const m of laserMeshes) m.visible = on; laserLight.intensity = on ? 900 : 0; if (!on) audio.loop('laser', 'laser', 0); }
+function heroLaser(dt) {
+  const want = view() === 'hero' && hero.koT <= 0 && !menu.mesh.visible && (keys.has('KeyF') || keys.has('Mouse2') || hands.some((h) => h.hand === 'right' && h.trigger));
+  hero.lasering = want && hero.laserCool <= 0;
+  if (!hero.lasering) {
+    setLasers(false);
+    if (hero.laserCool > 0) hero.laserCool -= dt; else hero.laser = Math.min(1, hero.laser + dt / 5);
+    return;
+  }
+  hero.laser -= dt / 7;
+  if (hero.laser <= 0) { hero.laser = 0; hero.laserCool = 2.5; msg('Oczy przegrzane — chwila przerwy', 1.5); setLasers(false); return; }
+  const q = camera.getWorldQuaternion(new THREE.Quaternion()), f = V().set(0, 0, -1).applyQuaternion(q), r = V().set(1, 0, 0).applyQuaternion(q), up = V().set(0, 1, 0).applyQuaternion(q);
+  const c = camPos();
+  const hit = city.ray(c, f, 1500);
+  let L = hit ? hit.t : 1500, foe = null, part = 'chest';
+  for (const a of ais) {
+    if (!a.isAlive()) continue;
+    for (const sp of a.spheres()) { const w = sp.p.clone().sub(c), t = w.dot(f); if (t > 0 && w.lengthSq() - t * t < sp.r * sp.r && t < L) { L = Math.max(1, t - Math.sqrt(Math.max(0, sp.r * sp.r - (w.lengthSq() - t * t)))); foe = a; part = sp.part; } }
+  }
+  const to = c.clone().addScaledVector(f, L);
+  for (const m of laserMeshes) {
+    const e = c.clone().addScaledVector(r, m.userData.eye ? 0.032 : -0.032).addScaledVector(up, -0.03).addScaledVector(f, 0.4);
+    const d = to.clone().sub(e), len = d.length(), fl = 1 + Math.sin(state.t * 70 + m.userData.eye) * 0.15;
+    m.position.copy(e); m.quaternion.setFromUnitVectors(V().set(0, 1, 0), d.divideScalar(len));
+    const rr = m.userData.r * fl * Math.min(1, 0.15 + len / 120); m.scale.set(rr, len, rr); m.visible = true;
+  }
+  laserLight.position.copy(to).addScaledVector(f, -2); laserLight.intensity = 900;
+  audio.loop('laser', 'laser', 0.45, 1);
+  if (foe) {
+    hero.laserAcc += 15 * dt;
+    if (hero.laserAcc >= 6) { hero.laserAcc -= 6; foe.hit(6, f, part); }
+    if (Math.random() < dt * 25) sparks(to, 2, 0xff6030);
+  } else if (hit) {
+    if (hit.id >= 0) {
+      city.heatChunk(hit.id, 260 * dt, f);
+      const near = city.sphere(to, CW * 0.9, []);
+      for (let j = 0; j < near.length; j += 5) if (near[j] !== hit.id) city.heatChunk(near[j], 50 * dt, f);
+    }
+    clusters.sphere(to, 3, (cl, k) => city.heatChunk(cl.ids[k], 150 * dt, f));
+    cars.push(to, 3, f.clone().multiplyScalar(20).add(V().set(0, 12, 0)), 0.5);
+    if (Math.random() < dt * 25) sparks(to, 1, 0xff7040);
+    if (Math.random() < dt * 6 && dust.list.length < 420) dust.spawn(to, V().set(rnd(-2, 2), rnd(2, 5), rnd(-2, 2)), 2, rnd(6, 10), rnd(1.5, 3), 0.3, 0.5);
+    if (Math.random() < dt * 1.5) fire.ignite(to, 1);
+  }
+  hazard(to, 2.5, 999, 'laser');
+  for (const h of hands) pulse(h, 0.08, 15);
+}
+// chwyt: auto, gruz albo wyrwany kawałek budynku — każdy ciężar
+function heroGrab(h, desk = false) {
+  if (h.held || menu.mesh.visible || view() !== 'hero' || hero.koT > 0) return;
+  let p = h.world, rr = 3.5;
+  if (desk) {
+    const o = camPos(), d = camDirs3()[0], hit = city.ray(o, d, 14);
+    p = o.clone().addScaledVector(d, hit ? hit.t : 6); rr = 6;
+  }
+  let i = cars.nearest(p, rr);
+  if (i >= 0) { h.held = { sys: cars, i }; cars.state[i] = 2; audio.play('metal', p, 0.8, 0.9, 20); pulse(h, 0.5, 50); return; }
+  i = frags.nearest(p, rr, 0.6);
+  if (i >= 0) { h.held = { sys: frags, i }; frags.state[i] = 2; pulse(h, 0.5, 50); return; }
+  const hits = city.sphere(p, desk ? 3 : 1.4, []);
+  let best = -1, bd = 1e9;
+  for (let j = 0; j < hits.length; j += 5) if (hits[j + 4] < bd) { bd = hits[j + 4]; best = hits[j]; }
+  if (best < 0) clusters.sphere(p, desk ? 3 : 1.4, (cl, k, c) => { const d = c.distanceTo(p); if (d < bd) { bd = d; best = cl.ids[k]; } });
+  if (best < 0) return;
+  const b = city.buildings[city.bld[best]], c = V().set(city.cpos[best * 3], city.cpos[best * 3 + 1], city.cpos[best * 3 + 2]);
+  city.rip(best);
+  const j = frags.spawn({ p: c, s: [CW * 0.92, CH * 0.92, CW * 0.92], color: b.T.debris[0], mass: b.T.density, q: new THREE.Quaternion() });
+  if (j >= 0) { frags.state[j] = 2; h.held = { sys: frags, i: j }; }
+  audio.play('crash', c, 1, 0.8, 40); for (let k = 0; k < 2; k++) dust.spawn(c, V().set(rnd(-2, 2), -2, rnd(-2, 2)), 3, 9, 3, 0.66, 0.6);
+  pulse(h, 0.9, 90);
+  msg('Wyrwany kawałek budynku — rzuć nim (puść chwyt w zamachu)', 2);
+}
+// rzut: prędkość ręki × 16 (min. 70 m/s przy zamachu) + prędkość lotu
+function heroThrow(h, H, peak, forced) {
+  let v;
+  if (forced) v = forced;
+  else {
+    v = peak.clone().sub(hero.vel).multiplyScalar(16);
+    if (v.length() > 20) v.setLength(Math.max(70, Math.min(260, v.length())));
+    v.add(hero.vel);
+  }
+  H.sys.setVel(H.i, v); H.sys.state[H.i] = 0;
+  H.sys.w[H.i * 3] = rnd(-3, 3); H.sys.w[H.i * 3 + 1] = rnd(-3, 3); H.sys.w[H.i * 3 + 2] = rnd(-3, 3);
+  if (v.length() > 30) { hero.thrown.push({ sys: H.sys, i: H.i, t: 0 }); audio.play('woosh', h.world, 1.2, 0.6, 30); pulse(h, 0.6, 60); }
+}
+function heroThrownTick(dt) {
+  for (let k = hero.thrown.length - 1; k >= 0; k--) {
+    const T = hero.thrown[k]; T.t += dt;
+    const { sys, i } = T;
+    if (T.t > 8 || sys.state[i] !== 0) { hero.thrown.splice(k, 1); continue; }
+    const v = sys.vel(i), sp = v.length(); if (sp < 15) continue;
+    const p = sys.pos(i), sz = sys.s[i * 3] * 0.5;
+    let done = false;
+    for (const a of ais) {
+      if (!a.isAlive()) continue;
+      for (const s2 of a.spheres()) {
+        if (p.distanceTo(s2.p) > s2.r + sz) continue;
+        const dmg = Math.min(45, 5 + sp * 0.18 * (0.6 + Math.max(0.4, sys.mass[i])));
+        a.hit(dmg, v, s2.part);
+        sys.setVel(i, v.multiplyScalar(-0.15).add(V().set(0, 5, 0)));
+        audio.play(sys === cars ? 'metal' : 'crash', p, 1.4, 0.7, 120, 0.05); audio.play('thud', p, 1.3, 0.8, 120, 0.05);
+        sparks(p, 6, sys === cars ? 0xffb040 : 0xd8d0b0);
+        stats.lastE = Math.round(dmg); stats.maxE = Math.max(stats.maxE, stats.lastE);
+        msg(`Trafienie! −${Math.round(dmg)}`, 1);
+        done = true; break;
+      }
+      if (done) break;
+    }
+    if (done) hero.thrown.splice(k, 1);
+  }
+}
+const heroHitCool = [0, 0];
+function heroTick(dt) {
+  if (view() !== 'hero') { audio.loop('wind', 'wind', 0); return; }
+  const live = state.started || renderer.xr.isPresenting;
+  hero.ramCool -= dt; hero.dashCool -= dt; hero.hurtT -= dt;
+  if (hero.hurtT <= 0 && hero.koT <= 0) hero.hp = Math.min(100, hero.hp + 5 * dt);
+  const V0 = hero.vel;
+  if (hero.koT > 0) {
+    hero.koT -= dt; V0.y -= 22 * dt; V0.x *= Math.exp(-dt * 0.8); V0.z *= Math.exp(-dt * 0.8);
+    if (hero.koT <= 0) { hero.hp = 100; msg('Wracasz do walki!', 2); V0.set(0, 20, 0); }
+  } else if (hero.tumble > 0) {
+    hero.tumble -= dt; V0.multiplyScalar(Math.exp(-dt * 0.9)); V0.y -= 10 * dt;
+  } else if (live) {
+    const max = heroIn.turbo ? 170 : 45;
+    const want = heroIn.mv.clone().multiplyScalar(max).add(V().set(0, heroIn.up * (heroIn.turbo ? 70 : 28), 0));
+    V0.lerp(want, 1 - Math.exp(-dt * (heroIn.turbo ? 1.3 : 2.6)));
+    if (heroIn.dash && hero.dashCool <= 0) { V0.addScaledVector(camDirs3()[0], 110); hero.dashCool = 0.9; audio.play('woosh', camPos(), 1.3, 0.5, 30); }
+  }
+  heroIn.dash = false;
+  // ruch z kolizjami: szybki lot przebija budynki, wolny zatrzymuje się na ścianie
+  const sp = V0.length(); hero.speed = sp;
+  const off = camPos().sub(rig.position).add(V().set(0, -0.6, 0));
+  const steps = Math.min(10, Math.max(1, Math.ceil(sp * dt / 1.5))), h = dt / steps;
+  for (let k = 0; k < steps; k++) {
+    const b = rig.position.clone().add(off), n = b.clone().addScaledVector(V0, h);
+    if (city.staticAt(n.x, n.y, n.z) >= 0 || city.staticAt(n.x, n.y + 0.8, n.z) >= 0) {
+      if (sp > 26) {
+        hitCity('hero', n, 2, V0, 'hero', 1, false);
+        V0.multiplyScalar(0.9); state.shake = Math.max(state.shake, 0.35); pulse(hands[0], 0.5, 40); pulse(hands[1], 0.5, 40);
+      } else {
+        const bx = city.staticAt(n.x, n.y, b.z) >= 0, bz = city.staticAt(b.x, n.y, n.z) >= 0, by = city.staticAt(b.x, n.y, b.z) >= 0;
+        if (bx) V0.x = 0; if (bz) V0.z = 0; if (by) V0.y = 0; if (!bx && !bz && !by) V0.set(0, 0, 0);
+      }
+    }
+    rig.position.addScaledVector(V0, h);
+  }
+  // grunt: lądowanie (szybkie — krater)
+  const c = camPos(), g = city.groundAt(c.x, c.z);
+  if (rig.position.y < g) {
+    if (V0.y < -30) {
+      const p = V().set(c.x, g, c.z);
+      hitCity('heroLand', p.clone().setY(g + 1.5), 5, V0, 'hero', 2, false);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; dust.spawn(p.clone().add(V().set(Math.cos(a) * 3, 1, Math.sin(a) * 3)), V().set(Math.cos(a) * 12, 2, Math.sin(a) * 12), 2, 9, 2, 0.66, 0.55); }
+      cars.push(p, 8, V().set(0, 14, 0), 0.5); frags.push(p, 8, V().set(0, 10, 0), 0.5);
+      hazard(p, 5, 999, 'lądowanie bohatera');
+      audio.play('thud', p, 1.3, 1.1, 30); state.shake = Math.max(state.shake, 0.6);
+    }
+    rig.position.y = g; if (V0.y < 0) V0.y = 0; V0.x *= Math.exp(-dt * 3); V0.z *= Math.exp(-dt * 3);
+  }
+  rig.position.x = Math.max(-HALF - 700, Math.min(HALF + 700, rig.position.x)); rig.position.z = Math.max(-HALF - 700, Math.min(WATER_Z + 700, rig.position.z)); rig.position.y = Math.min(900, rig.position.y);
+  rig.updateMatrixWorld(true);
+  // potwór: taranowanie (obrażenia z prędkości), nie da się przez niego przelecieć
+  const body = heroBody();
+  for (const a of ais) {
+    if (!a.isAlive()) continue;
+    for (const s2 of a.spheres()) {
+      const d = body.distanceTo(s2.p), R = s2.r + 1.4;
+      if (d >= R || d < 1e-3) continue;
+      const n = body.clone().sub(s2.p).divideScalar(d), vn = -V0.dot(n);
+      if (vn > 22 && hero.ramCool <= 0) {
+        const dmg = Math.min(42, 5 + vn * 0.22);
+        a.hit(dmg, V0.clone(), s2.part);
+        V0.copy(n).multiplyScalar(vn * 0.35 + 10).add(V().set(0, 6, 0)); hero.tumble = 0.35; hero.ramCool = 0.6;
+        audio.play('thud', body, 1.5, 0.7, 60, 0.02); audio.play('crash', body, 1.2, 0.6, 60, 0.02);
+        sparks(body, 8, 0xd8d0b0); state.shake = Math.max(state.shake, 0.9);
+        for (const hh of hands) pulse(hh, 1, 160);
+        stats.lastE = Math.round(dmg); stats.maxE = Math.max(stats.maxE, stats.lastE);
+        msg(`Taran! −${Math.round(dmg)}`, 1.2);
+      } else if (vn > 0) V0.addScaledVector(n, vn);
+      rig.position.addScaledVector(n, R - d);
+    }
+  }
+  // pięści: siła z szybkości dłoni (i lotu); budynki pękają od jednego ciosu
+  if (!menu.mesh.visible && hero.koT <= 0) for (const hh of hands) {
+    const hv = hh.vel.length();
+    if (hv > 4) hitCity('hh' + hh.i, hh.world, 0.4, hh.vel, 'fist', 1, false);
+    if (hv < 3.5 || heroHitCool[hh.i] > state.t) continue;
+    const reach = renderer.xr.isPresenting ? 0.7 : 4;
+    let done = false;
+    for (const a of ais) {
+      if (!a.isAlive()) continue;
+      for (const s2 of a.spheres()) {
+        if (hh.world.distanceTo(s2.p) > s2.r + reach) continue;
+        const dmg = Math.min(32, 0.42 * hv * hv * (renderer.xr.isPresenting ? 1 : 1.6));
+        a.hit(dmg, hh.vel.clone().lengthSq() > 1 ? hh.vel.clone() : camDirs3()[0], s2.part);
+        heroHitCool[hh.i] = state.t + 0.35;
+        audio.play('thud', hh.world, Math.min(1.4, 0.5 + dmg / 20), 0.9, 60, 0.03); if (dmg > 12) audio.play('crash', hh.world, 0.8, 1.2, 60, 0.05);
+        sparks(hh.world, 4 + Math.round(dmg / 5), 0xd8d0b0); pulse(hh, Math.min(1, 0.4 + dmg / 25), 60 + dmg * 3);
+        if (dmg > 14) state.shake = Math.max(state.shake, 0.35);
+        stats.lastE = Math.round(dmg); stats.maxE = Math.max(stats.maxE, stats.lastE);
+        done = true; break;
+      }
+      if (done) break;
+    }
+  }
+  heroLaser(dt);
+  heroThrownTick(dt);
+  audio.loop('wind', 'wind', Math.min(0.6, Math.max(0, sp - 8) / 160), 0.7 + Math.min(1, sp / 170) * 0.8);
+}
+
 // ---------- mieszkaniec ----------
 function residentHurt(d, cause) {
   if (state.rdead || view() !== 'human') return;
@@ -974,6 +1302,7 @@ function residentHurt(d, cause) {
 function threats() {
   const out = [];
   if (view() === 'kaiju') { const c = camPos(); out.push({ x: c.x, z: c.z, r: 2.6 * S }); }
+  if (view() === 'hero' && hero.speed > 30 && camPos().y < 40) { const c = camPos(); out.push({ x: c.x, z: c.z, r: 60 }); }
   if (robot.active) out.push({ x: robot.root.position.x, z: robot.root.position.z, r: 2.4 * S });
   for (const a of ais) if (a.active) out.push({ x: a.pos().x, z: a.pos().z, r: 2.8 * S });
   return out;
@@ -990,7 +1319,7 @@ function respawnResident() {
 function residentTick(dt) {
   if (view() !== 'human') return;
   const a = ais[0];
-  if (a) a.focus.copy(camPos());
+  if (a && a.focus) a.focus.copy(camPos());
   if (state.rdead > 0) { state.rdead -= dt; if (state.rdead <= 0) { state.rdead = 0; respawnResident(); } return; }
   state.aliveT += dt;
   state.rhurtT = (state.rhurtT || 0) - dt; if (state.rhurtT <= 0) state.rhp = Math.min(100, state.rhp + 6 * dt);
@@ -1035,11 +1364,19 @@ function updateHud(xr) {
       lines: [[a ? `${a.label}: ${a.alive ? Math.round(a.hp) : 'K.O.'}` + (robot.active ? `  ·  Robot: ${robot.alive ? Math.round(robot.hp) : 'K.O.'}` : '') : '—', '#ffd8a0'],
         [`Zniszczenia: ${(st.pct * 100).toFixed(1)}% · budynki ${st.down}/${st.total}`], [`${victims} · pożary: ${fire.count}`], [state.follow ? 'Kamera śledzi akcję' : 'Kamera stoi', '#a8d8ff']],
       bar: null, hints: xr ? ['lewa gałka: lot · prawa: wysokość / obrót', 'chwyt: szybciej · A/X: śledzenie · Y/B: menu'] : ['WASD lot · Spacja/C góra/dół · Shift szybciej', 'G śledzenie · M zwolnij · O menu'] };
+  } else if (v === 'hero') {
+    const a = ais[0], d = a ? Math.round(camPos().distanceTo(a.head())) : 0;
+    s = { title: 'SUPERBOHATER', right: heroIn.turbo && hero.speed > 60 ? `TURBO ${Math.round(hero.speed * 3.6)} km/h` : `${Math.round(hero.speed * 3.6)} km/h`,
+      lines: [[a ? `${a.label}: ${a.alive ? Math.round(a.hp) : 'K.O.'} · ${d} m` + (a.engaged ? ' · walczy z Tobą' : ' · niszczy miasto') : '—', '#ffd8a0'],
+        [hero.koT > 0 ? 'Nokaut…' : `Ty: ${Math.round(hero.hp)} · ostatni cios: ${stats.lastE}`, hero.hp < 30 ? '#ff7a6a' : '#9fe8b0'], [`Zniszczenia ${(st.pct * 100).toFixed(1)}% · ${victims}`]],
+      bar: { v: hero.laserCool > 0 ? 1 - hero.laserCool / 2.5 : hero.laser, color: hero.laserCool > 0 ? '#ff7a5a' : '#ff4a3a', label: hero.laserCool > 0 ? 'Laser: oczy stygną…' : 'Laser z oczu (prawy spust / PPM, F)' },
+      hints: xr ? ['lewa gałka: lot · lewy spust: turbo · A/X: zryw', 'chwyt: łap i rzucaj · bij pięściami · Y/B: menu'] : ['WASD lot · Spacja/C góra/dół · Shift turbo · Q zryw', 'LPM cios · PPM/F laser · E chwyć/rzuć · O menu'] };
   } else {
-    const a = ais[0], d = a ? Math.round(Math.hypot(a.pos().x - camPos().x, a.pos().z - camPos().z)) : 0;
+    let d = 1e9; for (const g of [...ais.filter((a) => a.active).map((a) => a.pos()), ...(robot.active ? [robot.root.position] : [])]) d = Math.min(d, Math.hypot(g.x - camPos().x, g.z - camPos().z));
+    d = d < 1e8 ? Math.round(d) : 0;
     s = { title: 'MIESZKANIEC', right: state.deaths ? `zginąłeś ${state.deaths}×` : '',
       lines: [[state.rdead ? 'Nie żyjesz…' : `Przetrwałeś: ${fmtT(state.aliveT)}` + (state.best ? ` (rekord ${fmtT(Math.max(state.best, state.aliveT))})` : ''), state.rdead ? '#ff7a6a' : '#e0ecf4'],
-        [`Potwór: ${d} m`, d < 150 ? '#ff7a6a' : d < 350 ? '#ffd08a' : '#9fe8b0'], [`${victims} · zniszczenia ${(st.pct * 100).toFixed(1)}%`]],
+        [`${robot.active ? 'Najbliższy olbrzym' : 'Potwór'}: ${d} m`, d < 150 ? '#ff7a6a' : d < 350 ? '#ffd08a' : '#9fe8b0'], [`${victims} · zniszczenia ${(st.pct * 100).toFixed(1)}%`]],
       bar: { v: state.rhp / 100, color: state.rhp < 35 ? '#ff5a4a' : '#7ad88a', label: 'Zdrowie' },
       hints: xr ? ['lewa gałka: chód · chwyt: bieg · prawa: obrót', 'Y/B: menu'] : ['WASD chód · Shift bieg · mysz: rozglądanie', 'M zwolnij · O menu'] };
   }
@@ -1074,6 +1411,7 @@ function step(dtReal) {
   const hp = camPos();
   if (v === 'kaiju') rig.position.y += (city.terrainAt(hp.x, hp.z) * 0.6 - rig.position.y) * Math.min(1, dtReal * 3);
   else if (v === 'human') rig.position.y += (city.groundAt(hp.x, hp.z) - rig.position.y) * Math.min(1, dtReal * 8);
+  else if (v === 'hero') { /* lot bohatera: heroTick */ }
   else if (state.follow && live) {
     const c = actionCenter();
     if (c && state.followPrev) { rig.position.x += c.x - state.followPrev.x; rig.position.z += c.z - state.followPrev.z; }
@@ -1081,6 +1419,7 @@ function step(dtReal) {
   } else state.followPrev = null;
   rig.updateMatrixWorld(true);
   updateHands(dtReal, xr);
+  heroTick(dtReal);
   if (v === 'kaiju') {
     const e = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'), dy = wrap(e.y - bodyYaw);
     if (Math.abs(dy) > 0.6) bodyYaw += dy - Math.sign(dy) * 0.6;
@@ -1099,7 +1438,10 @@ function step(dtReal) {
     separate();
     playerFightTick(dt);
     residentTick(dtReal);
-    const panic = people.update(dt, threats(), hp);
+    const thr = threats();
+    const panic = people.update(dt, thr, hp);
+    traffic.stopAt = v === 'human' ? camPos() : null;
+    traffic.update(dt, thr);
     debrisHazards();
     if (v !== 'kaiju') audio.loop('crowd', 'crowd', Math.min(0.55, panic * 0.04), 1);
     state.burnT -= dt; if (state.burnT <= 0) { state.burnT = 0.5; burnBuildings(); for (const e of fire.em) people.killSphere(e, 2 + e.str); }
@@ -1109,8 +1451,8 @@ function step(dtReal) {
   audio.loop('fire', 'fire', Math.max(0, 1 - fd / (v === 'kaiju' ? 2 * S : 70)) * 0.5, 1);
   state.hurt = Math.max(0, state.hurt - dtReal * 0.8);
   const kaijuLow = v === 'kaiju' && ((robot.active && robot.foe === PLAYER_F) || rivalOn()) && state.php < 30;
-  vignette.material.opacity = Math.min(0.9, state.hurt + (kaijuLow || (v === 'human' && state.rhp < 35) ? 0.25 + 0.1 * Math.sin(state.t * 6) : 0));
-  blackout.material.opacity = state.rdead > 0 ? Math.min(0.85, (4.5 - state.rdead) * 0.8) : 0;
+  vignette.material.opacity = Math.min(0.9, state.hurt + (kaijuLow || (v === 'human' && state.rhp < 35) || (v === 'hero' && hero.hp < 30) ? 0.25 + 0.1 * Math.sin(state.t * 6) : 0));
+  blackout.material.opacity = state.rdead > 0 ? Math.min(0.85, (4.5 - state.rdead) * 0.8) : v === 'hero' && hero.koT > 0 ? Math.min(0.55, hero.koT * 0.2) : 0;
   clusters.update(dt);
   frags.update(dt); cars.update(dt); dust.update(dt);
   city.update(dt, onDetach);
@@ -1158,6 +1500,7 @@ async function startXR() {
     session.addEventListener('end', () => { document.body.classList.remove('in-xr'); camera.position.set(0, EYE, 0); });
     await renderer.xr.setSession(session);
     document.body.classList.add('in-xr');
+    noCull(scene); noCull(wrist.mesh);
     begin();
   } catch (err) { console.error(err); alert('Nie udało się uruchomić VR: ' + err.message); }
 }
@@ -1179,5 +1522,11 @@ document.getElementById('hud').style.display = 'none';
 // start
 rig.scale.setScalar(S);
 setMode(mode);
+// WebXR liczy wspólny frustum obu oczu z pozycji oczu w świecie: przy rig-u przeskalowanym do rozmiaru potwora
+// jego bliska płaszczyzna wypada kilka metrów (gracza) przed oczami i odcinała własne ciało, dłonie i menu.
+// Obiekty sceny nie są więc odrzucane frustumem (to i tak głównie wielkie siatki instancji).
+function noCull(o) { o.traverse((x) => { x.frustumCulled = false; }); }
+noCull(scene); noCull(wrist.mesh);
+for (const a of Object.values(AIS)) noCull(a.rig);
 
-window.__gz = { robot, startFight, stopFight, startRival, stopRival, getAI, get ais() { return ais; }, setMode, get mode() { return mode; }, get VS() { return VS; }, people, fire, PLAYER_F, ROBOT_F, aiF, city, frags, cars, dust, clusters, kaiju, rig, camera, scene, THREE, hands, look, keys, punch, state, stats, step, roar, resetCity, hitCity, stomp, grab, release, setSize, begin, get S() { return S; } };
+window.__gz = { menu, hero, heroIn, HERO_F, traffic, heroGrab, heroThrow, robot, startFight, stopFight, startRival, stopRival, getAI, get ais() { return ais; }, setMode, get mode() { return mode; }, get VS() { return VS; }, people, fire, PLAYER_F, ROBOT_F, aiF, city, frags, cars, dust, clusters, kaiju, rig, camera, scene, THREE, hands, look, keys, punch, state, stats, step, roar, resetCity, hitCity, stomp, grab, release, setSize, begin, get S() { return S; } };

@@ -243,7 +243,7 @@ export class Clusters {
   // uderzenie w bryłę z zewnątrz (dłoń, ogon): pęd + obrażenia
   hit(cl, k, point, vel, E, dir) {
     const C = this.city, id = cl.ids[k];
-    if (cl.asleep && E > 30) { cl.asleep = false; cl.sleepT = 0; for (let j = 0; j < cl.ids.length; j++) if (cl.alive[j]) C.st[cl.ids[j]] = 1; }
+    if (cl.asleep && E > 30) { cl.asleep = false; cl.sleepT = 0; cl.touchT = 0; cl.age = Math.min(cl.age, 30); for (let j = 0; j < cl.ids.length; j++) if (cl.alive[j]) { C.st[cl.ids[j]] = 1; C.dropCol(cl.ids[j]); } }
     if (!cl.asleep) {
       const r = point.clone().sub(cl.pos), J = vel.clone().multiplyScalar(Math.min(6, E / 60));
       cl.v.addScaledVector(J, 1 / cl.mass);
@@ -255,14 +255,30 @@ export class Clusters {
     const R = new THREE.Matrix3().setFromMatrix4(_m.makeRotationFromQuaternion(cl.q));
     return R.clone().multiply(cl.Iinv).multiply(R.transpose());
   }
+  // siatka segmentów poruszających się brył (kontakty bryła–bryła): komórka 4 m
+  buildHash() {
+    const H = this.hash || (this.hash = new Map()); H.clear();
+    const c = new THREE.Vector3();
+    for (const cl of this.list) {
+      if (cl.asleep || cl.nAlive <= 0) continue;
+      for (let k = 0; k < cl.ids.length; k++) {
+        if (!cl.alive[k]) continue;
+        this.worldOf(cl, k, c);
+        const key = (Math.floor(c.x / 4) + 512) * 1048576 + (Math.floor(c.y / 4) + 64) * 1024 + (Math.floor(c.z / 4) + 512);
+        let l = H.get(key); if (!l) H.set(key, l = []);
+        l.push(cl, c.x - cl.pos.x, c.y - cl.pos.y, c.z - cl.pos.z);
+      }
+    }
+  }
   update(dt) {
     const C = this.city, SUB = 3, h = dt / SUB;
+    if (this.list.length > 1) this.buildHash(); else if (this.hash) this.hash.clear();
     for (let ci = this.list.length - 1; ci >= 0; ci--) {
       const cl = this.list[ci];
       if (cl.nAlive <= 0) { this.list.splice(ci, 1); continue; }
       if (cl.asleep) continue;
       cl.age += dt;
-      let contacts = 0;
+      let contacts = 0, supp = null;
       for (let s = 0; s < SUB; s++) {
         cl.v.y -= G * h;
         cl.pos.addScaledVector(cl.v, h);
@@ -284,6 +300,22 @@ export class Clusters {
             if (d < 1e-3) { nx = 0; ny = 1; nz = 0; } else { nx /= d; ny /= d; nz /= d; }
             list.push(k, hits[j], hits[j + 1], hits[j + 2], hits[j + 3], nx, ny, nz, RS - d);
           }
+          // inne spadające bryły: kule segmentów nie przenikają się (punkt styku w połowie)
+          if (this.hash && this.hash.size) {
+            const gx = Math.floor(c.x / 4), gy = Math.floor(c.y / 4), gz = Math.floor(c.z / 4);
+            for (let ax = gx - 1; ax <= gx + 1; ax++) for (let ay = gy - 1; ay <= gy + 1; ay++) for (let az = gz - 1; az <= gz + 1; az++) {
+              const l = this.hash.get((ax + 512) * 1048576 + (ay + 64) * 1024 + (az + 512)); if (!l) continue;
+              for (let j = 0; j < l.length; j += 4) {
+                const o = l[j]; if (o === cl) continue;
+                const ox = o.pos.x + l[j + 1], oy = o.pos.y + l[j + 2], oz = o.pos.z + l[j + 3];
+                let nx = c.x - ox, ny = c.y - oy, nz = c.z - oz; const d = Math.sqrt(nx * nx + ny * ny + nz * nz);
+                if (d >= RS * 1.7) continue;
+                if (d < 1e-3) { nx = 0; ny = 1; nz = 0; } else { nx /= d; ny /= d; nz /= d; }
+                list.push(k, -2, (c.x + ox) / 2, (c.y + oy) / 2, (c.z + oz) / 2, nx, ny, nz, (RS * 1.7 - d) * 0.5);
+                (this._oth || (this._oth = new Map())).set(list.length - 9, o);
+              }
+            }
+          }
         }
         const nC = list.length / 9; contacts += nC;
         if (!nC) continue;
@@ -295,11 +327,14 @@ export class Clusters {
           r.set(list[j + 2], list[j + 3], list[j + 4]).sub(cl.pos);
           n.set(list[j + 5], list[j + 6], list[j + 7]);
           vp.copy(cl.w).cross(r).add(cl.v);
+          let mo = 0;
+          if (sid === -2) { const o = this._oth.get(j); vp.sub(o.v); mo = o.mass; }
+          if (n.y > 0.55 && sid !== -2) (supp || (supp = [])).push(k, sid);
           const vn = vp.dot(n);
           if (vn < 0) {
             // zgniatanie: to, w co bryła uderza, i jej własny segment
             if (vn < -CRUSH_V) {
-              const E = 0.5 * Math.min(cl.mass, 3 + cl.mass / Math.max(1, nC)) * vn * vn * CRUSH_K;
+              const E = 0.5 * Math.min(cl.mass, mo || 1e9, 3 + cl.mass / Math.max(1, nC)) * vn * vn * CRUSH_K;
               const dir = n.clone().negate();
               if (sid >= 0) C.impact(sid, E, dir, 'crush');
               const self = C.damageChunk(cl.ids[k], E * (sid >= 0 ? 0.55 : 0.8), n);
@@ -307,7 +342,7 @@ export class Clusters {
               if (this.onImpact) this.onImpact(tmp.set(list[j + 2], list[j + 3], list[j + 4]), -vn, sid, cl);
             }
             const rn = tmp.copy(r).cross(n).applyMatrix3(Iw).cross(r);
-            const denom = 1 / cl.mass + n.dot(rn);
+            const denom = 1 / cl.mass + n.dot(rn) + (mo ? 1 / mo : 0);
             const jn = -(1.08) * vn / denom / Math.max(1, nC * 0.35);
             cl.v.addScaledVector(n, jn / cl.mass);
             cl.w.add(tmp.copy(r).cross(n).multiplyScalar(jn).applyMatrix3(Iw));
@@ -331,16 +366,37 @@ export class Clusters {
           if (avg.lengthSq() > 1e-8) cl.pos.addScaledVector(avg.normalize(), Math.min(corr, 0.5) * 0.6);
         }
       }
+      if (this._oth) this._oth.clear();
+      // ciężar: wysoka bryła oparta o grunt/ruinę miażdży swoje dolne piętro (zawalenie warstwa po warstwie, jak przy wyburzeniu)
+      let crushing = false;
+      if (supp) cl.crushT = 0.35; else cl.crushT = (cl.crushT || 0) - dt;
+      if (cl.crushT > 0 && cl.nAlive > 20) {
+        const c = _s, ys = this._ys || (this._ys = []); ys.length = 0;
+        let minY = 1e9;
+        for (let k = 0; k < cl.ids.length; k++) { if (!cl.alive[k]) continue; this.worldOf(cl, k, c); ys.push(k, c.y); if (c.y < minY) minY = c.y; }
+        let layer = 0; for (let j = 0; j < ys.length; j += 2) if (ys[j + 1] < minY + 3) layer++;
+        const ratio = cl.nAlive / Math.max(1, layer);
+        if (ratio > 3) {
+          crushing = true;
+          const rate = Math.min(14, (ratio - 3) * 0.4) * dt, down = _v.set(0, -1, 0);
+          for (let j = 0; j < ys.length; j += 2) {
+            if (ys[j + 1] >= minY + 3) continue;
+            const k = ys[j], id = cl.ids[k];
+            if (C.damageChunk(id, C.hp[id] * rate * (0.8 + Math.random() * 0.4), down)) { cl.alive[k] = 0; cl.nAlive--; }
+          }
+          if (supp) for (let j = 0; j < supp.length; j += 2) { const sid = supp[j + 1]; if (sid >= 0) C.damageChunk(sid, C.hp[sid] * rate / 3, down); }
+        }
+      }
       // kule kontaktowe toczyłyby się bez końca: opór toczenia i tarcie o podłoże przy kontakcie
       if (contacts > 0) { cl.w.multiplyScalar(Math.exp(-dt * 2.2)); cl.v.x *= Math.exp(-dt * 1.2); cl.v.z *= Math.exp(-dt * 1.2); cl.touchT = (cl.touchT || 0) + dt; }
       else cl.w.multiplyScalar(Math.exp(-dt * 0.15));
       this.place(cl);
       // uspokojenie: bryła leży
-      if (contacts > 0 && cl.v.length() < 1.2 && cl.w.length() < 0.15) cl.sleepT += dt; else cl.sleepT = 0;
-      if (cl.sleepT > 0.6 || (cl.touchT || 0) > 14 || cl.age > 40) {
+      if (contacts > 0 && cl.v.length() < 1.2 && cl.w.length() < 0.15 && !crushing) cl.sleepT += dt; else cl.sleepT = 0;
+      if (cl.sleepT > 0.6 || (cl.touchT || 0) > (crushing ? 30 : 14) || cl.age > 50) {
         cl.asleep = true;
         const c = new THREE.Vector3();
-        for (let k = 0; k < cl.ids.length; k++) if (cl.alive[k]) { C.st[cl.ids[k]] = 3; this.worldOf(cl, k, c); C.raiseCol(c.x, c.z, c.y + 1.6); }
+        for (let k = 0; k < cl.ids.length; k++) if (cl.alive[k]) { C.st[cl.ids[k]] = 3; this.worldOf(cl, k, c); C.raiseCol(c.x, c.z, c.y + 1.6, cl.ids[k]); }
         if (this.onSettle) this.onSettle(cl);
       }
     }

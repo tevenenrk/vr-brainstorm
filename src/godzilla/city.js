@@ -137,6 +137,7 @@ export class City {
     this.st = new Uint8Array(N);              // 0 stoi, 1 w spadającej bryle, 2 zniszczony, 3 bryła leży
     this.hp = new Float32Array(N); this.dmg = new Float32Array(N); this.heat = new Float32Array(N); this.load = new Float32Array(N);
     this.clusterOf = new Int32Array(N).fill(-1);
+    this.restCell = new Int32Array(N).fill(-1); this.restH = new Float32Array(N); this.restCells = new Map();      // leżące bryły: wysokość w komórce gruzu
     this.cpos = new Float32Array(N * 3); this.cmat = new Float32Array(N * 16);
     this.panelOf = new Int32Array(N * 5).fill(-1);
     this.pChunk = new Int32Array(M); this.pFace = new Uint8Array(M); this.pDmg = new Float32Array(M); this.pSt = new Uint8Array(M);
@@ -323,7 +324,19 @@ export class City {
     this.colH[k] = Math.max(this.colH[k], this.rubVis[k]);
     this.rubbleDirty = true;
   }
-  raiseCol(x, z, h) { const k = this.rIdx(x, z); if (k >= 0) this.colH[k] = Math.max(this.colH[k], h); }
+  raiseCol(x, z, h, id = -1) {
+    const k = this.rIdx(x, z); if (k < 0) return;
+    this.colH[k] = Math.max(this.colH[k], h);
+    if (id >= 0) { this.restCell[id] = k; this.restH[id] = h; let l = this.restCells.get(k); if (!l) this.restCells.set(k, l = []); l.push(id); }
+  }
+  // leżący segment zniknął: komórka opada do gruzu i pozostałych leżących segmentów (inaczej gruz wisiałby w powietrzu)
+  dropCol(id) {
+    const k = this.restCell[id]; if (k < 0) return;
+    this.restCell[id] = -1;
+    const l = this.restCells.get(k); let h = this.rubVis[k];
+    if (l) { for (let i = l.length - 1; i >= 0; i--) { const j = l[i]; if (this.st[j] !== 3 || this.restCell[j] !== k) l.splice(i, 1); else h = Math.max(h, this.restH[j]); } if (!l.length) this.restCells.delete(k); }
+    this.colH[k] = h;
+  }
   groundAt(x, z) { const k = this.rIdx(x, z); return Math.max(this.terrainAt(x, z), k < 0 ? 0 : this.colH[k]); }
   updateRubbleMesh() {
     const pos = this.rubbleMesh.geometry.attributes.position, V = this.rubVis;
@@ -460,6 +473,7 @@ export class City {
   breakChunk(id, dir, speed = 6, cause = 'hit') {
     const s = this.st[id]; if (s === 2) return;
     this.st[id] = 2; this.dmg[id] = this.hp[id];
+    if (s === 3) this.dropCol(id);
     const b = this.buildings[this.bld[id]];
     b.broken++; this.brokenChunks++;
     if (s === 0) { b.needSupport = true; b.loadDirty = true; }
@@ -475,6 +489,7 @@ export class City {
     const s = this.st[id]; if (s === 2) return false;
     const b = this.buildings[this.bld[id]];
     this.st[id] = 2; b.broken++; this.brokenChunks++; b.dirty = true;
+    if (s === 3) this.dropCol(id);
     if (s === 0) { b.needSupport = true; b.loadDirty = true; }
     for (let f = 0; f < 5; f++) { const p = this.panelOf[id * 5 + f]; if (p >= 0 && this.pSt[p] < 2) { this.pSt[p] = 2; this.writePanel(p); } }
     this.frameSet.delete(id); this.frameDirty = true;

@@ -42,6 +42,7 @@ export class Kaiju {
     SKIN = new THREE.MeshLambertMaterial({ color: C.skin, flatShading: true });
     SKIN2 = new THREE.MeshLambertMaterial({ color: C.skin2, flatShading: true });
     BELLY = new THREE.MeshLambertMaterial({ color: C.belly, flatShading: true });
+    this.skinMats = [SKIN, SKIN2, BELLY]; this.flash = 0;
     this.body = new THREE.Group(); rig.add(this.body);
     const B = this.body;
     // tułów wysunięty pod oczy — patrząc w dół widać pierś, brzuch, nogi i stopy
@@ -110,7 +111,13 @@ export class Kaiju {
     // światło promienia tylko u gracza (każde światło punktowe kosztuje na goglach)
     if (opts.light !== false) { this.beamLight = new THREE.PointLight(C.beam, 0, 400, 1.2); scene.add(this.beamLight); }
     else this.beamLight = { intensity: 0, position: new THREE.Vector3() };
+    this.cadence = 1;
     this.yaw = 0; this.walkT = 0; this.onStep = null; this.glow = 0; this.inited = false; this.bodyScale = 1; this.visible = true;
+  }
+  // błysk skóry po trafieniu (0..1)
+  setFlash(v) {
+    v = Math.max(0, Math.min(1, v)); if (Math.abs(v - this.flash) < 0.01) return; this.flash = v;
+    for (const m of this.skinMats) m.emissive.setRGB(0.4 * v, 0.05 * v, 0.02 * v);
   }
   setVisible(v) {
     this.visible = v;
@@ -128,7 +135,7 @@ export class Kaiju {
     B.updateMatrix();
     // nogi: krok, gdy idzie (pozycje stóp w rig-u)
     const moving = speed > 0.5;
-    this.walkT += dt * (moving ? 1.6 + speed / S * 3 : 0);
+    this.walkT += dt * (moving ? 1.6 + speed / S * 3 : 0) * this.cadence;
     const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     for (const L of this.legs) {
       const ph = this.walkT * Math.PI + L.phase, sw = moving ? Math.sin(ph) : 0, lift = moving ? Math.max(0, Math.cos(ph)) * 0.09 : 0;
