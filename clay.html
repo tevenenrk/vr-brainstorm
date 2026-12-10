@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plastelina VR</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #30343a; overflow: hidden; font-family: system-ui, sans-serif; color: #f4ead8; }
+    #app canvas { display: block; }
+    #panel { position: fixed; left: 16px; top: 16px; max-width: 440px; max-height: calc(100% - 32px); overflow-y: auto; box-sizing: border-box; background: rgba(34, 28, 22, 0.9); border: 1px solid rgba(240, 200, 140, 0.45); border-radius: 14px; padding: 16px 18px; }
+    #panel h1 { margin: 0 0 6px; font-size: 20px; }
+    #panel p { margin: 6px 0; font-size: 13px; line-height: 1.45; color: #e0d2bc; }
+    #panel.small .long { display: none; }
+    .btns { display: flex; gap: 8px; margin: 10px 0 6px; flex-wrap: wrap; }
+    button, a.btn { font: 600 14px system-ui, sans-serif; padding: 9px 12px; border-radius: 10px; border: 0; background: #f0c48a; color: #2a1808; cursor: pointer; text-decoration: none; }
+    button.alt, a.btn.alt { background: #d8d0c4; color: #1a1410; }
+    button:disabled { background: #4a443c; color: #9a9080; cursor: not-allowed; }
+    #tools .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+    #tools button { background: #4a4036; color: #f4ead8; padding: 7px 10px; font-size: 13px; }
+    #tools button.on { background: #d8a050; color: #1a1208; outline: 3px solid #fff; }
+    #tools span { font-size: 13px; }
+    #xr-note { color: #ffcf8a; min-height: 1em; }
+    kbd { background: #4a4036; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+    #msg { position: fixed; left: 0; right: 0; bottom: 8%; text-align: center; font: bold 24px system-ui, sans-serif; text-shadow: 0 2px 8px #000; pointer-events: none; }
+    body.in-xr #panel, body.in-xr #msg { display: none !important; }
+    @media (max-width: 560px) { #panel { left: 8px; right: 8px; max-width: none; } }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="panel">
+    <h1>Plastelina</h1>
+    <p class="long">Bryła plasteliny na obrotowym talerzu. Dotykasz — wgniata się i odkształca, a wypchnięta masa tworzy wałek wokół wgniecenia. Chwyć i pociągnij — wyciągasz plastelinę, rozciągana szyjka cienieje, aż pęknie. Można wygładzać, dokładać i malować kolorami, cofać zmiany, wybrać nową bryłę.</p>
+    <div class="btns">
+      <button id="btn-vr">Wejdź w VR</button>
+      <button id="btn-ar">Mixed Reality</button>
+      <button id="btn-start" class="alt">Formuj myszą</button>
+    </div>
+    <p id="xr-note"></p>
+    <div id="tools"></div>
+    <p class="long"><b>Dłonie (śledzenie dłoni na Queście — odłóż kontrolery):</b> palce i wnętrze dłoni wgniatają plastelinę; szczypta (kciuk + wskazujący) chwyta mały kawałek i ciągnie; pięść chwyta więcej. Szczyptą przy krawędzi talerza obracasz go. Przyciski menu obok stołu wciskasz palcem.</p>
+    <p class="long"><b>Kontrolery:</b> kulka na końcu to palec — dotyk formuje; spust (trzymaj) — szeroka dłoń; chwyt — złap i ciągnij (przy krawędzi talerza — obrót); prawa gałka: obrót talerza i wysokość; lewa gałka góra/dół — rozmiar narzędzia; <kbd>A</kbd>/<kbd>X</kbd> — cofnij; <kbd>B</kbd>/<kbd>Y</kbd> — następne narzędzie. „Przysuń do mnie” stawia talerz przed Tobą (też na siedząco).</p>
+    <p class="long"><b>Mysz:</b> LPM na plastelinie — narzędzie, <kbd>Shift</kbd>+LPM — chwyć i ciągnij, LPM obok bryły — obrót talerza, PPM — obrót kamery, kółko — przybliżenie; <kbd>1</kbd>–<kbd>0</kbd> kolory, <kbd>T</kbd> narzędzie, <kbd>[</kbd> <kbd>]</kbd> rozmiar, <kbd>Q</kbd>/<kbd>E</kbd> obrót, <kbd>Ctrl</kbd>+<kbd>Z</kbd> cofnij, <kbd>N</kbd> nowa kula.</p>
+    <div class="btns">
+      <a class="btn alt" href="index.html">Artyleria</a>
+      <a class="btn alt" href="godzilla.html">Godzilla</a>
+      <a class="btn alt" href="character.html">Postać</a>
+      <a class="btn alt" href="space.html">Bitwa kosmiczna</a>
+    </div>
+  </div>
+  <div id="msg"></div>
+  <script type="module" src="./src/clay/main.js"></script>
+</body>
+</html>

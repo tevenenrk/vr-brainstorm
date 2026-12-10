@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Postać VR</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #2a2f38; overflow: hidden; font-family: system-ui, sans-serif; color: #f4ead8; }
+    #app canvas { display: block; }
+    #panel { position: fixed; left: 16px; top: 16px; max-width: 440px; max-height: calc(100% - 32px); overflow-y: auto; box-sizing: border-box; background: rgba(34, 28, 22, 0.9); border: 1px solid rgba(240, 200, 140, 0.45); border-radius: 14px; padding: 16px 18px; }
+    #panel h1 { margin: 0 0 6px; font-size: 20px; }
+    #panel p { margin: 6px 0; font-size: 13px; line-height: 1.45; color: #e0d2bc; }
+    #panel.small .long { display: none; }
+    .btns { display: flex; gap: 8px; margin: 10px 0 6px; flex-wrap: wrap; }
+    button, a.btn { font: 600 14px system-ui, sans-serif; padding: 9px 12px; border-radius: 10px; border: 0; background: #f0c48a; color: #2a1808; cursor: pointer; text-decoration: none; }
+    button.alt, a.btn.alt { background: #d8d0c4; color: #1a1410; }
+    button:disabled { background: #4a443c; color: #9a9080; cursor: not-allowed; }
+    #tools .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 6px 0; }
+    #tools button { background: #4a4036; color: #f4ead8; padding: 7px 10px; font-size: 13px; }
+    #tools button.on { background: #d8a050; color: #1a1208; outline: 3px solid #fff; }
+    #tools span { font-size: 13px; }
+    #info { position: fixed; right: 16px; bottom: 16px; white-space: pre; font: 13px ui-monospace, monospace; background: rgba(20,24,30,0.8); padding: 8px 10px; border-radius: 8px; color: #bfefff; }
+    #info:empty { display: none; }
+    code { background: #3a3430; border-radius: 4px; padding: 0 4px; font-size: 12px; }
+    #xr-note { color: #ffcf8a; min-height: 1em; }
+    kbd { background: #4a4036; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+    #msg { position: fixed; left: 0; right: 0; bottom: 8%; text-align: center; font: bold 24px system-ui, sans-serif; text-shadow: 0 2px 8px #000; pointer-events: none; }
+    body.in-xr #panel, body.in-xr #msg { display: none !important; }
+    @media (max-width: 560px) { #panel { left: 8px; right: 8px; max-width: none; } }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="panel">
+    <h1>Postać</h1>
+    <p class="long">Postać ze stawami w naturalnej wielkości: tułów, szyja, głowa, barki, ramiona, łokcie, nadgarstki, biodra, kolana, kostki i palce stóp — 32 stawy w jednej hierarchii. Może stać, iść w miejscu albo spacerować po okręgu. To baza pod animacje: wczytaj plik ruchu, a postać go odtworzy; ten sam szkielet trafi potem do innych trybów.</p>
+    <div class="btns">
+      <button id="btn-vr">Wejdź w VR</button>
+      <button id="btn-ar">Mixed Reality</button>
+      <button id="btn-start" class="alt">Oglądaj na komputerze</button>
+    </div>
+    <p id="xr-note"></p>
+    <div id="tools"></div>
+    <input id="file" type="file" accept=".bvh,.json,.csv,.tsv,.txt" multiple hidden>
+    <p class="long"><b>Pliki ruchu</b> (przeciągnij na stronę albo „Wczytaj plik ruchu…”): <code>.bvh</code> (mocap, np. Mixamo, CMU), <code>.json</code> z obrotami stawów albo z pozycjami stawów w kolejnych klatkach, <code>.csv</code> z kolumnami <code>Staw_x, Staw_y, Staw_z</code>. Nazwy stawów są dopasowywane automatycznie (np. <code>LeftKnee</code>, <code>l_knee</code>, <code>LeftLeg</code>). „Szkielet z pliku” pokazuje obok oryginał z pliku na niebiesko, do porównania. Format JSON pokazuje „Zapisz przykład JSON”.</p>
+    <p class="long"><b>VR:</b> celuj kontrolerem albo dłonią w menu, spust lub szczypta to klik; prawa gałka obraca scenę i przybliża ją lub oddala, lewa gałka zmienia tempo. „Przed Tobą” ustawia postać 2,4 m przed Tobą.</p>
+    <p class="long"><b>Komputer:</b> LPM obraca kamerę, kliknięcie stawu pokazuje jego nazwę i obrót; <kbd>1</kbd>–<kbd>5</kbd> tryby, <kbd>Spacja</kbd> pauza, <kbd>,</kbd> <kbd>.</kbd> klatka wstecz/naprzód (w pauzie), <kbd>J</kbd> stawy, <kbd>B</kbd> przezroczyste ciało, <kbd>S</kbd> szkielet z pliku, <kbd>M</kbd> ruch w miejscu, <kbd>O</kbd> otwórz plik, <kbd>−</kbd>/<kbd>=</kbd> tempo.</p>
+    <div class="btns">
+      <a class="btn alt" href="index.html">Artyleria</a>
+      <a class="btn alt" href="godzilla.html">Godzilla</a>
+      <a class="btn alt" href="clay.html">Plastelina</a>
+      <a class="btn alt" href="space.html">Bitwa kosmiczna</a>
+    </div>
+  </div>
+  <div id="info"></div>
+  <div id="msg"></div>
+  <script type="module" src="./src/character/main.js"></script>
+</body>
+</html>

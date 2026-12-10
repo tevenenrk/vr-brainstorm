@@ -13,6 +13,9 @@ Siedem trybów na lewitującej platformie, jeden w Twoim pokoju i jeden w okopie
 - **Godzilla** (`godzilla.html`): jesteś potworem wysokości ok. 95 m i rozbijasz miasto, a budynki rozpadają się stopniowo, zależnie od siły i miejsca uderzenia.
 - **Bitwa na orbicie** (`space.html`): dwie floty nad planetą — krążowniki wypuszczają myśliwce; oglądasz z zewnątrz, pilotujesz myśliwiec z kokpitu (start z hangaru, znaczniki, flary, reaktor jako słaby punkt) albo jako żołnierz z oddziałem robisz abordaż krążownika wroga i odpalasz jego autodestrukcję.
 
+- **Plastelina** (`clay.html`): bryła plasteliny na obrotowym talerzu, którą formujesz dłońmi (śledzenie dłoni) albo kontrolerami — wgniatasz, wyciągasz, wygładzasz, dokładasz i malujesz.
+- **Postać** (`character.html`): manekin ze stawami w naturalnej wielkości — stoi, chodzi i odtwarza wczytane pliki ruchu (BVH, JSON, CSV). To baza pod animacje postaci w innych trybach.
+
 Między trybami przełączasz się przyciskiem na stronie albo w menu w VR.
 
 Symulator WebXR: przed Tobą lewituje prostokątna platforma, a na niej miniaturowy kawałek
@@ -719,6 +722,29 @@ W menu: „Wyśrodkuj kokpit” ustawia głowę w fotelu pilota. Komputer — pi
 `W`/`S` — ciąg, strzałki — przesuw, LPM/spacja — lasery, PPM — torpeda, `T` — następny cel, `Z`/środkowy przycisk —
 cel na środku ekranu, `F` — flary, `X` — lądowanie/wysiadanie, `B` — tryb widza.
 
+## Tryb: Plastelina
+Strona `clay.html`. Na stole stoi obrotowy talerz z kulą plasteliny (ok. 15 cm). Najlepiej działa ze **śledzeniem dłoni**: odłóż kontrolery.
+- **Dotyk**: każdy staw palców i wnętrze dłoni wgniatają plastelinę. Wypchnięty materiał tworzy wałek wokół wgniecenia, więc masa się nie gubi.
+- **Szczypta** (kciuk + wskazujący) chwyta kawałek, który możesz wyciągnąć. Między miejscem chwytu a palcami rozciąga się szyjka. Im dalej ciągniesz, tym jest cieńsza, a w końcu pęka (z wibracją i kikutem przy bryle). Mały, osobny kawałek (np. jedna z kulek) podnosisz w całości. **Pięść** chwyta większą grudkę albo całą małą bryłę. Szczypta przy krawędzi talerza obraca talerz.
+- **Narzędzia** (menu obok stołu, przyciski wciskasz palcem): Formuj, Wygładź, Dokładaj (wybranym kolorem), Maluj; 10 kolorów, rozmiar narzędzia, Cofnij (12 kroków), nowe bryły: kula, wałek, kostka, placek, kolorowe kulki; „Przysuń do mnie” ustawia talerz przed Tobą (także na siedząco i w Mixed Reality).
+- **Kontrolery**: kulka na końcu kontrolera działa jak palec, a spust daje szeroką dłoń; chwyt łapie i ciągnie. Prawa gałka obraca talerz i zmienia jego wysokość, lewa gałka zmienia rozmiar narzędzia. `A`/`X` cofa, `B`/`Y` przełącza narzędzie.
+- **Komputer**: LPM na bryle używa narzędzia, `Shift`+LPM chwyta i ciągnie, a LPM obok bryły obraca talerz. PPM obraca kamerę, kółko przybliża. `1`–`0` zmienia kolor, `T` narzędzie, `[` `]` rozmiar, `Q`/`E` obraca talerz, `Ctrl+Z` cofa, `N` daje nową kulę.
+
+Technika: plastelina to pole gęstości 80³ (komórka 5 mm). Powierzchnię wyznacza metoda „surface nets” w kawałkach 8³ komórek, a po zmianie przeliczane są tylko zmienione kawałki. Wgniatanie przesuwa masę poza kulę narzędzia. Wyciąganie liczy każdą klatkę od stanu z chwili chwytu: grudka w dłoni plus szyjka o objętości zabranej grudce, dzięki czemu nie narasta rozmycie.
+
+## Tryb: Postać
+Strona `character.html`. Manekin o wzroście 1,75 m stoi na okrągłej scenie 2,4 m przed Tobą. Ma 32 stawy w jednej hierarchii: biodra, 3 odcinki kręgosłupa, szyję, głowę, a po obu stronach obojczyk, ramię, łokieć, nadgarstek, dłoń, biodro, kolano, kostkę i palce stóp. Pomarańczowe kule to stawy, a kliknięcie stawu pokazuje jego nazwę i obrót.
+- **Tryby**: Stój (oddech, lekkie kołysanie), T-poza (poza spoczynkowa), Chód w miejscu, Spacer po okręgu, Plik ruchu. Przejścia między nimi są płynne. Są też pauza, tempo, przewijanie i klatka po klatce (`,` `.`).
+- **Pliki ruchu**: przeciągnij plik na stronę, użyj „Wczytaj plik ruchu…” albo podaj `character.html?motion=ścieżka/do/pliku`. Obsługiwane formaty:
+  - `.bvh`: mocap (Mixamo, CMU i podobne), z obrotami stawów. Przeniesienie ruchu zakłada pozę spoczynkową w T-pozie.
+  - `.json` z **obrotami**: `{ "fps": 30, "joints": ["Hips", ...], "rotation": "quat", "frames": [{ "hips": [x,y,z], "rot": [[x,y,z,w], ...] }] }`. Dozwolone są też klatki w postaci `{ "Hips": [...], "LeftArm": [...] }`, a zamiast kwaternionu kąty Eulera w stopniach (`"rotation": "euler", "order": "XYZ"`). Przykład daje przycisk „Zapisz przykład JSON”.
+  - `.json` z **pozycjami stawów** (wyniki symulacji, mocap z kamery): `{ "fps": 30, "positions": [{ "pelvis": [x,y,z], "l_knee": [x,y,z], ... }] }` albo `{ "joints": [...], "positions": [[x,y,z, x,y,z, ...], ...] }`. Oś pionowa (Y albo Z) i skala są wykrywane automatycznie (`"up": "z"` wymusza oś).
+  - `.csv` z pozycjami: kolumny `Staw_x, Staw_y, Staw_z` (albo `Staw.x`), opcjonalnie `time`.
+  
+  Nazwy stawów są dopasowywane automatycznie (Mixamo, CMU, `l_knee`/`LeftKnee`/`LeftLeg`, `pelvis`, `chest`…). Niebieski „Szkielet z pliku” obok postaci pokazuje oryginał do porównania.
+- **VR**: celujesz kontrolerem albo dłonią w menu, a klikasz spustem lub szczyptą. Prawa gałka obraca i przesuwa scenę, lewa zmienia tempo, „Przed Tobą” ustawia postać przed Tobą. Działa też w Mixed Reality.
+- **W innych trybach**: `src/character/rig.js` (klasa `Rig`) i `src/character/motion.js` (`gaitPose`, `standPose`, `sampleClip`, `loadMotionFile`) to moduły do wielokrotnego użytku. Każdy tryb może wstawić `new Rig()` i odtwarzać na nim te same klipy.
+
 ## Parametry URL
 - `?seed=42`: inny losowy teren (las, kolory, ukształtowanie).
 - `?shadows=0`: wyłącza cienie, jeśli brakuje płynności.
@@ -758,6 +784,8 @@ cel na środku ekranu, `F` — flary, `X` — lądowanie/wysiadanie, `B` — try
   - Dźwięki proceduralne i przebieg sceny.
 - `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/kaiju.js` (ciało, głowa, ogon, oddech), `src/godzilla/ai.js` (potwór sterowany przez SI), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/fire.js` (pożary i dym), `src/godzilla/people.js` (mieszkańcy), `src/godzilla/traffic.js` (ruch uliczny), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
 - `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, korytarz, centrum dowodzenia, nawigacja pieszo), `src/space/troops.js` (żołnierze, oddział, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/saber.js` (miecz świetlny), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
+- `src/clay/clay.js` (pole gęstości, wgniatanie, wyciąganie z szyjką, wygładzanie, malowanie, siatka „surface nets”), `src/clay/main.js`: tryb Plastelina.
+- `src/character/rig.js` (szkielet humanoida i manekin), `src/character/motion.js` (chód i postawa proceduralna, BVH/JSON/CSV, przenoszenie ruchu, klipy), `src/character/main.js`: tryb Postać.
 - `src/trench/world.js`, `src/trench/soldiers.js`, `src/trench/gear.js`, `src/trench/smoke.js` (zasłony dymne), `src/trench/audio.js`, `src/trench/main.js`: tryb Obrona okopów.
   - Mapa okopów na siatce 1 m (stanowiska, łączniki, ziemianka), teren z lejami i drutem, linia wzroku i A*.
   - Żołnierze z części instancjonowanych, AI natarcia, walki w okopie i zaopatrzenia.
