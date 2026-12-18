@@ -11,7 +11,7 @@ Siedem trybów na lewitującej platformie, jeden w Twoim pokoju i jeden w okopie
 - **Kostucha** (`reaper.html`): horror w Mixed Reality na zeskanowanym pokoju. Z Twoich drzwi wychodzi kostucha i powoli idzie do Ciebie.
 - **Obrona okopów** (`trench.html`): stoisz w okopie ze swoją drużyną i odpierasz kolejne fale wroga; amunicja się kończy, a magazynki noszone są w kieszeniach.
 - **Godzilla** (`godzilla.html`): jesteś potworem wysokości ok. 95 m i rozbijasz miasto, a budynki rozpadają się stopniowo, zależnie od siły i miejsca uderzenia.
-- **Bitwa na orbicie** (`space.html`): dwie floty nad planetą — krążowniki wypuszczają myśliwce; oglądasz z zewnątrz, pilotujesz myśliwiec z kokpitu (start z hangaru, znaczniki, flary, reaktor jako słaby punkt) albo jako żołnierz z oddziałem robisz abordaż krążownika wroga i odpalasz jego autodestrukcję.
+- **Bitwa na orbicie** (`space.html`): dwie floty nad planetą — krążowniki wypuszczają myśliwce; oglądasz z zewnątrz, pilotujesz myśliwiec z kokpitu (start z hangaru, znaczniki, flary, reaktor jako słaby punkt) albo jako żołnierz z oddziałem robisz abordaż krążownika wroga i odpalasz jego autodestrukcję; łodzie desantowe wbijają się w burty i wypuszczają po 20 żołnierzy, a Ty możesz lecieć w jednej z nich.
 
 - **Plastelina** (`clay.html`): bryła plasteliny na obrotowym talerzu, którą formujesz dłońmi (śledzenie dłoni) albo kontrolerami — wgniatasz, wyciągasz, wygładzasz, dokładasz i malujesz.
 - **Postać** (`character.html`): manekin ze stawami w naturalnej wielkości — stoi, chodzi i odtwarza wczytane pliki ruchu (BVH, JSON, CSV). To baza pod animacje postaci w innych trybach.
@@ -657,8 +657,30 @@ wyskakuje z nadprzestrzeni.
 
 **Hangar i start:** każdy krążownik ma pod spodem duży **hangar** — otwarty w stronę kosmosu, z polem siłowym
 w wylocie i sztuczną grawitacją w środku. Po hangarze chodzą żołnierze obsługi, stoją zaparkowane myśliwce, skrzynie
-i konsole. Z tylnej ściany prowadzi korytarz do **centrum dowodzenia** (ekran taktyczny, hologram, czerwony przycisk
-autodestrukcji pod żółtą osłoną, strażnicy).
+i konsole. Z tylnej ściany zaczyna się **pokład** z siecią korytarzy: długi korytarz główny (strzałki na podłodze
+prowadzą do centrum dowodzenia), trzy korytarze poprzeczne od burty do burty, dwa korytarze boczne, koszary
+(prycze), magazyn (skrzynie), mesa (stoły, lada) i maszynownia (świecące generatory). Na końcu korytarza głównego
+jest **centrum dowodzenia** (ekran taktyczny, hologram, czerwony przycisk autodestrukcji pod żółtą osłoną). Na
+skrzyżowaniach stoją strażnicy (część z mieczami świetlnymi), po pomieszczeniach chodzi załoga. Na końcach korytarzy
+poprzecznych, przy burtach, są zaślepione włazy — tam wbijają się łodzie desantowe.
+
+**Łodzie desantowe („kleszcze”):** co mniej więcej minutę każdy krążownik wystrzeliwuje z hangaru pancerną łódź
+desantową w krążownik wroga. Łódź leci pod kadłubem, ustawia się dziobem do burty, taranuje ją i wbija się w nią
+sześcioma odnóżami jak kleszcz — zaślepka znika, kabina łodzi staje się częścią korytarza. Z kabiny wybiega
+**20 żołnierzy**: co trzeci z **mieczem świetlnym** (niebieskim u Aurory, pomarańczowym u Moroka; odbija część strzałów,
+tnie z bliska), reszta z pistoletami. Desant przebija się korytarzami do centrum dowodzenia; obrońcy dostają meldunek,
+a dopóki desant jest na pokładzie, z koszar i mesy wybiegają posiłki. Wieżyczki ostrzeliwują lecące łodzie — da się je
+zestrzelić. Żołnierze z mieczami walczą też między sobą (blok, odbity zamach, zachwianie).
+
+**Desant z graczem** (menu → „Desant: Aurora / Morok”, komputer `8`/`9`): nowa bitwa, siedzisz na ławce w kabinie łodzi
+razem z 19 żołnierzami (VR: prawa gałka — obrót). Po taranie wstajesz w kabinie wbitej w burtę i biegniesz z nimi
+(niebieskie znaczniki — nasi, żółty — przycisk autodestrukcji). Zielony znacznik pokazuje naszą łódź: w jej kabinie
+`X` — **odlot**: łódź odrywa się od burty (zaślepka wraca) i leci do Twojego hangaru, gdzie wysiadasz.
+
+**Bitwa za burtą a wydajność:** gdy jesteś pieszo w głębi krążownika (za hangarem), bitwa na zewnątrz **stoi** —
+myśliwce i krążowniki nie są liczone, lecące lasery znikają, a statek nie może zostać zniszczony pod Twoimi nogami;
+biegnie tylko odliczanie autodestrukcji. Gdy wrócisz do hangaru, bitwa toczy się dalej. Menu → „Bitwa za burtą”
+(komputer `P`) — można to wyłączyć, wtedy wszystko dzieje się naraz.
 
 **Pilot** (menu → „Pilotuj: Aurora / Morok”, na komputerze `1`/`2`): zawsze zaczynasz zaparkowany w hangarze swojego
 krążownika; prawa gałka do przodu — start. W kokpicie widać nos i skrzydła maszyny, ramę owiewki, drążek, przepustnicę
@@ -783,7 +805,7 @@ Strona `character.html`. Manekin o wzroście 1,75 m stoi na okrągłej scenie 2,
   - Miejsce sądu z wagą, niebo i piekło (`judgement.js`).
   - Dźwięki proceduralne i przebieg sceny.
 - `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/kaiju.js` (ciało, głowa, ogon, oddech), `src/godzilla/ai.js` (potwór sterowany przez SI), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/fire.js` (pożary i dym), `src/godzilla/people.js` (mieszkańcy), `src/godzilla/traffic.js` (ruch uliczny), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
-- `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, korytarz, centrum dowodzenia, nawigacja pieszo), `src/space/troops.js` (żołnierze, oddział, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/saber.js` (miecz świetlny), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
+- `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, sieć korytarzy i pomieszczeń z siatki 1 m, centrum dowodzenia, miejsca wbicia łodzi, nawigacja po grafie), `src/space/pods.js` (łódź desantowa: kadłub z odnóżami, kabina, siedzący żołnierze), `src/space/troops.js` (żołnierze, oddział, desant, miecze świetlne, posiłki, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/saber.js` (miecz świetlny), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
 - `src/clay/clay.js` (pole gęstości, wgniatanie, wyciąganie z szyjką, wygładzanie, malowanie, siatka „surface nets”), `src/clay/main.js`: tryb Plastelina.
 - `src/character/rig.js` (szkielet humanoida i manekin), `src/character/motion.js` (chód i postawa proceduralna, BVH/JSON/CSV, przenoszenie ruchu, klipy), `src/character/main.js`: tryb Postać.
 - `src/trench/world.js`, `src/trench/soldiers.js`, `src/trench/gear.js`, `src/trench/smoke.js` (zasłony dymne), `src/trench/audio.js`, `src/trench/main.js`: tryb Obrona okopów.

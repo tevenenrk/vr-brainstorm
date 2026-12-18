@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { cruiserA, cruiserB, turretGeo, fighterAGeo, fighterBGeo, FIGHTER, HULL_MAT } from './models.js';
-import { buildInterior, HG, SPOTS, PARK_Y } from './interior.js';
+import { buildInterior, HG, SPOTS, PARK_Y, BREACH, POD } from './interior.js';
+import { buildPod } from './pods.js';
 
 // Symulacja bitwy: krążowniki z wieżyczkami i hangarami, myśliwce z AI, lasery, torpedy, wybuchy.
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -92,7 +93,8 @@ export class Battle {
   constructor(scene) {
     this.scene = scene;
     this.fx = new Fx(scene);
-    this.cruisers = []; this.fighters = []; this.lasers = []; this.torps = []; this.flares = [];
+    this.cruisers = []; this.fighters = []; this.lasers = []; this.torps = []; this.flares = []; this.pods = [];
+    this.hidden = false;      // gracz głęboko w krążowniku: reszta bitwy niewidoczna
     this.kills = [0, 0]; this.lost = [0, 0]; this.cruisersDown = [0, 0];
     this.player = null; this.time = 0; this.nCruisers = 1; this.god = false;
     this.squadCmd = { mode: 'cover', target: null, cruiser: null };
@@ -124,7 +126,8 @@ export class Battle {
     for (const b of I.boxes) M.boxes.push([b[0], b[1] + M.podY, b[2], b[3], b[4], b[5]]);
     const pose = this.slotPose(side, k);
     const c = { side, slot: k, M, g: M.group, pos: pose.p, q: pose.q, hp: 18000, maxHp: 18000, alive: true, dying: 0, launchT: rnd(0.5, 2), batT: rnd(2, 4), arriveT: arrive ? 0 : 99, inv: new THREE.Matrix4(),
-      int: I, intG: I.group, intInv: new THREE.Matrix4(), selfT: null, spots: SPOTS.map(() => null) };
+      int: I, intG: I.group, intInv: new THREE.Matrix4(), selfT: null, spots: SPOTS.map(() => null),
+      breach: BREACH.map(() => null), podT: rnd(18, 34) };
     const el = (kind, local, hp, extra) => Object.assign({ kind, cruiser: c, side, local: V().fromArray(local), hp, maxHp: hp, alive: true, world: V(), vel: ZERO }, extra);
     c.turrets = M.turrets.map((t) => el('turret', t, 200, { cd: rnd(0, 2), yaw: 0, up: t[1] >= 0 ? 1 : -1 }));
     c.batteries = M.battery.map((b) => el('battery', b, 1400));
@@ -157,7 +160,9 @@ export class Battle {
   reset(nCruisers = this.nCruisers) {
     this.nCruisers = nCruisers;
     for (const c of this.cruisers) { this.scene.remove(c.g); for (const p of c.pieces || []) this.scene.remove(p.m); }
+    for (const p of this.pods) p.g.removeFromParent();
     this.emit('reset');
+    this.pods = []; this.hidden = false;
     this.cruisers = []; this.fighters = []; this.lasers = []; this.torps = []; this.flares = []; this.player = null;
     this.kills = [0, 0]; this.lost = [0, 0]; this.cruisersDown = [0, 0]; this.squadCmd = { mode: 'cover', target: null, cruiser: null };
     for (let k = 0; k < nCruisers; k++) for (const s of [0, 1]) this.addCruiser(s, k, false);
@@ -489,6 +494,138 @@ export class Battle {
   }
   regen(f, dt) { if (f.shieldT > 0) f.shieldT -= dt; else f.shield = Math.min(f.maxShield, f.shield + 8 * dt); }
   // ---------- krok symulacji ----------
+  // ---------- łodzie desantowe ----------
+  freeBreach(t) {
+    const busy = new Set(this.pods.filter((p) => p.alive && p.to === t && !p.docked).map((p) => p.k));
+    const ks = BREACH.map((b, k) => k).filter((k) => !t.breach[k] && !busy.has(k));
+    return ks.length ? ks[(Math.random() * ks.length) | 0] : -1;
+  }
+  // wystrzel łódź z hangaru krążownika c w krążownik t
+  launchPod(c, t, player = false) {
+    const k = this.freeBreach(t); if (k < 0) return null;
+    const P = buildPod(c.side, player);
+    const pod = { side: c.side, from: c, to: t, k, player, alive: true, docked: false, hp: 320, stage: 'launch', t: 0, speed: 25,
+      pos: this.fromInt(c, V().set(rnd(-14, 14), rnd(6, 10), 8)), q: c.q.clone(), vel: V(), center: V(), ...P };
+    this.scene.add(pod.g); pod.g.position.copy(pod.pos); pod.g.quaternion.copy(pod.q);
+    this.pods.push(pod);
+    this.emit('podLaunch', pod);
+    return pod;
+  }
+  // punkt łodzi (środek podłogi przy tylnej ścianie) w układzie wnętrza celu, odsunięty o d od burty
+  podSpot(pod, d, out = V()) { const b = BREACH[pod.k]; return out.set(b.x + b.s * (POD.len + d), 0, b.z); }
+  podQ(pod, out = new THREE.Quaternion()) { const t = pod.to; t.intG.getWorldQuaternion(out); return out.multiply(_q.setFromAxisAngle(V().set(0, 1, 0), BREACH[pod.k].s * Math.PI / 2)); }
+  destroyPod(pod, by) {
+    if (!pod.alive) return;
+    pod.alive = false;
+    const p = pod.center.clone();
+    this.fx.explosion(p, 18, pod.vel); this.emit('boom', p, 18);
+    pod.g.removeFromParent();
+    this.emit('podLost', pod, by);
+  }
+  // łódź z graczem odrywa się od burty i wraca do własnego hangaru
+  undockPod(pod) {
+    if (!pod.docked) return;
+    const t = pod.to, b = BREACH[pod.k];
+    t.breach[pod.k] = null; t.int.breaches[pod.k].plate.visible = true; t.int.breaches[pod.k].hatch.visible = true;
+    pod.g.getWorldPosition(pod.pos); pod.g.getWorldQuaternion(pod.q);
+    this.scene.attach(pod.g);
+    pod.docked = false; pod.stage = 'back'; pod.t = 0; pod.speed = 4; pod.door.visible = true; pod.flame.visible = true; pod.lamp.color.copy(pod.base);
+    pod.home = this.cruisers.find((x) => x.side === pod.side && x.alive && x.arriveT > 1.5) || null;
+    this.fx.spark(this.fromInt(t, V().set(b.x + b.s * 2, 1.6, b.z)), 8);
+  }
+  updatePods(dt) {
+    const fwd = V(), want = V(), tmpQ = new THREE.Quaternion(), M = new THREE.Matrix4(), up = V();
+    for (const pod of this.pods) {
+      if (!pod.alive) continue;
+      pod.t += dt;
+      if (pod.docked) {
+        pod.g.getWorldPosition(pod.center); pod.vel.set(0, 0, 0);
+        pod.lamp.color.setRGB(0.3, 1, 0.4);
+        continue;
+      }
+      const t = pod.to;
+      // cel zniszczony w locie: szukamy innego, a jak nie ma — wracamy
+      if (pod.stage !== 'back' && pod.stage !== 'enter' && (!t.alive || t.pieces)) {
+        const nt = this.cruisers.find((x) => x.side !== pod.side && x.alive && x.arriveT > 1.5);
+        const k = nt ? this.freeBreach(nt) : -1;
+        if (nt && k >= 0) { pod.to = nt; pod.k = k; pod.stage = 'cruise'; }
+        else { pod.stage = 'back'; pod.home = this.cruisers.find((x) => x.side === pod.side && x.alive && x.arriveT > 1.5) || null; }
+      }
+      _prev.copy(pod.pos);
+      fwd.set(0, 0, -1).applyQuaternion(pod.q);
+      if (pod.stage === 'launch') {
+        pod.speed = Math.min(150, pod.speed + 60 * dt); pod.pos.addScaledVector(fwd, pod.speed * dt);
+        if (pod.t > 2.6) { pod.stage = 'cruise'; pod.t = 0; }
+      } else if (pod.stage === 'cruise' || pod.stage === 'back') {
+        // lot do punktu 140 m od burty celu (albo do wlotu własnego hangaru)
+        const home = pod.home;
+        if (pod.stage === 'back' && !home) { this.destroyPod(pod, null); continue; }
+        const goal = pod.stage === 'cruise' ? this.fromInt(t, this.podSpot(pod, 140)) : this.fromInt(home, V().set(0, 9, -160));
+        want.copy(goal).sub(pod.pos); const dist = want.length(); want.normalize();
+        // omijanie kadłubów
+        const ahead = V().copy(pod.pos).addScaledVector(fwd, 90);
+        for (const c of this.cruisers) if (!c.pieces && c.pos.distanceTo(pod.pos) < 800 && this.inBox(c, ahead, 25)) { const hp = V(); this.closestHull(c, ahead, hp); want.addScaledVector(ahead.sub(hp).normalize(), 2).normalize(); }
+        if (pod.stage === 'back' && pod.t < 2) want.copy(fwd).lerp(V().set(BREACH[pod.k].s, 0, 0).applyQuaternion(t.q), 0.8).normalize();
+        M.lookAt(ZERO, want, up.set(0, 1, 0).applyQuaternion(pod.q)); tmpQ.setFromRotationMatrix(M);
+        pod.q.rotateTowards(tmpQ, (pod.stage === 'back' && pod.t < 2 ? 0.6 : 1.3) * dt);
+        pod.speed = Math.min(dist < 400 ? Math.max(40, dist * 0.45) : 170, pod.speed + 50 * dt);
+        pod.pos.addScaledVector(fwd.set(0, 0, -1).applyQuaternion(pod.q), pod.speed * dt);
+        if (dist < 45) {
+          if (pod.stage === 'cruise') { pod.stage = 'align'; pod.t = 0; pod.p0 = pod.pos.clone(); pod.q0 = pod.q.clone(); }
+          else { pod.stage = 'enter'; pod.t = 0; pod.p0 = pod.pos.clone(); pod.q0 = pod.q.clone(); }
+        }
+      } else if (pod.stage === 'align') {
+        // ustawienie dziobem do burty
+        const u = Math.min(1, pod.t / 2), e = u * u * (3 - 2 * u);
+        pod.pos.lerpVectors(pod.p0, this.fromInt(t, this.podSpot(pod, 140)), e); pod.q.slerpQuaternions(pod.q0, this.podQ(pod, tmpQ), e);
+        if (u >= 1) { pod.stage = 'ram'; pod.t = 0; this.emit('podRam', pod); }
+      } else if (pod.stage === 'ram') {
+        // taran: coraz szybciej w burtę
+        const u = Math.min(1, pod.t / 1.7), e = u * u;
+        pod.pos.lerpVectors(this.fromInt(t, this.podSpot(pod, 140)), this.fromInt(t, this.podSpot(pod, 0)), e); this.podQ(pod, pod.q);
+        if (u >= 1) this.dockPod(pod);
+      } else if (pod.stage === 'enter') {
+        // wlot do własnego hangaru i lądowanie
+        const home = pod.home;
+        if (!home || !home.alive) { pod.stage = 'back'; pod.home = this.cruisers.find((x) => x.side === pod.side && x.alive && x.arriveT > 1.5) || null; continue; }
+        const u = Math.min(1, pod.t / 4.5), e = u * u * (3 - 2 * u);
+        pod.pos.lerpVectors(pod.p0, this.fromInt(home, V().set(0, 1.4, -4)), e); pod.q.slerpQuaternions(pod.q0, home.q, Math.min(1, u * 1.5));
+        if (u >= 1) { pod.alive = false; pod.g.removeFromParent(); this.emit('podHome', pod, home); continue; }
+      }
+      if (!pod.docked) {
+        pod.vel.copy(pod.pos).sub(_prev).divideScalar(Math.max(dt, 1e-4));
+        pod.g.position.copy(pod.pos); pod.g.quaternion.copy(pod.q);
+        pod.center.set(0, 1.6, -4).applyQuaternion(pod.q).add(pod.pos);
+        pod.flame.scale.set(1, 1, 0.6 + Math.min(1, pod.speed / 150) * 0.6 + Math.random() * 0.15);
+        if (Math.random() < dt * 20) this.fx.ball(V().set(0, 1.6, 5).applyQuaternion(pod.q).add(pod.pos), 1.4, 0.4, null, pod.side === 0, 0.6);
+      }
+    }
+    this.pods = this.pods.filter((p) => p.alive);
+  }
+  dockPod(pod) {
+    const t = pod.to, b = BREACH[pod.k];
+    pod.docked = true; pod.stage = 'docked'; pod.speed = 0;
+    t.intG.add(pod.g); pod.g.position.copy(this.podSpot(pod, 0)); pod.g.rotation.set(0, b.s * Math.PI / 2, 0); pod.g.updateMatrixWorld(true);
+    t.breach[pod.k] = pod; t.int.breaches[pod.k].plate.visible = false; t.int.breaches[pod.k].hatch.visible = false;
+    pod.door.visible = false; pod.crew.visible = false; pod.flame.visible = false;
+    const p = this.fromInt(t, V().set(b.x + b.s * 2, 1.6, b.z));
+    this.fx.explosion(p, 10); this.fx.spark(p, 10); this.emit('boom', p, 14);
+    if (t.alive) this.damageCruiser(t, 60, p);
+    this.emit('podDocked', pod, t);
+  }
+  // gracz głęboko w krążowniku: bitwa na zewnątrz stoi (zamrożona), lecące pociski znikają
+  setHidden(on) {
+    if (this.hidden === on) return;
+    this.hidden = on;
+    for (const p of this.pods) if (!p.docked) p.g.visible = !on;
+    for (const m of [this.lCore, this.lGlow, this.tpMesh, this.fx.deb]) m.visible = !on;
+  }
+  // w czasie pauzy biegną tylko odliczanie autodestrukcji i efekty
+  updatePaused(dt) {
+    this.time += dt;
+    for (const c of [...this.cruisers]) if (c.alive && c.selfT != null) { c.selfT -= dt; if (c.selfT <= 0) this.destroyCruiser(c, 'self'); }
+    this.fx.update(dt);
+  }
   update(dt, camPos) {
     this.time += dt;
     // krążowniki: przylot, hangar, wieżyczki, baterie, zagłada
@@ -507,14 +644,22 @@ export class Battle {
       c.launchT -= dt;
       const cap = 12 + 6 * (this.nCruisers - 1), own = this.fighters.filter((f) => f.alive && f.side === c.side && !f.player && !f.squad && !f.parked).length;
       if (c.launchT <= 0) { c.launchT = rnd(1.6, 2.8); if (own < cap) this.launch(c); }
+      c.podT -= dt;
+      if (c.podT <= 0) {
+        c.podT = rnd(45, 75);
+        const foes = this.cruisers.filter((x) => x.side !== c.side && x.alive && x.arriveT > 1.5), t = foes[(Math.random() * foes.length) | 0];
+        const flying = this.pods.filter((p) => p.alive && p.from === c && !p.docked).length, docked = t ? t.breach.filter(Boolean).length : 9;
+        if (t && flying < 1 && docked < 4 && this.emit('podRoom') !== false) this.launchPod(c, t);
+      }
       for (const t of c.turrets) {
         if (!t.alive) continue;
         t.cd -= dt; if (t.cd > 0) continue;
         let best = null, bd = 1500;
         for (const e of this.fighters) { if (!e.alive || e.side === c.side || e.parked || e.land || e.inside) continue; const d = e.pos.distanceTo(t.world); if (d < bd) { bd = d; best = e; } }
+        for (const p of this.pods) { if (!p.alive || p.docked || p.side === c.side || p.stage === 'enter') continue; const d = p.center.distanceTo(t.world) * 0.8; if (d < bd) { bd = d; best = p; } }
         if (!best) { t.cd = 0.5; continue; }
         // nie strzelamy w siebie: cel musi być po „zewnętrznej” stronie wieżyczki
-        const lead = best.pos.clone().addScaledVector(best.vel, bd / TV), dir = lead.sub(t.world).normalize();
+        const lead = (best.center || best.pos).clone().addScaledVector(best.vel, bd / TV), dir = lead.sub(t.world).normalize();
         const up = V().set(0, t.up, 0).applyQuaternion(c.q);
         if (dir.dot(up) < -0.05) { t.cd = 0.3; continue; }
         const lq = c.q.clone().invert(), ld = dir.clone().applyQuaternion(lq);
@@ -578,6 +723,7 @@ export class Battle {
       if (camPos && !f.player && f.alive) { const d = f.pos.distanceTo(camPos); if (d < 45 && !f.passed) { f.passed = true; this.emit('flyby', f, d); } else if (d > 120) f.passed = false; }
     }
     this.fighters = this.fighters.filter((f) => f.alive);
+    this.updatePods(dt);
     // lasery
     for (let i = this.lasers.length - 1; i >= 0; i--) {
       const L = this.lasers[i];
@@ -587,6 +733,15 @@ export class Battle {
         if (!f.alive || f.side === L.side || f === L.owner || f.parked || f.land) continue;
         const r = f.player ? 5.5 : 6.5;
         if (segSphere(L.prev, L.p, f.pos, r + L.r)) { this.damageFighter(f, L.heavy ? 70 : L.dmg, L.owner, L.p); this.fx.spark(L.p, 3); this.emit('hit', L.p, f); hit = true; break; }
+      }
+      if (!hit) for (const pod of this.pods) {
+        if (!pod.alive || pod.docked || pod.side === L.side) continue;
+        if (segSphere(L.prev, L.p, pod.center, 4 + L.r)) {
+          this.fx.spark(L.p, 3); hit = true;
+          if (!(pod.player && this.god)) { pod.hp -= L.heavy ? 120 : L.dmg; if (pod.hp <= 0) this.destroyPod(pod, L.owner); }
+          if (pod.player) this.emit('podHit', pod);
+          break;
+        }
       }
       if (!hit) for (const c of this.cruisers) {
         if (c.side === L.side || c.arriveT < 1.5 || c.pieces || c.pos.distanceTo(L.p) > 480) continue;
@@ -656,6 +811,8 @@ export class Battle {
     if (c.dying > 32) {
       for (const p of c.pieces) this.scene.remove(p.m);
       this.scene.remove(c.g); this.cruisers.splice(this.cruisers.indexOf(c), 1);
+      for (const p of this.pods) if (p.docked && p.to === c) { p.alive = false; p.g.removeFromParent(); }
+      this.pods = this.pods.filter((p) => p.alive);
       this.emit('removed', c);
       this.addCruiser(c.side, c.slot, true);       // posiłki: nowy krążownik wyskakuje z nadprzestrzeni
     }

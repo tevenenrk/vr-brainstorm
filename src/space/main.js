@@ -6,7 +6,8 @@ import { fighterAGeo, fighterBGeo, FIGHTER, HULL_MAT } from './models.js';
 import { SpaceAudio } from './audio.js';
 import { Markers, SpeedDust, SHAPE } from './markers.js';
 import { Troops } from './troops.js';
-import { BUTTON, SPOTS, walkable } from './interior.js';
+import { BUTTON, SPOTS, walkable, BREACH, onDeck, inCommand } from './interior.js';
+import { seatOf, PLAYER_SEAT } from './pods.js';
 import { makeSaber, setBlade, bladeEnds, segSeg2 } from './saber.js';
 
 const V = () => new THREE.Vector3();
@@ -40,7 +41,7 @@ const markers = new Markers(scene);
 const dust = new SpeedDust(scene);
 
 const state = { mode: 'observe', side: 0, slow: false, msg: '', msgT: 0, throttle: 0.6, target: null, lockT: 0, locked: false, view: 0, chase: null, hurt: 0, shake: 0, beepT: 0,
-  god: false, marks: true, squadN: 4, soldier: false, cmdOpen: false, cmdSel: -1, warnT: 0, threats: [], torpIn: [], footKills: 0, weapon: 'pistol', squadTotal: 0 };
+  god: false, marks: true, squadN: 4, soldier: false, cmdOpen: false, cmdSel: -1, warnT: 0, threats: [], torpIn: [], footKills: 0, weapon: 'pistol', squadTotal: 0, pod: null, freeze: true, deep: false };
 const foot = { c: null, hp: 100, hurtT: 0, cd: 0, ship: null, stepT: 0, mx: 0, my: 0, bladeK: 0, swingT: 0, swingCd: 0, prevA: V(), prevB: V(), tipSp: 0, whooshT: 0 };
 function msg(t, d = 3) { state.msg = t; state.msgT = d; }
 const SIDE_COL = [0xff7a5a, 0x7aff8a];
@@ -144,7 +145,7 @@ class Banner extends CanvasPanel {
   }
 }
 class Menu extends CanvasPanel {
-  constructor() { super(720, 980, 0.62); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9996; }
+  constructor() { super(720, 1120, 0.62); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9996; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]); if (key === this.last) return; this.last = key;
@@ -154,14 +155,16 @@ class Menu extends CanvasPanel {
     let y = 80;
     btn(30, y, 320, 60, '✈ Pilotuj: Aurora', 'pilot:0', '#7a2a22'); btn(370, y, 320, 60, '✈ Pilotuj: Morok', 'pilot:1', '#2a5a2a'); y += 72;
     btn(30, y, 320, 60, '⚔ Żołnierz: Aurora', 'soldier:0', '#8a3a2a'); btn(370, y, 320, 60, '⚔ Żołnierz: Morok', 'soldier:1', '#2a6a3a'); y += 72;
+    btn(30, y, 320, 60, '🪲 Desant: Aurora', 'desant:0', '#9a4a2a'); btn(370, y, 320, 60, '🪲 Desant: Morok', 'desant:1', '#2a7a4a'); y += 72;
     btn(30, y, 320, 56, `Oddział: ${o.squadN} ludzi`, 'squadN', '#3a4a2a'); btn(370, y, 320, 56, o.god ? 'Nieśmiertelność: WŁ.' : 'Nieśmiertelność: wył.', 'god', o.god ? '#8a6a1a' : '#3a3a3a'); y += 68;
     btn(30, y, 660, 56, o.mode === 'observe' ? '👁 Widz: zmień punkt widzenia' : '👁 Wyskocz — tryb widza', 'observe', '#2a3a6a'); y += 68;
     btn(30, y, 320, 56, `Krążowniki: ${o.n} na stronę`, 'cruisers', '#3a3a5a'); btn(370, y, 320, 56, o.slow ? 'Zwolnione: WŁ.' : 'Zwolnione: wył.', 'slow', '#4a3a2a'); y += 68;
     btn(30, y, 320, 56, o.marks ? 'Znaczniki: WŁ.' : 'Znaczniki: wył.', 'marks', '#2a4a5a'); btn(370, y, 320, 56, 'Wyśrodkuj kokpit', 'center', '#3a4a3a'); y += 68;
+    btn(30, y, 660, 56, o.freeze ? 'Bitwa za burtą: stoi, gdy jesteś w głębi statku' : 'Bitwa za burtą: toczy się zawsze', 'freeze', '#3a3a5a'); y += 68;
     btn(30, y, 320, 56, 'Restart bitwy', 'restart', '#5a2a2a'); btn(370, y, 320, 56, 'Zamknij menu', 'close'); y += 68;
     btn(30, y, 210, 52, 'Godzilla', 'mode:godzilla.html', '#2a3448'); btn(255, y, 210, 52, 'Okopy', 'mode:trench.html', '#2a3448'); btn(480, y, 210, 52, 'Artyleria', 'mode:index.html', '#2a3448'); y += 74;
     c.font = '19px system-ui'; c.fillStyle = '#eef3ff';
-    ['Pilot: wyciągnij ręce — kierownica. Lewa gałka: przesuw, prawa ↑↓: ciąg.', 'Prawy spust: lasery · lewy: torpeda · A: cel · klik lewej gałki: cel wzrokiem', 'X: flary; w hangarze X — lądowanie i wysiadanie (pieszo X — wsiadanie).', 'Klik prawej gałki: rozkazy dla oddziału (gałką wybierasz).', 'Pieszo: L gałka — chód, P spust — strzał, A — pistolet/miecz świetlny.'].forEach((l, i) => c.fillText(l, 30, y + i * 27));
+    ['Pilot: wyciągnij ręce — kierownica. Lewa gałka: przesuw, prawa ↑↓: ciąg.', 'Prawy spust: lasery · lewy: torpeda · A: cel · klik lewej gałki: cel wzrokiem', 'X: flary; w hangarze X — lądowanie i wysiadanie (pieszo X — wsiadanie).', 'Klik prawej gałki: rozkazy dla oddziału (gałką wybierasz).', 'Pieszo: L gałka — chód, P spust — strzał, A — pistolet/miecz świetlny.', 'Desant: lecisz w kabinie łodzi, po wbiciu w burtę biegniesz z 19 żołnierzami.', 'W kabinie łodzi X — odlot do swojego hangaru.'].forEach((l, i) => c.fillText(l, 30, y + i * 27));
     this.tex.needsUpdate = true;
   }
 }
@@ -320,6 +323,7 @@ function setObserver(at, lookAt) {
   state.mode = 'observe'; state.chase = null; toggleCmd(false);
   if (battle.player) { const p = battle.player; p.player = false; p.strafe.x = p.strafe.y = 0; if (!p.parked) p.hp = Math.min(p.hp, 28); battle.player = null; }
   leaveFoot();
+  if (state.pod) { state.pod.player = false; state.pod = null; }
   cockpits.forEach((c) => { c.g.visible = false; }); dash.mesh.visible = false;
   yokeMesh.visible = false; yoke.on = false;
   scene.attach(rig);
@@ -394,6 +398,50 @@ function soldierStart(side) {
   battle.squadCmd = { mode: 'cover', target: null, cruiser: null };
   msg(`Tryb żołnierza: oddział (${k}) czeka w myśliwcach. Startuj — polecą za Tobą. Klik prawej gałki — rozkazy`, 7);
 }
+// tryb desantu: gracz siedzi w kabinie łodzi desantowej („kleszcza”) z 19 żołnierzami
+function seatInPod(pod) {
+  state.mode = 'pod'; state.pod = pod; pod.player = true; state.target = null;
+  cockpits.forEach((k) => { k.g.visible = false; }); dash.mesh.visible = false; yokeMesh.visible = false; yoke.on = false;
+  for (const s of [reticle, leadMark, bracket]) s.visible = false;
+  const st = seatOf(PLAYER_SEAT);
+  pod.g.add(rig); rig.scale.set(1, 1, 1);
+  rig.position.set(st.x, 0, st.z); rig.rotation.set(0, st.yaw, 0);
+  if (renderer.xr.isPresenting) rig.position.sub(V().set(camera.position.x, 0, camera.position.z).applyAxisAngle(UP, st.yaw));
+  else { camera.position.set(0, 1.25, 0); look.yaw = 0; look.pitch = -0.05; }
+}
+function desantStart(side) {
+  restart(true);
+  menu.mesh.visible = false;
+  state.side = side; state.footKills = 0;
+  const c = ownCruiser(side), t = battle.cruisers.find((x) => x.side !== side && x.alive);
+  if (!c || !t) { msg('Brak krążowników do desantu', 2); return; }
+  const pod = battle.launchPod(c, t, true);
+  if (!pod) { msg('Nie udało się wystrzelić łodzi', 2); return; }
+  c.podT = rnd(50, 70);
+  seatInPod(pod);
+  msg(`Łódź desantowa wystrzelona! Lecisz z 19 żołnierzami na krążownik ${SIDE_NAME[t.side]}`, 5);
+}
+// łódź, w której kabinie stoi gracz (pieszo)
+function podCabinHere() {
+  const c = foot.c, P = troops.player; if (!c || !P) return null;
+  for (const b of BREACH) {
+    const pod = c.breach[b.k];
+    if (pod && pod.side === state.side && Math.abs(P.pos.z - b.z) < 2.2 && b.s * (P.pos.x - b.x) > 0.6) return pod;
+  }
+  return null;
+}
+// odlot łodzią: kabina odrywa się od burty i wraca do własnego hangaru
+function evacuate(pod) {
+  const c = foot.c;
+  const b = BREACH[pod.k];
+  for (const s of troops.list) if (s.c === c && Math.abs(s.pos.z - b.z) < 2.2 && b.s * (s.pos.x - b.x) > 0) troops.remove(s);
+  leaveFoot();
+  battle.undockPod(pod);
+  if (!pod.home) { msg('Nie ma dokąd wracać — Twój krążownik zniszczony', 3); }
+  seatInPod(pod); pod.crew.visible = false;
+  audio.ui('launch', 0.8);
+  msg('Odrywamy się od burty — kurs na własny hangar!', 4);
+}
 // wysiadanie w hangarze: gracz staje obok statku z pistoletem laserowym
 function placeRig(c, x, z, yaw) {
   c.intG.add(rig); rig.scale.set(1, 1, 1);
@@ -401,20 +449,22 @@ function placeRig(c, x, z, yaw) {
   if (renderer.xr.isPresenting) rig.position.sub(V().set(camera.position.x, 0, camera.position.z).applyAxisAngle(UP, yaw));
   else { camera.position.set(0, 1.7, 0); look.yaw = 0; look.pitch = 0; }
 }
-function enterFoot(c, ship) {
+function enterFoot(c, ship, at) {
   toggleCmd(false);
+  if (state.pod) { state.pod.player = false; state.pod = null; }
   if (battle.player) { battle.player.player = false; battle.player.strafe.x = battle.player.strafe.y = 0; battle.player = null; }
   state.mode = 'foot'; state.target = null;
   foot.c = c; foot.ship = ship; foot.hp = 100; foot.hurtT = 0; foot.cd = 0; foot.prevA.set(0, 0, 0); foot.prevB.set(0, 0, 0); foot.bladeK = 0; foot.tipSp = 0;
   cockpits.forEach((k) => { k.g.visible = false; }); dash.mesh.visible = false; yokeMesh.visible = false; yoke.on = false;
   for (const s of [reticle, leadMark, bracket]) s.visible = false;
   const p = ship ? ship.parkP : V().set(0, 0, 0);
-  let x = p.x + (p.x > 0 ? -7 : 7), z = p.z + 1;
+  let x = p.x + (p.x > 0 ? -7 : 7), z = p.z + 1, yaw = Math.PI;
   if (!walkable(x, z, 0.4)) { x = p.x; z = p.z + 7; }
-  placeRig(c, x, z, Math.PI);
-  troops.player = { c, pos: V().set(x, 0, z), head: V().set(x, 1.6, z), side: state.side, alive: true, yaw: Math.PI };
-  pistolVis(true);
-  msg(c.side === state.side ? 'Wysiadłeś w swoim hangarze. X przy myśliwcu — wsiadanie' : 'Hangar wroga! Centrum dowodzenia jest za drzwiami w tylnej ścianie — wciśnij czerwony przycisk', 5);
+  if (at) { x = at.x; z = at.z; yaw = at.yaw; }
+  placeRig(c, x, z, yaw);
+  troops.player = { c, pos: V().set(x, 0, z), head: V().set(x, 1.6, z), side: state.side, alive: true, yaw };
+  pistolVis(state.weapon === 'pistol');
+  if (!at) msg(c.side === state.side ? 'Wysiadłeś w swoim hangarze. X przy myśliwcu — wsiadanie' : 'Hangar wroga! Centrum dowodzenia jest na końcu głównego korytarza — wciśnij czerwony przycisk', 5);
 }
 function tryBoard() {
   const c = foot.c, P = troops.player; if (!c || !P) return;
@@ -485,6 +535,34 @@ battle.on.coreHit = (c, by) => { if (by && by.player) { msg('TRAFIENIE W SAM RDZ
 battle.on.element = (e) => { if (e === state.target) msg(`Zniszczono: ${EL_NAME[e.kind]}`, 2); };
 battle.on.arrive = (c) => { audio.play('warp', c.pos, 1.5, 1, 600, 0.5); msg(`Posiłki: nowy krążownik ${SIDE_NAME[c.side]} wyskakuje z nadprzestrzeni`, 4); };
 battle.on.added = (c) => troops.populate(c);
+battle.on.podRoom = () => troops.list.length < 230;
+battle.on.podLaunch = (pod) => {
+  if (pod.g.position.distanceTo(camW()) < 900) audio.play('launch', pod.pos, 1, 0.75, 60, 0.3);
+  if (!pod.player && (state.mode === 'observe' || state.mode === 'pilot')) msg(`${SIDE_NAME[pod.side]} wystrzeliwuje łódź desantową w krążownik ${SIDE_NAME[pod.to.side]}!`, 3);
+};
+battle.on.podRam = (pod) => { if (pod.player) { msg('Taran! Trzymaj się!', 2); audio.ui('warn', 0.6); } };
+battle.on.podHit = (pod) => { if (pod === state.pod) { state.shake = Math.max(state.shake, 0.3); state.hurt = Math.min(1, state.hurt + 0.1); audio.ui('hit', 0.5); for (const h of hands) pulse(h, 0.5, 60); } };
+battle.on.podLost = (pod) => {
+  if (pod === state.pod) { state.pod = null; setObserver(pod.center.clone().add(V().set(60, 30, 80)), pod.center.clone()); msg('Łódź desantowa zestrzelona! Menu → Desant, żeby spróbować jeszcze raz', 5); audio.ui('bigboom', 0.8); }
+  else if (state.mode !== 'foot' && pod.center.distanceTo(camW()) < 1500) msg(`Łódź desantowa ${SIDE_NAME[pod.side]} zestrzelona`, 2);
+};
+battle.on.podDocked = (pod, t) => {
+  troops.spawnAssault(t, pod.side, pod.k, pod.player ? 19 : 20);
+  if (pod === state.pod) {
+    // gracz wstaje z ławki w kabinie wbitej w burtę
+    const st = seatOf(PLAYER_SEAT), w = pod.g.localToWorld(V().set(st.x, 0, st.z)), p = battle.toInt(t, w), b = BREACH[pod.k];
+    state.pod = null; pod.player = false;
+    enterFoot(t, null, { x: p.x, z: p.z, yaw: b.s * Math.PI / 2 });
+    state.shake = 0.8; for (const h of hands) pulse(h, 1, 200);
+    msg('Kleszcz wbił się w burtę! Biegnij z oddziałem korytarzami do centrum dowodzenia (żółty znacznik)', 6);
+  } else if (foot.c === t) msg(t.side === state.side ? 'Wróg wbił łódź desantową w naszą burtę! Desant w korytarzach!' : 'Nasza łódź desantowa przebiła burtę — posiłki!', 4);
+};
+battle.on.podHome = (pod, home) => {
+  if (pod !== state.pod) return;
+  state.pod = null;
+  enterFoot(home, null, { x: 0, z: 2, yaw: Math.PI });
+  msg('Wróciłeś łodzią do własnego hangaru. X przy myśliwcu — wsiadanie', 5);
+};
 battle.on.reset = () => troops.clear();
 battle.on.removed = (c) => troops.clearCruiser(c);
 battle.on.selfDestruct = (c) => { audio.ui('klaxon', 0.8); troops.alarm(c, state.side); for (const h of hands) pulse(h, 0.8, 200); };
@@ -535,7 +613,7 @@ troops.on.clash = (c, p, parry) => {
   if (parry && foot.c === c) msg('Parada! Teraz tnij!', 1.2);
 };
 troops.on.cut = (c, p) => { const w = tw(c, p); battle.fx.spark(w, 7, false, 0.09); audio.play('cut', w, 1, rnd(0.9, 1.1), 5, 0.03); };
-troops.on.ignite = (c, p) => { const w = tw(c, V().set(p.x, 1.2, p.z)); if (w.distanceTo(camW()) < 60) audio.play('ignite', w, 1, 0.85, 6, 0.1); if (foot.c === c) msg('Szermierz zapalił miecz świetlny!', 2); };
+troops.on.ignite = (c, p, s) => { const w = tw(c, V().set(p.x, 1.2, p.z)); if (w.distanceTo(camW()) < 40) audio.play('ignite', w, 1, 0.85, 6, 0.1); if (foot.c === c && s && s.role === 'duelist') msg('Szermierz zapalił miecz świetlny!', 2); };
 troops.on.swing = (c, p) => { const w = tw(c, V().set(p.x, 1.3, p.z)); if (w.distanceTo(camW()) < 40) audio.play('swing', w, 1, 0.85, 5, 0.05); };
 troops.on.playerHit = (dmg, b, kind) => {
   if (kind === 'saber') { battle.fx.spark(camW().addScaledVector(V().set(0, -0.4, -0.5).applyQuaternion(camera.getWorldQuaternion(Q())), 1), 4, false, 0.06); audio.ui('cut', 0.8); }
@@ -670,6 +748,8 @@ function menuAction(act) {
   const [k, a] = act.split(':');
   if (k === 'pilot') pilot(+a);
   else if (k === 'soldier') { menu.mesh.visible = false; soldierStart(+a); }
+  else if (k === 'desant') desantStart(+a);
+  else if (k === 'freeze') { state.freeze = !state.freeze; msg(state.freeze ? 'Bitwa za burtą stoi, gdy jesteś w głębi krążownika (płynniej)' : 'Bitwa za burtą toczy się zawsze', 3); }
   else if (k === 'squadN') state.squadN = (state.squadN + 2) % 10;
   else if (k === 'god') { state.god = battle.god = !state.god; msg(state.god ? 'Nieśmiertelność włączona — ćwicz bez obaw' : 'Nieśmiertelność wyłączona', 2.5); }
   else if (k === 'marks') state.marks = !state.marks;
@@ -692,7 +772,7 @@ function toggleMenu() {
 }
 // X: flary / lądowanie i wysiadanie / wsiadanie
 function actionX() {
-  if (state.mode === 'foot') return tryBoard();
+  if (state.mode === 'foot') { const pod = podCabinHere(); if (pod) return evacuate(pod); return tryBoard(); }
   const f = battle.player; if (!f || f.land) return;
   if (f.parked) { enterFoot(f.parked, f); return; }
   const c = battle.hangarAt(f.pos, 0);
@@ -718,6 +798,8 @@ function pollXR(dt) {
       else { strafe.x = dz(ax); strafe.y = -dz(ay); if (down(4)) actionX(); if (down(3)) gazeSelect(); }
       if (h.hold === 'stick') { const rel = h.q0.clone().invert().multiply(cockpitQ(h)), e = new THREE.Euler().setFromQuaternion(rel, 'XYZ'); pitch += clamp(e.x / 0.45); roll += clamp(-e.z / 0.45); yaw += clamp(-e.y / 0.5); }
       if (h.hold === 'throttle') { const p = handInCockpit(h); state.throttle = clamp(h.t0 + (h.p0.z - p.z) / 0.2, 0, 1); }
+    } else if (state.mode === 'pod') {
+      if (h.hand === 'right') { if (Math.abs(ax) > 0.75 && !h.flick) { h.flick = true; rig.rotation.y += ax > 0 ? -Math.PI / 6 : Math.PI / 6; } if (Math.abs(ax) < 0.35) h.flick = false; }
     } else if (state.mode === 'foot') {
       if (h.hand === 'left') { foot.mx = dz(ax); foot.my = dz(ay); if (down(4)) actionX(); }
       else {
@@ -786,7 +868,7 @@ function updateFoot(dt, xr) {
     const sp = (keys.has('ShiftLeft') ? 5.5 : 3.4) * dt, right = V().set(-fwd.z, 0, fwd.x);
     const mv = fwd.clone().multiplyScalar(-my).addScaledVector(right, mx); if (mv.length() > 1) mv.normalize(); mv.multiplyScalar(sp);
     let dx = mv.x, dz = mv.z;
-    if (!walkable(head.x + dx, head.z + dz)) { if (walkable(head.x + dx, head.z)) dz = 0; else if (walkable(head.x, head.z + dz)) dx = 0; else dx = dz = 0; }
+    if (!walkable(head.x + dx, head.z + dz, 0.3, true, c)) { if (walkable(head.x + dx, head.z, 0.3, true, c)) dz = 0; else if (walkable(head.x, head.z + dz, 0.3, true, c)) dx = 0; else dx = dz = 0; }
     rig.position.x += dx; rig.position.z += dz;
     foot.stepT -= dt; if (foot.stepT <= 0 && (dx || dz)) { foot.stepT = 0.42; audio.ui('step', 0.25, rnd(0.85, 1.15)); }
   }
@@ -872,6 +954,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Digit2') pilot(1);
   if (e.code === 'Digit3') soldierStart(0);
   if (e.code === 'Digit4') soldierStart(1);
+  if (e.code === 'Digit8') desantStart(0);
+  if (e.code === 'Digit9') desantStart(1);
+  if (e.code === 'KeyP') menuAction('freeze');
   if (e.code === 'Digit5') command(0);
   if (e.code === 'Digit6') command(1);
   if (e.code === 'Digit7') command(state.mode === 'foot' ? 2 : 2);
@@ -902,6 +987,10 @@ function updateDesktop(dt) {
     f.strafe.x = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0); f.strafe.y = (keys.has('ArrowUp') ? 1 : 0) - (keys.has('ArrowDown') ? 1 : 0);
     const sh = state.shake + (f.speed > 180 ? (f.speed - 180) / 2000 : 0); camera.rotation.set((Math.random() - 0.5) * sh * 0.02, (Math.random() - 0.5) * sh * 0.02, 0);
     document.getElementById('cross').style.display = 'none';
+  } else if (state.mode === 'pod') {
+    camera.position.set((Math.random() - 0.5) * state.shake * 0.04, 1.25 + (Math.random() - 0.5) * state.shake * 0.04, 0);
+    camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
+    document.getElementById('cross').style.display = 'none';
   } else if (state.mode === 'foot') {
     camera.position.set(0, 1.7, 0);
     camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
@@ -931,6 +1020,8 @@ function updateMarkers() {
       else { const thr = state.threats.includes(e); markers.add(e.pos, thr ? 0xff2a1a : 0xff6a40, thr ? SHAPE.threat : SHAPE.enemy, thr ? 0.026 : 0.016, thr ? pul : 0.85); }
     }
     for (const T of state.torpIn) markers.add(T.p, 0xff3020, SHAPE.torp, 0.032, pul);
+    // łodzie desantowe w locie
+    for (const p of battle.pods) if (!p.docked && p !== state.pod && p.g.visible) markers.add(p.center, side === null ? SIDE_COL[p.side] : p.side === side ? 0x5ab0ff : 0xff6a40, SHAPE.ship, 0.02, 0.9);
     // krążowniki: pasek kadłuba nad statkiem, paski elementów z bliska
     for (const c of battle.cruisers) {
       if (!c.alive || c.arriveT < 1.5) continue;
@@ -956,8 +1047,11 @@ function updateMarkers() {
       if (s.c !== c || !s.alive) continue;
       if (s.side !== state.side && s.alert) markers.add(battle.fromInt(c, V().set(s.pos.x, 2.15, s.pos.z)), 0xff4030, SHAPE.enemy, 0.016, 0.75);
       else if (s.role === 'squad') markers.add(battle.fromInt(c, V().set(s.pos.x, 2.2, s.pos.z)), 0x60ff90, SHAPE.squad, 0.022, 0.95);
+      else if (s.role === 'assault' && s.side === state.side) markers.add(battle.fromInt(c, V().set(s.pos.x, 2.15, s.pos.z)), 0x5ab0ff, SHAPE.ally, 0.012, 0.7);
       if (s.role === 'duelist' && s.side !== state.side) markers.add(battle.fromInt(c, V().set(s.pos.x, 2.3, s.pos.z)), 0xff3020, SHAPE.threat, 0.024, s.alert ? pul : 0.8);
     }
+    // nasze łodzie wbite w burtę — droga ucieczki (X w kabinie)
+    for (const b of BREACH) { const pod = c.breach[b.k]; if (pod && pod.side === state.side) markers.add(battle.fromInt(c, V().set(b.x + b.s * 5, 2.6, b.z)), 0x60ff90, SHAPE.ship, 0.026, c.selfT != null ? pul : 0.8); }
     // myśliwce oddziału w drodze (widać przez ściany)
     for (const e of battle.fighters) if (e.alive && e.squad && !e.parked) markers.add(e.pos, 0x60ff90, SHAPE.squad, 0.02, 0.9);
   }
@@ -973,8 +1067,13 @@ function frame() {
   const xr = renderer.xr.isPresenting;
   if (xr) pollXR(dtR); else updateDesktop(dtR);
   if (state.mode === 'foot') updateFoot(dtR, xr);
-  battle.update(dt, camW());
+  // gracz w głębi krążownika (za hangarem): bitwa na zewnątrz może stać — mniej obliczeń, statek nie zginie pod nogami
+  const P0 = troops.player;
+  state.deep = state.freeze && state.mode === 'foot' && !!foot.c && foot.c.alive && !!P0 && onDeck(P0.pos.z);
+  battle.setHidden(state.deep);
+  if (state.deep) battle.updatePaused(dt); else battle.update(dt, camW());
   troops.update(dt);
+  if (state.mode === 'pod') audio.loop('engine', 'engine', state.pod && !state.pod.docked ? 0.35 : 0.1, 0.45);
   const f = battle.player;
   if (state.mode === 'pilot' && f) {
     // start z hangaru: ciąg do przodu
@@ -989,7 +1088,7 @@ function frame() {
     // czucie przyspieszenia: lekkie drgania kontrolerów
     const acc = (f.speed - lastSpeed) / Math.max(dtR, 1e-3); lastSpeed = f.speed;
     if (acc > 40 && Math.random() < 0.3) for (const h of hands) pulse(h, 0.06 + acc / 2000, 20);
-  } else { audio.loop('engine', 'engine', 0); audio.loop('alarm', 'alarm', 0); lastSpeed = 0; }
+  } else { if (state.mode !== 'pod') audio.loop('engine', 'engine', 0); audio.loop('alarm', 'alarm', 0); lastSpeed = 0; }
   if (state.mode === 'observe' && state.chase) {
     const c = state.chase;
     if (!c.alive) { state.chase = null; msg('Śledzony myśliwiec zniszczony', 2); }
@@ -1034,24 +1133,27 @@ function updateHud(xr, alarm) {
   const crTxt = (s) => cr(s).map((c) => (c.alive ? (c.arriveT < 1.5 ? 'skok…' : `${Math.round(c.hp / c.maxHp * 100)}%`) : 'zniszczony')).join(' · ');
   const n = (s) => battle.fighters.filter((x) => x.alive && x.side === s && !x.parked).length;
   const me = state.mode === 'pilot' && f ? `Ty: kadłub ${Math.round(f.hp)} · osłony ${Math.round(f.shield)}${state.god ? ' · NIEŚM.' : ''}`
-    : state.mode === 'foot' ? `Pieszo: zdrowie ${Math.round(foot.hp)}${state.god ? ' · NIEŚM.' : ''} · trafienia ${state.footKills}` : 'Tryb widza';
+    : state.mode === 'foot' ? `Pieszo: zdrowie ${Math.round(foot.hp)}${state.god ? ' · NIEŚM.' : ''} · trafienia ${state.footKills}${state.deep ? ' · bitwa za burtą stoi' : ''}`
+    : state.mode === 'pod' ? `W łodzi desantowej: pancerz ${state.pod ? Math.max(0, Math.round(state.pod.hp / 3.2)) : 0}%${state.god ? ' · NIEŚM.' : ''}` : 'Tryb widza';
+  const flying = battle.pods.filter((p) => !p.docked).length, docked = battle.pods.filter((p) => p.docked).length;
+  const desant = foot.c ? (() => { let a = 0, d = 0; for (const s of troops.list) if (s.alive && s.c === foot.c && s.role !== 'crew') { if (s.side === state.side) a++; else d++; } return `Na pokładzie: nasi ${a} · wrogowie ${d}`; })() : `Łodzie desantowe: w locie ${flying} · wbite ${docked}`;
   const hints = xr
     ? state.mode === 'pilot' ? (f && f.parked ? ['Prawa gałka ↑: START · X: wysiądź', 'Klik prawej gałki: rozkazy dla oddziału'] : ['Ręce przed siebie = kierownica · X: flary', 'Klik L gałki: cel wzrokiem · klik P: rozkazy'])
-      : state.mode === 'foot' ? ['L gałka: chód · P spust: strzał · A: pistolet/miecz', 'X: wsiądź · dotknij czerwonego przycisku'] : ['Lewa gałka: lot · prawa: obrót, góra/dół', 'Spust: szybciej · A: punkt widzenia · Y/B: menu']
+      : state.mode === 'foot' ? ['L gałka: chód · P spust: strzał · A: pistolet/miecz', 'X: wsiądź / odlot łodzią · dotknij czerwonego przycisku'] : state.mode === 'pod' ? ['Siedzisz w łodzi desantowej — czekaj na taran', 'Y/B: menu'] : ['Lewa gałka: lot · prawa: obrót, góra/dół', 'Spust: szybciej · A: punkt widzenia · Y/B: menu']
     : state.mode === 'pilot' ? ['Mysz: drążek · W/S ciąg · strzałki przesuw · F flary', 'LPM lasery · PPM torpeda · Z cel · X ląd./wysiądź · 5/6/7 rozkazy']
-      : state.mode === 'foot' ? ['WASD chód · LPM strzał/cięcie · PPM garda · Q broń', 'E przycisk · X wsiądź · 5/6/7 rozkazy · B widz'] : ['WASD/QE lot (Shift szybko) · V widok', '1/2 pilot · 3/4 żołnierz · K nieśmiert. · O menu'];
+      : state.mode === 'foot' ? ['WASD chód · LPM strzał/cięcie · PPM garda · Q broń', 'E przycisk · X wsiądź/odlot łodzią · P pauza bitwy w głębi · B widz'] : state.mode === 'pod' ? ['Mysz: rozglądanie · czekaj na taran', '8/9 nowy desant · B widz · O menu'] : ['WASD/QE lot (Shift szybko) · V widok', '1/2 pilot · 3/4 żołnierz · 8/9 desant · O menu'];
   wrist.draw({ rows: [
     { text: `Aurora: ${n(0)} myśl. · krążownik ${crTxt(0)}`, col: '#ffb0a0' },
     { text: `Morok: ${n(1)} myśl. · krążownik ${crTxt(1)}`, col: '#a8f0b0' },
     { text: `Zestrzelenia: A ${battle.kills[0]} · M ${battle.kills[1]}`, col: '#e8f0ff' },
     { text: me, col: '#ffe8a0' },
-    { text: squadInfo(), col: '#90ffa8' },
+    { text: squadInfo() || desant, col: '#90ffa8' },
   ], hints });
   banner.mesh.visible = xr; banner.draw(state.msgT > 0 ? state.msg : '', alarm);
   footHud.mesh.visible = xr && state.mode === 'foot';
-  if (footHud.mesh.visible) footHud.draw(`❤ ${Math.round(foot.hp)}${state.god ? ' ∞' : ''} · ${state.weapon === 'saber' ? 'MIECZ' : 'PISTOLET'} (A) · ${squadInfo() || 'bez oddziału'}`);
+  if (footHud.mesh.visible) footHud.draw(`❤ ${Math.round(foot.hp)}${state.god ? ' ∞' : ''} · ${state.weapon === 'saber' ? 'MIECZ' : 'PISTOLET'} (A) · ${squadInfo() || desant}`);
   const dm = document.getElementById('msg'); dm.textContent = state.msgT > 0 ? state.msg : ''; dm.style.color = alarm ? '#ff7060' : '';
-  menu.draw({ mode: state.mode, n: battle.nCruisers, slow: state.slow, squadN: state.squadN, god: state.god, marks: state.marks });
+  menu.draw({ mode: state.mode, n: battle.nCruisers, slow: state.slow, squadN: state.squadN, god: state.god, marks: state.marks, freeze: state.freeze });
   if (f && state.mode === 'pilot') {
     const inv = f.q.clone().invert(), blips = [];
     for (const x of battle.fighters) { if (x === f || !x.alive || x.parked) continue; const d = x.pos.clone().sub(f.pos).applyQuaternion(inv); if (d.length() > 2500) continue; blips.push({ x: d.x / 2500, y: d.z / 2500, col: x.side === f.side ? (x.squad ? '#60ff90' : '#4ab0ff') : '#ff5a4a', target: x === state.target }); }
@@ -1065,7 +1167,7 @@ function updateHud(xr, alarm) {
 }
 function updateMenuHover() {
   const r = handBy('right');
-  for (const h of hands) h.ray.visible = (menu.mesh.visible && h === r) || (state.mode === 'foot' && h === r && !!foot.c && foot.c.side !== state.side && troops.player && troops.player.pos.z > 76);
+  for (const h of hands) h.ray.visible = (menu.mesh.visible && h === r) || (state.mode === 'foot' && h === r && !!foot.c && foot.c.side !== state.side && troops.player && inCommand(troops.player.pos.z));
   if (!menu.mesh.visible || !r) { menu.hover = -1; return; }
   const rc = new THREE.Raycaster(r.c.getWorldPosition(V()), V().set(0, 0, -1).applyQuaternion(r.c.getWorldQuaternion(Q())));
   const hit = rc.intersectObject(menu.mesh, false)[0];
@@ -1099,4 +1201,4 @@ async function startXR() {
   b.disabled = !vr; if (!vr) note.textContent = 'Brak gogli VR — gra na komputerze (mysz + klawiatura).';
 })();
 
-window.__space = { battle, troops, state, foot, cmd, toggleCmd, dash, switchWeapon, squadInfo, squadAlive, deskSaber, pilot, soldierStart, enterFoot, tryBoard, actionX, command, gazeSelect, pressButton, setObserver, nextView, camera, rig, scene, THREE, look, keys, mouse, frame, pickTarget, fireTorpedo, cockpitRoot, yoke, updateYoke, hands, markers };
+window.__space = { desantStart, evacuate, podCabinHere, battle, troops, state, foot, cmd, toggleCmd, dash, switchWeapon, squadInfo, squadAlive, deskSaber, pilot, soldierStart, enterFoot, tryBoard, actionX, command, gazeSelect, pressButton, setObserver, nextView, camera, rig, scene, THREE, look, keys, mouse, frame, pickTarget, fireTorpedo, cockpitRoot, yoke, updateYoke, hands, markers };
