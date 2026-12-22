@@ -4,9 +4,13 @@ import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFa
 import { CanvasPanel } from '../hud.js';
 import { Rig, JOINT_NAMES, PARENT, blendPose } from './rig.js';
 import { standPose, tPose, gaitPose, GAIT, newPose, sampleClip, bakeClip, clipToJSON, loadMotionFile, sourcePositions } from './motion.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { catalog, loadSkin, createPackMotion } from './skin.js';
 
 // Tryb „Postać”: szkielet ze stawami (baza pod animacje z plików ruchu), stanie, chód proceduralny,
 // odtwarzanie plików BVH / JSON / CSV, podgląd oryginalnego szkieletu z pliku i podgląd stawów.
+// Na szkielet można nałożyć postać z takielunkiem (ASSETY_VR albo własny GLB): robi te same ruchy co szkielet,
+// a ruchy z paczki (ProcAnim: taniec, siadanie, gesty…) przechodzą przez ten sam szkielet.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -21,6 +25,8 @@ camera.position.set(1.6, 1.55, 1.2); scene.add(camera);
 
 // ---------- scena ----------
 scene.add(new THREE.HemisphereLight(0xeef2ff, 0x40362e, 1.3));
+// otoczenie dla materiałów PBR postaci (bez niego metal jest czarny)
+{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55; pm.dispose(); }
 const sun = new THREE.DirectionalLight(0xfff2e0, 2.4); sun.position.set(2.5, 5, 2.5); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 14 }); sun.shadow.bias = -0.0005;
 scene.add(sun);
@@ -46,14 +52,24 @@ srcLines.renderOrder = 5; srcLines.visible = false; actor.add(srcLines);
 const srcDots = new THREE.Points(srcGeom, new THREE.PointsMaterial({ color: 0x40e0ff, size: 0.03, depthTest: false })); srcDots.renderOrder = 5; srcDots.visible = false; actor.add(srcDots);
 
 // ---------- stan ----------
-const MODES = [['stand', 'Stój'], ['tpose', 'T-poza'], ['walkPlace', 'Chód w miejscu'], ['walkCircle', 'Spacer po okręgu'], ['clip', 'Plik ruchu']];
-const st = { mode: 'stand', speed: 1, paused: false, t: 0, phase: 0, path: 0, clips: [], clip: null, clipT: 0, inPlace: false, showSrc: true, fade: 1, from: null, sel: null, msg: '', msgT: 0 };
+const MODES = [['stand', 'Stój'], ['tpose', 'T-poza'], ['walkPlace', 'Chód w miejscu'], ['walkCircle', 'Spacer po okręgu'], ['clip', 'Plik ruchu'], ['pack', 'Ruchy z paczki']];
+const st = { mode: 'stand', speed: 1, paused: false, t: 0, phase: 0, path: 0, clips: [], clip: null, clipT: 0, inPlace: false, showSrc: true, fade: 1, from: null, sel: null, msg: '', msgT: 0,
+  skins: [], skinIdx: -1, skin: null, loading: false, packMove: 'idle', gestIdx: -1 };
+// ruchy z paczki ASSETY_VR (ProcAnim liczony na żywo, w miejscu)
+const pm = createPackMotion(); pm.object3D.visible = false; actor.add(pm.object3D);
+const PACK_MOVES = [
+  ['idle', 'Stój', (pa) => { pa.stopGesture(); pa.setSpeed(0); }], ['walk', 'Idź', (pa) => pa.setSpeed(1.4)], ['run', 'Biegnij', (pa) => pa.setSpeed(4.2)],
+  ['dance', 'Tańcz', (pa) => pa.dance(true)], ['jump', 'Skocz', (pa) => pa.jump()], ['sit', 'Usiądź', (pa) => pa.sit()], ['lie', 'Połóż się', (pa) => pa.lieDown()],
+  ['crouch', 'Kucnij', (pa) => pa.perform('crouch')], ['kneel', 'Klęknij', (pa) => pa.perform('kneel')], ['pickup', 'Podnieś', (pa) => pa.perform('pickup')],
+  ['bow', 'Ukłoń się', (pa) => pa.perform('bow')], ['kick', 'Kopnij', (pa) => pa.perform('kick')], ['gest', 'Gest ▶', null],
+];
 const pose = newPose(), tmpPose = newPose();
 let fromPose = rig.capture();
 function msg(s) { st.msg = s; st.msgT = 3; const el = document.getElementById('msg'); if (el) { el.textContent = s; clearTimeout(msg.h); msg.h = setTimeout(() => { el.textContent = ''; }, 3000); } }
 function setMode(m) {
   if (m === 'clip' && !st.clips.length) { msg('Najpierw wczytaj plik ruchu (BVH, JSON albo CSV)'); return; }
   fromPose = rig.capture(); st.fade = 0; st.mode = m;
+  pm.object3D.visible = m === 'pack';
   if (m !== 'walkCircle') { actor.position.x = 0; actor.position.z = 0; actor.rotation.y = 0; }
   if (m === 'clip' && !st.clip) st.clip = st.clips[st.clips.length - 1];
   if (m === 'clip') st.clipT = 0;
@@ -65,13 +81,15 @@ function action(a) {
   else if (k === 'pause') { st.paused = !st.paused; msg(st.paused ? 'Pauza' : 'Odtwarzanie'); }
   else if (k === 'speed') { st.speed = Math.max(0.1, Math.min(3, st.speed * (v === '+' ? 1.25 : 0.8))); msg(`Tempo ×${st.speed.toFixed(2)}`); }
   else if (k === 'joints') { rig.setJointsVisible(!rig.jointsVisible); }
-  else if (k === 'body') { const o = rig.bodyMat.opacity < 1 ? 1 : 0.35; rig.setBodyOpacity(o); }
+  else if (k === 'body') { const o = rig.bodyMat.opacity < 1 ? 1 : 0.35; rig.setBodyOpacity(o); st.skin?.setOpacity(o); }
   else if (k === 'src') { st.showSrc = !st.showSrc; }
   else if (k === 'inplace') { st.inPlace = !st.inPlace; msg(st.inPlace ? 'Ruch w miejscu' : 'Ruch z przesunięciem'); }
   else if (k === 'nextclip') { if (st.clips.length) { st.clip = st.clips[(st.clips.indexOf(st.clip) + 1) % st.clips.length]; setMode('clip'); msg(st.clip.name); } else msg('Brak wczytanych plików'); }
   else if (k === 'export') exportWalk();
   else if (k === 'load') document.getElementById('file')?.click();
   else if (k === 'recenter') recenter();
+  else if (k === 'skin') { if (v === 'load') document.getElementById('fileglb')?.click(); else if (v === 'none') setSkin(-1); else setSkin(st.skinIdx + (v === '-' ? -1 : 1)); }
+  else if (k === 'pack') packMove(v);
   buildDom(); menu.dirty = true;
 }
 
@@ -90,7 +108,46 @@ function exportWalk() {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000); msg('Zapisano przykładowy plik JSON (chód)');
 }
 window.addEventListener('dragover', (e) => { e.preventDefault(); });
-window.addEventListener('drop', async (e) => { e.preventDefault(); for (const f of e.dataTransfer.files) await addFile(f.name, await f.text()); });
+window.addEventListener('drop', async (e) => { e.preventDefault(); for (const f of e.dataTransfer.files) await dropped(f); });
+async function dropped(f) { if (/\.(glb|gltf)$/i.test(f.name)) await addSkinFile(f.name, await f.arrayBuffer()); else await addFile(f.name, await f.text()); }
+
+// ---------- postacie z takielunkiem ----------
+// st.skins: [{ id, label, src }] — src: nazwa z katalogu ASSETY_VR albo { name, buffer } (plik użytkownika)
+let loadTok = 0;
+async function setSkin(i) {
+  const n = st.skins.length; if (!n && i >= 0) { msg('Brak postaci — wczytaj plik GLB'); return; }
+  i = i < -1 ? n - 1 : i >= n ? -1 : i;                       // −1 = sam szkielet ze stawami
+  if (st.skin) { st.skin.dispose(); st.skin = null; }
+  st.skinIdx = i; const tok = ++loadTok;
+  if (i < 0) { st.loading = false; rig.setBodyVisible(true); msg('Szkielet ze stawami'); refresh(); return; }
+  const it = st.skins[i]; st.loading = true; msg(`Wczytuję: ${it.label}…`); refresh();
+  try {
+    const s = await loadSkin(it.src, rig);
+    if (tok !== loadTok) { s.dispose(); return; }             // w międzyczasie wybrano inną postać
+    st.skin = s; actor.add(s.holder); s.holder.traverse((o) => { o.frustumCulled = false; });
+    rig.setBodyVisible(false); if (rig.jointsVisible) rig.setJointsVisible(false);
+    if (rig.bodyMat.opacity < 1) s.setOpacity(rig.bodyMat.opacity);
+    pm.object3D.scale.setScalar(s.rt.scale * pm.k);
+    msg(`${s.name}: ${s.tris} trójkątów` + (s.missing.length ? `, brak kości: ${s.missing.slice(0, 4).join(', ')}` : ''));
+  } catch (e) { if (tok !== loadTok) return; console.error(e); msg('Nie udało się wczytać postaci: ' + e.message); st.skinIdx = -1; rig.setBodyVisible(true); }
+  finally { if (tok === loadTok) { st.loading = false; refresh(); } }
+}
+async function addSkinFile(name, buffer) {
+  const lb = name.replace(/\.glb$/i, ''); st.skins.push({ id: 'plik:' + name, label: lb, short: lb.slice(0, 22), src: { name, buffer }, own: true });
+  await setSkin(st.skins.length - 1);
+}
+function refresh() { buildDom(); menu.dirty = true; }
+// ruch z paczki: przełącza tryb i wydaje polecenie ProcAnim
+function packMove(id) {
+  if (st.mode !== 'pack') setMode('pack');
+  const mv = PACK_MOVES.find((m) => m[0] === id); if (!mv) return;
+  const pa = pm.pa;
+  if (id === 'gest') {
+    st.gestIdx = (st.gestIdx + 1) % pm.gesty.length; const g = pm.gesty[st.gestIdx];
+    pa.gesture(g.nazwa); msg(`Gest: ${g.opis}`);
+  } else { if (id !== 'jump') pa.stopGesture(); mv[2](pa); msg(mv[1]); }
+  st.packMove = id;
+}
 
 // ---------- animacja ----------
 function computePose(dt) {
@@ -108,9 +165,16 @@ function computePose(dt) {
   } else if (st.mode === 'clip' && st.clip) {
     st.clipT += adv; sampleClip(st.clip, st.clipT, pose);
     if (st.inPlace) { pose.hips.x = 0; pose.hips.z = 0; }
+  } else if (st.mode === 'pack') {
+    pm.pa.update(adv); pm.toPose(pose);
   }
   if (st.fade < 1) { st.fade = Math.min(1, st.fade + dt / 0.35); blendPose(fromPose, pose, st.fade * st.fade * (3 - 2 * st.fade), tmpPose); rig.apply(tmpPose); }
   else rig.apply(pose);
+  // postać z takielunkiem robi to samo co szkielet (w ruchach z paczki także palce i dosięganie rąk)
+  if (st.skin) {
+    const P = st.mode === 'pack';
+    st.skin.update(P ? pm.pa.fingers.L : null, P ? pm.pa.fingers.R : null, P && st.fade >= 1 ? pm.pa.reach : null, P ? pm.pa.armLength : null);
+  }
   // szkielet z pliku
   const sp = st.mode === 'clip' && st.clip && st.showSrc ? sourcePositions(st.clip, st.clipT) : null;
   srcLines.visible = srcDots.visible = !!sp;
@@ -130,9 +194,9 @@ function computePose(dt) {
 
 // ---------- menu VR ----------
 class Menu extends CanvasPanel {
-  constructor() { super(760, 560, 0.62); this.buttons = []; this.dirty = true; this.hover = -1; }
+  constructor() { super(760, 1010, 0.62); this.buttons = []; this.dirty = true; this.hover = -1; }
   draw() {
-    const key = [st.mode, st.paused, st.speed, rig.jointsVisible, rig.bodyMat.opacity, st.showSrc, st.inPlace, st.clip && st.clip.name, this.hover, st.msgT > 0 ? st.msg : ''].join('|');
+    const key = [st.mode, st.paused, st.skinIdx, st.loading, st.packMove, st.gestIdx, st.speed, rig.jointsVisible, rig.bodyMat.opacity, st.showSrc, st.inPlace, st.clip && st.clip.name, this.hover, st.msgT > 0 ? st.msg : ''].join('|');
     if (key === this.last) return; this.last = key;
     const c = this.ctx; this.background('rgba(255,170,80,0.8)'); this.buttons = [];
     c.fillStyle = '#ffe0b8'; c.font = 'bold 34px system-ui'; c.fillText('Postać', 30, 54);
@@ -147,14 +211,29 @@ class Menu extends CanvasPanel {
     btn(30, y, 340, 60, 'Chód w miejscu', 'mode:walkPlace', st.mode === 'walkPlace'); btn(390, y, 340, 60, 'Spacer po okręgu', 'mode:walkCircle', st.mode === 'walkCircle'); y += 76;
     btn(30, y, 160, 60, st.paused ? '▶' : '❚❚', 'pause'); btn(210, y, 120, 60, '−', 'speed:-'); c.fillStyle = '#f4ead8'; c.font = 'bold 26px system-ui'; c.fillText(`×${st.speed.toFixed(2)}`, 348, y + 40); btn(450, y, 120, 60, '+', 'speed:+'); btn(590, y, 140, 60, 'Przed Tobą', 'recenter'); y += 76;
     btn(30, y, 220, 60, 'Stawy', 'joints', rig.jointsVisible); btn(270, y, 220, 60, 'Ciało przezr.', 'body', rig.bodyMat.opacity < 1); btn(510, y, 220, 60, 'Szkielet pliku', 'src', st.showSrc); y += 76;
-    btn(30, y, 340, 60, 'Ruch w miejscu', 'inplace', st.inPlace);
-    y += 96; c.fillStyle = '#d8c8b0'; c.font = '22px system-ui';
+    btn(30, y, 340, 60, 'Ruch w miejscu', 'inplace', st.inPlace); btn(390, y, 340, 60, 'Sam szkielet', 'skin:none', st.skinIdx < 0); y += 84;
+    // wybór postaci
+    c.fillStyle = '#ffe0b8'; c.font = 'bold 24px system-ui'; c.fillText('Postać', 30, y + 6); y += 18;
+    btn(30, y, 110, 60, '◀', 'skin:-'); btn(620, y, 110, 60, '▶', 'skin:+');
+    c.fillStyle = '#f4ead8'; c.font = 'bold 26px system-ui'; c.textAlign = 'center';
+    c.fillText((st.loading ? 'wczytuję… ' : '') + skinLabel().slice(0, 30), 380, y + 40); c.textAlign = 'left'; y += 84;
+    // ruchy z paczki
+    c.fillStyle = '#ffe0b8'; c.font = 'bold 24px system-ui'; c.fillText('Ruchy z paczki', 30, y + 6); y += 18;
+    PACK_MOVES.forEach(([id, label], i) => {
+      const col = i % 4, row = Math.floor(i / 4);
+      btn(30 + col * 178, y + row * 70, 164, 58, label, 'pack:' + id, st.mode === 'pack' && st.packMove === id);
+    });
+    y += Math.ceil(PACK_MOVES.length / 4) * 70;
+    y += 30; c.fillStyle = '#d8c8b0'; c.font = '22px system-ui';
     c.fillText(st.clip ? `Plik: ${st.clip.name.slice(0, 40)} (${st.clips.length})` : 'Pliki ruchu wczytasz na komputerze (przeciągnij na stronę)', 30, y);
-    if (st.msgT > 0) { c.fillStyle = '#ffcf8a'; c.fillText(st.msg.slice(0, 60), 30, y + 34); }
+    if (st.mode === 'pack' && st.packMove === 'gest' && st.gestIdx >= 0) { c.fillText('Gest: ' + pm.gesty[st.gestIdx].opis.slice(0, 50), 30, y + 34); y += 34; }
+    if (st.msgT > 0 && !st.msg.startsWith('Gest:')) { c.fillStyle = '#ffcf8a'; c.fillText(st.msg.slice(0, 60), 30, y + 34); }
     this.tex.needsUpdate = true;
   }
   hit(x, y) { return this.buttons.findIndex((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); }
 }
+const SHORT = { zolnierz: 'Żołnierz', manekin: 'Manekin', cywil: 'Cywil', kosmita: 'Kosmita', straznik_kosmiczny: 'Strażnik', rycerz_z_peleryna: 'Rycerz z peleryną', rycerz_bez_helmu: 'Rycerz', kostucha: 'Kostucha', upior: 'Upiór' };
+function skinLabel() { return st.skinIdx < 0 ? 'Szkielet ze stawami' : st.skins[st.skinIdx].short || st.skins[st.skinIdx].label; }
 const menu = new Menu(); menu.mesh.position.set(-1.05, 1.3, -1.3); menu.mesh.rotation.y = 0.55; scene.add(menu.mesh);
 
 // ---------- VR: kontrolery i dłonie ----------
@@ -230,7 +309,7 @@ function infoTick() {
   el.textContent = `${st.sel}  (rodzic: ${PARENT[st.sel] || '—'})\nobrót lokalny XYZ [°]: ${d(e.x)} ${d(e.y)} ${d(e.z)}`;
 }
 window.addEventListener('keydown', (e) => {
-  const k = { Digit1: 'mode:stand', Digit2: 'mode:tpose', Digit3: 'mode:walkPlace', Digit4: 'mode:walkCircle', Digit5: 'nextclip', Space: 'pause', KeyJ: 'joints', KeyB: 'body', KeyS: 'src', KeyM: 'inplace', Equal: 'speed:+', Minus: 'speed:-', KeyO: 'load' }[e.code];
+  const k = { Digit1: 'mode:stand', Digit2: 'mode:tpose', Digit3: 'mode:walkPlace', Digit4: 'mode:walkCircle', Digit5: 'nextclip', Space: 'pause', KeyJ: 'joints', KeyB: 'body', KeyS: 'src', KeyM: 'inplace', Equal: 'speed:+', Minus: 'speed:-', KeyO: 'load', BracketLeft: 'skin:-', BracketRight: 'skin:+', KeyG: 'pack:gest', Digit6: 'pack:dance', KeyN: 'skin:none' }[e.code];
   if (k) { action(k); if (e.code === 'Space') e.preventDefault(); }
   if (e.code === 'Period' && st.paused && st.mode === 'clip' && st.clip) { st.clipT += 1 / st.clip.fps; }
   if (e.code === 'Comma' && st.paused && st.mode === 'clip' && st.clip) { st.clipT -= 1 / st.clip.fps; }
@@ -244,8 +323,13 @@ function buildDom() {
     + `<div class="row">${b('pause', st.paused ? '▶ Graj' : '❚❚ Pauza')}${b('speed:-', '−')}<span>tempo ×${st.speed.toFixed(2)}</span>${b('speed:+', '+')}</div>`
     + `<div class="row">${b('joints', 'Stawy', rig.jointsVisible)}${b('body', 'Ciało przezroczyste', rig.bodyMat.opacity < 1)}${b('src', 'Szkielet z pliku', st.showSrc)}${b('inplace', 'Ruch w miejscu', st.inPlace)}</div>`
     + `<div class="row">${b('load', 'Wczytaj plik ruchu…')}${b('export', 'Zapisz przykład JSON')}</div>`
+    + `<div class="row"><b>Postać:</b>${b('skin:none', 'Szkielet', st.skinIdx < 0)}${st.skins.map((x, i) => `<button data-s="${i}" class="${i === st.skinIdx ? 'on' : ''}" title="${x.label}">${x.thumb ? `<img src="${x.thumb}" alt="">` : ''}${x.short}</button>`).join('')}${b('skin:load', 'Wczytaj własny GLB…')}</div>`
+    + (st.loading ? '<div class="row"><span>Wczytuję postać…</span></div>' : '')
+    + `<div class="row"><b>Ruchy z paczki:</b>${PACK_MOVES.map(([id, l]) => b('pack:' + id, l, st.mode === 'pack' && st.packMove === id)).join('')}</div>`
+    + (st.mode === 'pack' && st.gestIdx >= 0 && st.packMove === 'gest' ? `<div class="row"><span>Gest ${st.gestIdx + 1}/${pm.gesty.length}: ${pm.gesty[st.gestIdx].opis}</span></div>` : '')
     + (st.mode === 'clip' && st.clip ? `<div class="row"><input id="scrub" type="range" min="0" max="${st.clip.duration}" step="0.001" value="0" style="flex:1"></div><div class="row"><span id="cliplabel"></span></div>` : '');
   el.querySelectorAll('[data-a]').forEach((x) => { x.onclick = () => action(x.dataset.a); });
+  el.querySelectorAll('[data-s]').forEach((x) => { x.onclick = () => setSkin(+x.dataset.s); });
   const sc = document.getElementById('scrub');
   if (sc) sc.oninput = () => { st.clipT = +sc.value; st.paused = true; };
 }
@@ -286,15 +370,20 @@ async function startXR(ar) {
   bvr.onclick = () => startXR(false); bar.onclick = () => startXR(true);
   document.getElementById('btn-start').onclick = () => document.getElementById('panel').classList.add('small');
   const fi = document.getElementById('file');
-  if (fi) fi.onchange = async () => { for (const f of fi.files) await addFile(f.name, await f.text()); fi.value = ''; };
-  buildDom();
+  if (fi) fi.onchange = async () => { for (const f of fi.files) await dropped(f); fi.value = ''; };
+  const fg = document.getElementById('fileglb');
+  if (fg) fg.onchange = async () => { for (const f of fg.files) await dropped(f); fg.value = ''; };
+  for (const m of await catalog()) st.skins.push({ id: m.nazwa, label: m.opis, short: SHORT[m.nazwa] || m.nazwa, src: m.nazwa, thumb: './assety-vr/gotowe/' + m.miniatura });
+  buildDom(); menu.dirty = true;
   // ?motion=ścieżka — wczytaj plik z serwera, ?mode=stand|tpose|walkPlace|walkCircle
   const q = new URLSearchParams(location.search);
   if (q.get('mode') && MODES.some((m) => m[0] === q.get('mode'))) setMode(q.get('mode'));
+  if (q.get('postac')) { const i = st.skins.findIndex((x) => x.id === q.get('postac')); if (i >= 0) await setSkin(i); }
+  if (q.get('ruch')) packMove(q.get('ruch'));
   if (q.get('motion')) { try { const r = await fetch(q.get('motion')); await addFile(q.get('motion').split('/').pop(), await r.text()); } catch (e) { msg('Nie udało się pobrać pliku ruchu'); } }
   if (!navigator.xr) { note.textContent = window.isSecureContext ? 'Ta przeglądarka nie obsługuje WebXR — podgląd na komputerze.' : 'WebXR wymaga HTTPS.'; bvr.disabled = bar.disabled = true; return; }
   const vr = await navigator.xr.isSessionSupported('immersive-vr').catch(() => false), ar = await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
   bvr.disabled = !vr; bar.disabled = !ar; if (!vr) note.textContent = 'Brak gogli VR — podgląd na komputerze.';
 })();
 scene.traverse((o) => { o.frustumCulled = false; });
-window.__char = { rig, st, action, setMode, addFile, scene, camera, controls, stage, actor, THREE, JOINT_NAMES, pose };
+window.__char = { rig, st, action, setMode, addFile, addSkinFile, setSkin, packMove, pm, scene, camera, controls, stage, actor, THREE, JOINT_NAMES, pose };

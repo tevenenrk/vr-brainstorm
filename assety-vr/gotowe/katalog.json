@@ -1,0 +1,244 @@
+{
+ "program": "ASSETY_VR",
+ "jednostki": "metry",
+ "gora": "+Y",
+ "przod": "+Z",
+ "punkt_zero": "środek podstawy, na podłodze",
+ "modele": [
+  {
+   "nazwa": "zolnierz",
+   "opis": "Żołnierz w mundurze i kamizelce",
+   "kategoria": "postacie",
+   "skala": "prawdziwa",
+   "szkielet": "humanoid",
+   "plik": "postacie/zolnierz.glb",
+   "miniatura": "miniatury/zolnierz.jpg",
+   "trojkaty": 10384,
+   "trojkaty_zrodlo": 10384,
+   "MB": 1.76,
+   "pamiec_tekstur_MB": 34,
+   "wymiary_m": [
+    1.74,
+    1.7,
+    0.537
+   ],
+   "kosci": 66,
+   "animacje": [
+    "bieg"
+   ],
+   "palce": "osobne",
+   "zrodlo": "postacie meshy/takielunek/Meshy_AI_Tactical_T_Pose_Soldier_20261202_animate.glb",
+   "MB_zrodlo": 55.9,
+   "odcisk": "6f9b8d1de91d"
+  },
+  {
+   "nazwa": "manekin",
+   "opis": "Drewniany manekin",
+   "kategoria": "postacie",
+   "skala": "prawdziwa",
+   "szkielet": "humanoid",
+   "plik": "postacie/manekin.glb",
+   "miniatura": "miniatury/manekin.jpg",
+   "trojkaty": 30000,
+   "trojkaty_zrodlo": 138836,
+   "MB": 0.93,
+   "pamiec_tekstur_MB": 34,
+   "wymiary_m": [
+    1.75,
+    1.7,
+    0.304
+   ],
+   "kosci": 66,
+   "animacje": [
+    "bieg"
+   ],
+   "palce": "osobne",
+   "zrodlo": "postacie meshy/takielunek/Meshy_AI_Tan_T_Pose_Mannequin_20261202_animate.glb",
+   "MB_zrodlo": 12,
+   "odcisk": "6ef350a9e745"
+  },
+  {
+   "nazwa": "cywil",
+   "opis": "Mężczyzna w czarnej kurtce i dresie",
+   "kategoria": "postacie",
+   "skala": "prawdziwa",
+   "szkielet": "humanoid",
+   "plik": "postacie/cywil.glb",
+   "miniatura": "miniatury/cywil.jpg",
+   "trojkaty": 10395,
+   "trojkaty_zrodlo": 10395,
+   "MB": 1,
+   "pamiec_tekstur_MB": 34,
+   "wymiary_m": [
+    0.731,
+    1.7,
+    0.31
+   ],
+   "kosci": 58,
+   "animacje": [
+    "bieg"
+   ],
+   "palce": "razem",
+   "zrodlo": "postacie meshy/takielunek/Meshy_AI_civilian_03_3d_20261202_animate.glb",
+   "MB_zrodlo": 42.5,
+   "odcisk": "42b24ddd5205"
+  },
+  {
+   "nazwa": "kosmita",
+   "opis": "Kosmita w czarnym kombinezonie",
+   "kategoria": "postacie",
+   "skala": "prawdziwa",
+   "szkielet": "humanoid",
+   "plik": "postacie/kosmita.glb",
+   "miniatura": "miniatury/kosmita.jpg",
+   "trojkaty": 10000,
+   "trojkaty_zrodlo": 10000,
+   "MB": 1.02,
+   "pamiec_tekstur_MB": 34,
+   "wymiary_m": [
+    1.61,
+    1.7,
+    0.357
+   ],
+   "kosci": 61,
+   "animacje": [
+    "bieg",
+    "chod"
+   ],
+   "palce": "zacisniete",
+   "zrodlo": "postacie meshy/zwykle/Meshy_AI_Starlight_Sentinel_20261203_animate.glb",
+   "MB_zrodlo": 38.7,
+   "odcisk": "40f125bd9fdc"
+  },
+  {
+   "nazwa": "straznik_kosmiczny",
+   "opis": "Strażnik kosmiczny w kombinezonie ze świecącą maską",
+   "kategoria": "postacie",
+   "skala": "prawdziwa",
+   "szkielet": "humanoid",
+   "plik": "postacie/straznik_kosmiczny.glb",
+   "miniatura": "miniatury/straznik_kosmiczny.jpg",
+   "trojkaty": 10370,
+   "trojkaty_zrodlo": 10370,
+   "MB": 1.09,
+   "pamiec_tekstur_MB": 34,
+   "wymiary_m": [
+    1.76,
+    1.7,
+    0.375
+   ],
+   "kosci": 66,
+   "animacje": [
+    "bieg"
+   ],
+   "palce": "osobne",
+   "zrodlo": "postacie meshy/takielunek/Meshy_AI_Helios_Sentinel_20261203_animate.glb",
+   "MB_zrodlo": 41.9,
+   "odcisk": "51e8604323e5"
+  },
+  {
+   "nazwa": "rycerz_z_peleryna",
+   "opis": "Rycerz w hełmie i pełnej zbroi, z peleryną",
+   "kategoria": "postacie",
+   "skala": "prawdziwa",
+   "szkielet": "humanoid",
+   "plik": "postacie/rycerz_z_peleryna.glb",
+   "miniatura": "miniatury/rycerz_z_peleryna.jpg",
+   "trojkaty": 10069,
+   "trojkaty_zrodlo": 10069,
+   "MB": 1.58,
+   "pamiec_tekstur_MB": 34,
+   "wymiary_m": [
+    1.86,
+    1.7,
+    0.624
+   ],
+   "kosci": 72,
+   "animacje": [
+    "bieg"
+   ],
+   "palce": "osobne",
+   "zrodlo": "postacie meshy/takielunek/Meshy_AI_Armored_Sentinel_20261121_animate.glb",
+   "MB_zrodlo": 19.9,
+   "odcisk": "42dc4281273d"
+  },
+  {
+   "nazwa": "rycerz_bez_helmu",
+   "opis": "Rycerz w czarnej zbroi, bez hełmu",
+   "kategoria": "postacie",
+   "skala": "prawdziwa",
+   "szkielet": "humanoid",
+   "plik": "postacie/rycerz_bez_helmu.glb",
+   "miniatura": "miniatury/rycerz_bez_helmu.jpg",
+   "trojkaty": 30000,
+   "trojkaty_zrodlo": 30404,
+   "MB": 2.51,
+   "pamiec_tekstur_MB": 34,
+   "wymiary_m": [
+    1.06,
+    1.7,
+    0.365
+   ],
+   "kosci": 66,
+   "animacje": [
+    "bieg"
+   ],
+   "palce": "osobne",
+   "zrodlo": "postacie meshy/takielunek/Meshy_AI_Ironclad_Knight_20261121_animate.glb",
+   "MB_zrodlo": 15.5,
+   "odcisk": "55f10865ee59"
+  },
+  {
+   "nazwa": "kostucha",
+   "opis": "Kostucha w czarnym płaszczu z kapturem",
+   "kategoria": "postacie",
+   "skala": "prawdziwa",
+   "szkielet": "humanoid",
+   "plik": "postacie/kostucha.glb",
+   "miniatura": "miniatury/kostucha.jpg",
+   "trojkaty": 10261,
+   "trojkaty_zrodlo": 10261,
+   "MB": 1.33,
+   "pamiec_tekstur_MB": 34,
+   "wymiary_m": [
+    0.676,
+    1.7,
+    0.658
+   ],
+   "kosci": 54,
+   "animacje": [
+    "bieg"
+   ],
+   "palce": "razem",
+   "zrodlo": "postacie meshy/takielunek/Meshy_AI_Ember_Eyed_Reaper_20261121_animate.glb",
+   "MB_zrodlo": 13.6,
+   "odcisk": "399958d6cec3"
+  },
+  {
+   "nazwa": "upior",
+   "opis": "Upiór w postrzępionej szacie",
+   "kategoria": "postacie",
+   "skala": "prawdziwa",
+   "szkielet": "humanoid",
+   "plik": "postacie/upior.glb",
+   "miniatura": "miniatury/upior.jpg",
+   "trojkaty": 15221,
+   "trojkaty_zrodlo": 15221,
+   "MB": 1.07,
+   "pamiec_tekstur_MB": 34,
+   "wymiary_m": [
+    2.02,
+    1.7,
+    0.823
+   ],
+   "kosci": 40,
+   "animacje": [
+    "bieg"
+   ],
+   "palce": "razem",
+   "zrodlo": "postacie meshy/takielunek/Meshy_AI_Thornwraith_20261123_animate.glb",
+   "MB_zrodlo": 20.4,
+   "odcisk": "ed92d070870a"
+  }
+ ]
+}

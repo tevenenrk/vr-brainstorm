@@ -19,6 +19,8 @@
     #tools button { background: #4a4036; color: #f4ead8; padding: 7px 10px; font-size: 13px; }
     #tools button.on { background: #d8a050; color: #1a1208; outline: 3px solid #fff; }
     #tools span { font-size: 13px; }
+    #tools button img { width: 22px; height: 22px; object-fit: cover; border-radius: 4px; vertical-align: middle; margin-right: 5px; }
+    #tools b { font-size: 13px; color: #ffe0b8; }
     #info { position: fixed; right: 16px; bottom: 16px; white-space: pre; font: 13px ui-monospace, monospace; background: rgba(20,24,30,0.8); padding: 8px 10px; border-radius: 8px; color: #bfefff; }
     #info:empty { display: none; }
     code { background: #3a3430; border-radius: 4px; padding: 0 4px; font-size: 12px; }
@@ -44,10 +46,13 @@
     </div>
     <p id="xr-note"></p>
     <div id="tools"></div>
-    <input id="file" type="file" accept=".bvh,.json,.csv,.tsv,.txt" multiple hidden>
+    <input id="file" type="file" accept=".bvh,.json,.csv,.tsv,.txt,.glb" multiple hidden>
+    <input id="fileglb" type="file" accept=".glb" hidden>
+    <p class="long"><b>Postacie z takielunkiem</b> (z paczki ASSETY_VR: żołnierz, manekin, cywil, kosmita, strażnik, dwóch rycerzy, kostucha, upiór): wybierz w wierszu „Postać” albo strzałkami ◀ ▶ w menu VR. Postać robi dokładnie te same ruchy co szkielet — stanie, chód, spacer, wczytane pliki ruchu i ruchy z paczki. Własną postać dograsz przyciskiem „Wczytaj własny GLB…” albo przeciągając plik <code>.glb</code> na stronę (szkielet jak z Mixamo/Meshy, nazwy kości dopasowują się same).</p>
+    <p class="long"><b>Ruchy z paczki</b> (ProcAnim, liczone na żywo): idź, biegnij, tańcz, skocz, usiądź, połóż się, kucnij, klęknij, podnieś, ukłoń się, kopnij i gesty (machanie, salut, kciuk, klaskanie… — „Gest ▶” przełącza na kolejny).</p>
     <p class="long"><b>Pliki ruchu</b> (przeciągnij na stronę albo „Wczytaj plik ruchu…”): <code>.bvh</code> (mocap, np. Mixamo, CMU), <code>.json</code> z obrotami stawów albo z pozycjami stawów w kolejnych klatkach, <code>.csv</code> z kolumnami <code>Staw_x, Staw_y, Staw_z</code>. Nazwy stawów są dopasowywane automatycznie (np. <code>LeftKnee</code>, <code>l_knee</code>, <code>LeftLeg</code>). „Szkielet z pliku” pokazuje obok oryginał z pliku na niebiesko, do porównania. Format JSON pokazuje „Zapisz przykład JSON”.</p>
     <p class="long"><b>VR:</b> celuj kontrolerem albo dłonią w menu, spust lub szczypta to klik; prawa gałka obraca scenę i przybliża ją lub oddala, lewa gałka zmienia tempo. „Przed Tobą” ustawia postać 2,4 m przed Tobą.</p>
-    <p class="long"><b>Komputer:</b> LPM obraca kamerę, kliknięcie stawu pokazuje jego nazwę i obrót; <kbd>1</kbd>–<kbd>5</kbd> tryby, <kbd>Spacja</kbd> pauza, <kbd>,</kbd> <kbd>.</kbd> klatka wstecz/naprzód (w pauzie), <kbd>J</kbd> stawy, <kbd>B</kbd> przezroczyste ciało, <kbd>S</kbd> szkielet z pliku, <kbd>M</kbd> ruch w miejscu, <kbd>O</kbd> otwórz plik, <kbd>−</kbd>/<kbd>=</kbd> tempo.</p>
+    <p class="long"><b>Komputer:</b> LPM obraca kamerę, kliknięcie stawu pokazuje jego nazwę i obrót; <kbd>1</kbd>–<kbd>5</kbd> tryby, <kbd>Spacja</kbd> pauza, <kbd>,</kbd> <kbd>.</kbd> klatka wstecz/naprzód (w pauzie), <kbd>J</kbd> stawy, <kbd>B</kbd> przezroczyste ciało, <kbd>S</kbd> szkielet z pliku, <kbd>M</kbd> ruch w miejscu, <kbd>O</kbd> otwórz plik, <kbd>−</kbd>/<kbd>=</kbd> tempo, <kbd>[</kbd> <kbd>]</kbd> poprzednia/następna postać, <kbd>N</kbd> sam szkielet, <kbd>6</kbd> taniec, <kbd>G</kbd> kolejny gest.</p>
     <div class="btns">
       <a class="btn alt" href="index.html">Artyleria</a>
       <a class="btn alt" href="godzilla.html">Godzilla</a>
