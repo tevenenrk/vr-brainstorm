@@ -586,16 +586,70 @@ export class Army {
     M.weap.setMatrixAt(i, this._m); M.weap.setColorAt(i, this._c.set(0xffffff));
   }
 
+  // wojsko z paczki (src/modele.js → modeleSredniowiecze): rysuje je Lod, tu tylko poza, broń i barwy
+  modeleWl() { const m = this.modele; return !!m && ['miecz', 'wlocz', 'luk', 'kon', 'jezdziec'].every((k) => m.lod.aktywne(m[k])); }
+  drawModel(s, sel, i, ns) {
+    const mo = this.modele, T = TYPES[s.type], M = this.meshes[s.type], v = Math.hypot(s.vx, s.vz) / K, dead = s.state === 'dead', c = this._c.copy(SIDES[s.side].color);
+    let y = this.field.heightAt(s.x, s.z);
+    this._q.setFromAxisAngle(this._up, s.yaw);
+    if (sel.has(s.sq)) c.lerp(this._zolty ??= new THREE.Color(1, 1, 0.55), 0.45);
+    if (dead) {
+      this._v.set(s.fall.z, 0, -s.fall.x);
+      this._q.premultiply(this._q2.setFromAxisAngle(this._v, Math.min(1, s.t / 0.4) * Math.PI / 2));
+      y += (T.mount ? 0.3 : 0.14) * K; c.multiplyScalar(0.18);
+    }
+    this._p.set(s.x, y, s.z); const m = this._m.compose(this._p, this._q, this._s), wm = (this._wm ??= new THREE.Matrix4()), h = (this._h ??= new THREE.Matrix4());
+    const droga = s.phase / (T.mount ? 0.9 : 2) / K, idzie = !dead && v > 0.25, bieg = v > (T.mount ? 3.6 : 2.1), atak = s.anim > 0 && !dead, sw = atak ? Math.sin(s.anim * Math.PI) : 0;
+    if (T.mount) {
+      const klip = !idzie ? 'stoj' : bieg ? 'biegnij' : 'idz', t = droga / (bieg ? 4.6 : 1.9);
+      mo.kon.dodaj(m.elements, 0, c.r, c.g, c.b, klip, t);
+      const S = mo.kon.staw('siodlo', klip, t, h).elements, B = mo.biodra;
+      wm.copy(m).multiply(h.makeTranslation(S[12] - B[0] * K, S[13] - B[1] * K, S[14] - B[2] * K));
+      mo.jezdziec.dodaj(wm.elements, 0, c.r, c.g, c.b, 'jazda', 0);
+      if (dead) M.weap.setMatrixAt(i, wm.makeScale(0, 0, 0));
+      else {
+        const D = mo.jezdziec.staw('dlonP', 'jazda', 0, h).elements;
+        const q = this._q.clone().multiply(this._q2.setFromAxisAngle(this._x, s.momentum > 0.35 ? 0.04 : -0.35 + sw * 0.4));
+        this._v.set(D[12], D[13], D[14] + sw * 0.5 * K).applyMatrix4(wm); M.weap.setMatrixAt(i, wm.compose(this._v, q, this._s));
+      }
+      M.weap.setColorAt(i, c.set(0xffffff)); return ns;
+    }
+    const wl = s.type === 'spear', lk = s.type === 'bow', w = lk ? mo.luk : wl ? mo.wlocz : mo.miecz, pf = wl ? 'w_' : '';
+    const mierzy = lk && !idzie && s.target && s.cd < 1.6;
+    let klip = pf + 'stoj', t = 0;
+    if (dead) klip = lk ? 'lezy' : 'w_stoj';
+    else if (atak && !(lk && idzie)) { klip = pf + 'atak'; t = lk ? 0.35 : 1 - s.anim; }
+    else if (mierzy) { klip = 'atak'; t = 0.35; }
+    else if (idzie) { klip = pf + (bieg ? 'biegnij' : 'idz'); t = droga / (bieg ? 2.7 : 1.45) + (s.slot[0] + s.slot[1]) * 0.37; }
+    w.dodaj(m.elements, 0, c.r, c.g, c.b, klip, t);
+    if (wl && !dead) {
+      const bojowo = atak || bieg || !!s.target;      // włócznia do przodu w walce, w szyku i marszu oparta pionowo
+      const D = w.staw('dlonP', klip, t, h).elements;
+      this._v.set(D[12], D[13], D[14] - (bojowo ? 0.35 * K : 0)).applyMatrix4(m);
+      M.weap.setMatrixAt(i, wm.compose(this._v, this._q.clone().multiply(this._q2.setFromAxisAngle(this._x, bojowo ? -0.03 : -1.32)), this._s));
+    } else M.weap.setMatrixAt(i, wm.makeScale(0, 0, 0));
+    M.weap.setColorAt(i, this._c2 ??= new THREE.Color(1, 1, 1));
+    if (s.type === 'sword' && !dead && this.knight && ns < 1200) {
+      const D = w.staw('przedramie', klip, t, h).elements;
+      this._v.set(D[12] + 0.13 * K, D[13], D[14] + 0.14 * K).applyMatrix4(m);
+      this.knight.shield.setMatrixAt(ns, wm.compose(this._v, this._q, this._s)); this.knight.shield.setColorAt(ns, SIDES[s.side].color); ns++;
+    }
+    return ns;
+  }
+
   render(selected, hidePlayer) {
     const F = this.field, counts = {};
     const sel = selected instanceof Set ? selected : new Set(selected ? [selected] : []);
     for (const t of Object.keys(TYPES)) counts[t] = 0;
     const kn = this.knight;
     if (kn) { kn.buckets.fill(0); kn.ns = 0; }
+    const mod = this.modeleWl(); let nt = 0;
+    if (this.modele) for (const k of ['miecz', 'wlocz', 'luk', 'kon', 'jezdziec']) this.modele[k].zacznij();
     for (const s of this.soldiers) {
       if (hidePlayer && s.isPlayer) continue;
       const M = this.meshes[s.type], i = counts[s.type]++;
       if (i >= 600) continue;
+      if (mod && !TYPES[s.type].siege) { nt = this.drawModel(s, sel, i, nt); continue; }
       if (kn && !TYPES[s.type].mount && !TYPES[s.type].siege) { this.drawKnight(s, sel, i); continue; }
       let y = F.heightAt(s.x, s.z);
       this._q.setFromAxisAngle(this._up, s.yaw);
@@ -630,9 +684,10 @@ export class Army {
       else { const q = this._q.clone().multiply(wq); this._m.compose(this._p.clone().add(off.applyQuaternion(this._q)), q, this._s); }
       M.weap.setMatrixAt(i, this._m); M.weap.setColorAt(i, this._c.set(0xffffff));
     }
-    for (const t of Object.keys(TYPES)) { const M = this.meshes[t]; M.body.count = M.weap.count = Math.min(600, counts[t]); if (kn && !TYPES[t].mount && !TYPES[t].siege) M.body.count = 0; for (const m of [M.body, M.weap]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
+    for (const t of Object.keys(TYPES)) { const M = this.meshes[t]; M.body.count = M.weap.count = Math.min(600, counts[t]); if ((mod || (kn && !TYPES[t].mount)) && !TYPES[t].siege) M.body.count = 0; for (const m of [M.body, M.weap]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
     if (kn) {
       for (const lod of ['hi', 'lo']) kn.sets[lod].forEach((m, f) => { m.visible = lod === this.lod; m.count = lod === this.lod ? kn.buckets[f] : 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+      if (mod) kn.ns = nt;
       kn.shield.count = kn.ns; kn.shield.instanceMatrix.needsUpdate = true; kn.shield.instanceColor.needsUpdate = true;
     }
     let n = 0, ns = 0;

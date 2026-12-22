@@ -7,6 +7,7 @@ import { CanvasPanel } from '../hud.js';
 import { Field, MW, MD, MAP_SCALE, UNIT_K } from './world.js';
 import { Army, SIDES, TYPES, ARROW_V, RIDER_EYE } from './army.js';
 import { bakeKnight } from './knight.js';
+import { nowyLod, przyciskModeli, modeleSredniowiecze } from '../modele.js';
 
 const params = new URLSearchParams(location.search);
 const SHADOWS = params.get('shadows') !== '0';
@@ -59,7 +60,7 @@ class MHud extends CanvasPanel {
   }
 }
 class MMenu extends CanvasPanel {
-  constructor() { super(720, 900, 0.2); this.buttons = []; this.hover = -1; this.mesh.visible = false; }
+  constructor() { super(720, 966, 0.2); this.buttons = []; this.hover = -1; this.mesh.visible = false; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]);
@@ -86,6 +87,7 @@ class MMenu extends CanvasPanel {
     });
     row([[o.started ? (o.paused ? '▶ Wznów' : '❚❚ Pauza') : '▶ START BITWY', 'run', '#3a6a2a'], ['Gotowe armie', 'preset'], ['Wyczyść', 'clear', '#5a2a2a']], y, 62); y += 76;
     row([[o.avatar ? 'Wyjdź z postaci' : 'Wciel się w żołnierza', 'avatar', '#6a4a1a']], y, 62); y += 76;
+    row([[o.modele, 'modele', '#2a4a4a']], y, 52); y += 66;
     c.fillStyle = '#f4ead8'; c.font = '26px system-ui, sans-serif'; c.fillText('Tempo czasu', 30, y + 37);
     btn(250, y, 60, 54, '−', 'speed-'); c.fillStyle = '#fff'; c.font = 'bold 26px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(`${o.speed}×`, 370, y + 37); c.textAlign = 'left'; btn(430, y, 60, 54, '+', 'speed+');
     btn(510, y, 180, 54, 'Przed siebie', 'place'); y += 70;
@@ -153,6 +155,8 @@ const army = new Army(field, mapGroup, effects);
 // model rycerza dla piechoty (dwa poziomy szczegółów: makieta i widok 1:1)
 Promise.all([bakeKnight('./assets/medieval/knight_hi.glb', UNIT_K), bakeKnight('./assets/medieval/knight_lo.glb', UNIT_K)])
   .then(([hi, lo]) => army.useKnight(hi, lo)).catch((e) => console.warn('Model rycerza niedostępny', e));
+const lod = nowyLod('sredniowiecze');
+modeleSredniowiecze(lod, { army, parent: mapGroup, K: UNIT_K });
 const table = new TableManipulator(tableRoot);
 const hud = new MHud(), menu = new MMenu();
 document.getElementById('hud').appendChild(hud.canvas);
@@ -239,6 +243,7 @@ function menuAction(act) {
     case 'avatar': if (state.avatar) exitAvatar(); else enterAvatar(); toggleMenu(false); break;
     case 'speed-': case 'speed+': state.speed = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(state.speed) + (k === 'speed+' ? 1 : -1)))]; break;
     case 'place': placeTable(); break;
+    case 'modele': lod.przelacz(); break;
     case 'close': toggleMenu(false); break;
     case 'mode': location.href = a; break;
     default: break;
@@ -898,9 +903,10 @@ renderer.setAnimationLoop(() => {
     type: player ? TYPES[player.type].name : '', hp: playerHp, squad: psq ? `${army.alive(psq).length} ludzi` : '',
     msg: m, msgColor: flash.until > clockT ? flash.color : '#ffe08a',
   });
-  menu.draw({ started: state.started, paused: state.paused, avatar: state.avatar, speed: state.speed });
+  menu.draw({ started: state.started, paused: state.paused, avatar: state.avatar, speed: state.speed, modele: przyciskModeli(lod) });
   if (!xr && !state.avatar) controls.update();
+  lod.update(renderer, camera);
   renderer.render(scene, camera);
 });
 preset();
-window.__med = { simStep, army, state, camera, controls, menuAction, enterAvatar, exitAvatar, THREE, field, get selected() { return primary(); }, set selected(v) { sel = new Set(v ? [v] : []); }, get sel() { return sel; }, set sel(v) { sel = v; }, groupFormation, issueGroup, pointerDown, pointerUp, aimFacing, meleeContact, mapGroup, scene, updateAvatar, get player() { return player; } };
+window.__med = { lod, renderer, tableRoot, mapGroup, simStep, army, state, camera, controls, menuAction, enterAvatar, exitAvatar, THREE, field, get selected() { return primary(); }, set selected(v) { sel = new Set(v ? [v] : []); }, get sel() { return sel; }, set sel(v) { sel = v; }, groupFormation, issueGroup, pointerDown, pointerUp, aimFacing, meleeContact, mapGroup, scene, updateAvatar, get player() { return player; } };

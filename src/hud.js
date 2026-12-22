@@ -101,7 +101,7 @@ export class Hud extends CanvasPanel {
 // Menu opcji z przyciskami (klik promieniem lub myszą)
 export class Menu extends CanvasPanel {
   constructor() {
-    super(720, 1114, 0.2);
+    super(720, 1230, 0.2);
     this.buttons = [];
     this.hover = -1;
     this.mesh.visible = false;
@@ -128,7 +128,8 @@ export class Menu extends CanvasPanel {
       c.fillStyle = this.hover === i ? '#7dffb0' : (accent || '#2f3f35');
       this.roundRect(x, y, w, h, 14); c.fill();
       c.fillStyle = this.hover === i ? '#10301c' : '#e6f3e8';
-      c.font = 'bold 30px system-ui, sans-serif'; c.textAlign = 'center';
+      let fs = 30; c.font = `bold ${fs}px system-ui, sans-serif`; c.textAlign = 'center';
+      while (c.measureText(label).width > w - 16 && fs > 14) c.font = `bold ${--fs}px system-ui, sans-serif`;
       c.fillText(label, x + w / 2, y + h / 2 + 11);
       c.textAlign = 'left';
     };
@@ -158,6 +159,8 @@ export class Menu extends CanvasPanel {
     btn(370, y, 316, 66, 'Nowa gra', 'new', '#5a3a2a'); y += 84;
     btn(34, y, 316, 66, 'Stół przed siebie', 'place');
     btn(370, y, 316, 66, 'Zamknij menu', 'close'); y += 84;
+    btn(34, y, 316, 66, o.nalot, 'nalot', '#4a4a1e');
+    btn(370, y, 316, 66, o.modele, 'modele', '#1e4a4a'); y += 84;
     [['Katastrofy', 'mode', '#5a3a1a'], ['Piny', 'mode2', '#1a3a5a'], ['Flak', 'mode3', '#3a4a1a'], ['Bitwa', 'mode4', '#2a3a5a'], ['Bomba', 'mode5', '#6a2a1a'], ['Miecze', 'mode6', '#5a4a1a']]
       .forEach(([l, a, c], i) => btn(34 + i * 110, y, 102, 66, l, a, c));
     y += 104;
@@ -172,6 +175,7 @@ export class Menu extends CanvasPanel {
       'Grip — chwyć stół, oburącz — skaluj',
       'Lewa gałka — obrót / zoom stołu',
       'X — stół przed siebie · Y — następna fala',
+      'Nalot — 3 samoloty na zablokowany cel albo w skupisko wroga',
     ];
     help.forEach((l, i) => c.fillText(l, 34, y + i * 31));
     this.tex.needsUpdate = true;

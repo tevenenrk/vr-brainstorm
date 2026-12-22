@@ -9,6 +9,7 @@ import { People } from './people.js';
 import { KaijuAudio } from './audio.js';
 import { Robot } from './robot.js';
 import { Traffic } from './traffic.js';
+import { nowyLod, przyciskModeli, modeleGodzilla } from '../modele.js';
 
 const params = new URLSearchParams(location.search);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -69,6 +70,8 @@ const audio = new KaijuAudio(camera, scene);
 const robot = new Robot(scene);
 const fire = new Fire(scene, city, dust);
 const people = new People(scene, city, 300);
+const lod = nowyLod('godzilla', { budzet: 120000 });
+modeleGodzilla(lod, { cars, people });
 // czerwona winieta po ciosie (widoczna też w goglach)
 const vignette = (() => {
   const cv = document.createElement('canvas'); cv.width = cv.height = 256;
@@ -212,7 +215,7 @@ class Wrist extends CanvasPanel {
 }
 const MODE_KEYS = Object.keys(MODES);
 class Menu extends CanvasPanel {
-  constructor() { super(720, 760, 0.62); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9500; }
+  constructor() { super(720, 816, 0.62); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9500; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]); if (key === this.last) return; this.last = key;
@@ -228,6 +231,7 @@ class Menu extends CanvasPanel {
     btn(30, y, 320, 56, `Rozmiar: ${o.size}`, 'size', '#3a3a5a'); btn(370, y, 320, 56, o.slow ? 'Zwolnione tempo: WŁ.' : 'Zwolnione tempo: wył.', 'slow', '#4a3a2a'); y += 68;
     if (o.view === 'kaiju') { btn(30, y, 320, 56, o.robot ? '🥊 Robot: zakończ' : '🥊 Robot: walcz', 'fight', '#7a2a1a'); btn(370, y, 320, 56, o.rival ? '🦖 Rywal: zakończ' : '🦖 Rywal: walcz', 'rival', '#7a2a1a'); y += 68; }
     else if (o.view === 'drone') { btn(30, y, 660, 56, o.follow ? 'Kamera śledzi akcję: WŁ.' : 'Kamera śledzi akcję: wył.', 'follow', '#3a4a6a'); y += 68; }
+    btn(30, y, 660, 48, o.modele, 'modele', '#2a4a4a'); y += 58;
     btn(30, y, 320, 56, '⌂ Menu główne', 'main', '#5a2a4a'); btn(370, y, 320, 56, 'Zamknij menu', 'close'); y += 66;
     btn(30, y, 210, 46, 'Okopy', 'page:trench.html', '#2a3a5a'); btn(255, y, 210, 46, 'Średniowiecze', 'page:medieval.html', '#2a3a5a'); btn(480, y, 210, 46, 'Kosmos', 'page:space.html', '#2a3a5a'); y += 62;
     c.font = '20px system-ui'; c.fillStyle = '#eef6ff';
@@ -629,6 +633,7 @@ function menuAction(act) {
   if (k === 'reset') resetCity();
   else if (k === 'size') { sizeI = (sizeI + 1) % SIZES.length; setSize(); }
   else if (k === 'slow') state.slow = !state.slow;
+  else if (k === 'modele') lod.przelacz();
   else if (k === 'fight') { menu.mesh.visible = false; if (robot.active && robot.foe === PLAYER_F) stopFight(); else startFight(); }
   else if (k === 'rival') { menu.mesh.visible = false; if (rivalOn()) stopRival(); else startRival(); }
   else if (k === 'follow') state.follow = !state.follow;
@@ -1383,7 +1388,7 @@ function updateHud(xr) {
   wrist.draw(s);
   const dm = document.getElementById('msg'); dm.textContent = state.msgT > 0 && state.started ? state.msg : '';
   banner.mesh.visible = xr; banner.draw(state.msgT > 0 ? state.msg : '');
-  menu.draw({ mode, view: v, size: SIZES[sizeI].name, slow: state.slow, robot: robot.active && robot.foe === PLAYER_F, rival: rivalOn(), follow: state.follow });
+  menu.draw({ mode, view: v, size: SIZES[sizeI].name, slow: state.slow, robot: robot.active && robot.foe === PLAYER_F, rival: rivalOn(), follow: state.follow, modele: przyciskModeli(lod) });
 }
 function updateMenuHover() {
   const r = hands.find((h) => h.hand === 'right' && h.source);
@@ -1467,6 +1472,7 @@ function step(dtReal) {
 function frame() {
   const dt = Math.min(0.05, clock.getDelta());
   step(dt);
+  lod.update(renderer, camera);
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(frame);
@@ -1529,4 +1535,4 @@ function noCull(o) { o.traverse((x) => { x.frustumCulled = false; }); }
 noCull(scene); noCull(wrist.mesh);
 for (const a of Object.values(AIS)) noCull(a.rig);
 
-window.__gz = { menu, hero, heroIn, HERO_F, traffic, heroGrab, heroThrow, robot, startFight, stopFight, startRival, stopRival, getAI, get ais() { return ais; }, setMode, get mode() { return mode; }, get VS() { return VS; }, people, fire, PLAYER_F, ROBOT_F, aiF, city, frags, cars, dust, clusters, kaiju, rig, camera, scene, THREE, hands, look, keys, punch, state, stats, step, roar, resetCity, hitCity, stomp, grab, release, setSize, begin, get S() { return S; } };
+window.__gz = { lod, renderer, menu, hero, heroIn, HERO_F, traffic, heroGrab, heroThrow, robot, startFight, stopFight, startRival, stopRival, getAI, get ais() { return ais; }, setMode, get mode() { return mode; }, get VS() { return VS; }, people, fire, PLAYER_F, ROBOT_F, aiF, city, frags, cars, dust, clusters, kaiju, rig, camera, scene, THREE, hands, look, keys, punch, state, stats, step, roar, resetCity, hitCity, stomp, grab, release, setSize, begin, get S() { return S; } };

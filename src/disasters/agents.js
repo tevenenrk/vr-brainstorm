@@ -253,6 +253,7 @@ export class Agents {
 
   render() {
     const w = this.world;
+    const mod = this.modeleWl?.() || false, uP = this.pMesh.userData, uC = this.cMesh.userData;
     let n = 0;
     for (const p of this.people) {
       if (p.state === 'buried') continue;
@@ -279,6 +280,11 @@ export class Agents {
       this._m.compose(this._p, this._q, this._s);
       this.pMesh.setMatrixAt(n, this._m);
       this.pMesh.setColorAt(n, this._c);
+      if (uP.klip) {
+        const ruch = p.phase !== p.ph0; if (ruch) p.stoiT = 0; else p.stoiT = (p.stoiT || 0) + 1; p.ph0 = p.phase;
+        const idzie = p.state === 'alive' && p.mode !== 'lie' && p.stoiT < 3, b = p.panic > 0;
+        uP.klip[n] = idzie ? (b ? 'biegnij' : 'idz') : 'stoj'; uP.t[n] = p.phase / 0.8 / (b ? 14 : 7.3);
+      }
       if (++n >= 600) break;
     }
     this.pMesh.count = n;
@@ -293,11 +299,12 @@ export class Agents {
       this._c.copy(c.color);
       if (c.state === 'burnt') this._c.copy(BURNT); else if (c.state !== 'drive' && c.state !== 'swept') this._c.multiplyScalar(0.45);
       this._p.set(c.x, y, c.z);
-      this._s.set(1, 1, c.len);
+      if (mod && c.state === 'burnt') this._c.setScalar(0.004);
+      this._s.set(1, 1, mod ? 1 : c.len);
       this._m.compose(this._p, this._q, this._s);
       this._s.set(1, 1, 1);
       this.cMesh.setMatrixAt(m, this._m);
-      this.cMesh.setColorAt(m, this._c);
+      this.cMesh.setColorAt(m, this._c); if (uC.klip) uC.klip[m] = c.rodzaj ??= (Math.random() * 100) | 0;
       m++;
     }
     this.cMesh.count = m;

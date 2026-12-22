@@ -779,6 +779,29 @@ Strona `character.html`. Manekin o wzroście 1,75 m stoi na okrągłej scenie 2,
 - **Ruchy z paczki**: idź, biegnij, tańcz, skocz, usiądź, połóż się, kucnij, klęknij, podnieś, ukłoń się, kopnij i gesty („Gest ▶” przełącza kolejne: machanie, salut, kciuk, klaskanie, wzruszanie ramionami…). Liczy je na żywo ProcAnim z paczki; ruch przechodzi przez ten sam szkielet, więc działa i na manekinie, i na każdej postaci (z palcami).
 - **W innych trybach**: `src/character/rig.js` (klasa `Rig`) i `src/character/motion.js` (`gaitPose`, `standPose`, `sampleClip`, `loadMotionFile`) to moduły do wielokrotnego użytku. Każdy tryb może wstawić `new Rig()` i odtwarzać na nim te same klipy.
 
+## Modele z paczki i szczegóły zależne od odległości
+
+Modele z paczki ASSETY_VR zastępują proste bryły w siedmiu trybach. Rzeczy małe na ekranie są rysowane w lekkiej wersji
+(ok. 130–400 trójkątów), bliższe w dokładniejszej, a pełny model (ok. 2–30 tys.) wczytuje się dopiero, gdy podejdziesz albo
+powiększysz makietę, i znika z pamięci 25 s po odejściu. Gdy robi się gęsto, progi same się przesuwają (limit trójkątów na scenę).
+
+| Tryb | Co jest z paczki |
+|---|---|
+| Artyleria | żołnierze, czołgi, domy i kościół, nowy **nalot**: 3 samoloty z bombami (menu „✈ Nalot” albo `J`, co 25 s) |
+| Bitwa | piechota, czołgi (niebiescy i czerwoni mają inne), wioski |
+| Flak | bombowce, myśliwce, wioski |
+| Bitwa średniowieczna | miecznicy, włócznicy, łucznicy, konie z jeźdźcami |
+| Obrona okopów | żołnierze obu stron (broń gracza bez zmian — ma działające magazynki i celownik) |
+| Katastrofy | budynki, kościół, auta, ludzie |
+| Godzilla | auta i przechodnie (budynki bez zmian — rozpadają się na kawałki) |
+
+**Powrót do starego wyglądu:** `U`, przycisk w rogu strony albo „Modele z paczki” w menu VR; każdy tryb pamięta wybór osobno
+(także `?modele=0` w adresie). Zasady gry są w obu wersjach te same. Cała wersja sprzed zmiany to commit `9361c80`.
+
+Technicznie: `src/lod.js` (wybór wersji, wczytywanie i zwalnianie), `src/modele.js` (co gdzie trafia, skale i barwy), `src/nalot.js`,
+`assety-vr/lod/` (lekkie wersje `.lod` i nagrane ruchy tłumu `.ruch`, animowane na karcie graficznej).
+Narzędzia: `narzedzia/lod-buduj.mjs` (robi lekkie wersje), `narzedzia/lod-ruchy.cjs` (nagrywa ruchy).
+
 ## Parametry URL
 - `?seed=42`: inny losowy teren (las, kolory, ukształtowanie).
 - `?shadows=0`: wyłącza cienie, jeśli brakuje płynności.

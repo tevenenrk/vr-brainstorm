@@ -405,7 +405,24 @@ export class Troops {
   }
 
   // ---------- rysowanie ----------
+  // żołnierz z paczki (src/modele.js → modeleOkopy): poza i ruch z nagranych klipów, luneta / granatnik doczepione do karabinu
+  drawModel(s, M, kc) {
+    const w = this.modele.w[s.side], dead = s.state === 'dead', c = dead ? 0 : s.stance, col = this._c.copy(w.o.strona);
+    if (s.hurtT) col.lerp(this._ran ??= new THREE.Color(1, 0.3, 0.25), Math.min(1, s.hurtT * 1.5));
+    if (dead) col.multiplyScalar(0.18);
+    let klip = 'stoj', t = 0;
+    if (dead) klip = 'lezy';
+    else if (s.speed > 0.35) { const b = s.speed > 2.3; klip = b ? 'biegnij' : 'idz'; t = s.phase / (Math.PI * 2); if (c > 0.05) M.multiply(this._m2.makeScale(1, 1 - 0.22 * c, 1)); }
+    else if (c > 0.15) { klip = 'klek'; t = c; }
+    else if (s.aim > 0.05 || s.target) { klip = 'celuj'; t = 0.5 - (s.aimPitch || 0); }
+    w.dodaj(M.elements, 0, col.r, col.g, col.b, klip, t);
+    const kit = dead ? null : s.weapon === 'sniper' ? 'snA' : s.weapon === 'launcher' ? 'glA' : null;
+    if (kit) { const m = this.parts[kit], A = w.staw('bron', klip, t, this._mk ??= new THREE.Matrix4()).premultiply(M).multiply(this._m2.makeTranslation(-0.08, 0.11, -0.5)); m.setMatrixAt(kc[kit], A); m.setColorAt(kc[kit]++, this._bialy ??= new THREE.Color(1, 1, 1)); }
+  }
+
   render() {
+    const mod = this.modele && this.modele.w.every((w) => this.modele.lod.aktywne(w));
+    if (this.modele) for (const w of this.modele.w) w.zacznij();
     const P = this.parts, cnt = { n: 0 };
     let n = 0, h0 = 0, h1 = 0, na = 0, nc = 0;
     const kc = { snA: 0, snC: 0, glA: 0, glC: 0 }; let nb = 0;
@@ -423,6 +440,7 @@ export class Troops {
         const ax = this._v.set(s.fall.z, 0, -s.fall.x).applyQuaternion(q.clone().invert());
         M.multiply(tmp.makeRotationAxis(ax.normalize(), Math.min(1, s.t / 0.45) * Math.PI / 2));
       }
+      if (mod) { this.drawModel(s, M, kc); n++; continue; }
       const hip = dead ? 0.93 : pose.hip;
       const sw = dead ? 0 : Math.sin(s.phase) * Math.min(1, s.speed / 2) * 0.65;
       const kneel = dead ? 0 : c;
@@ -447,7 +465,7 @@ export class Troops {
       else { P.carry.setMatrixAt(nc, A); P.carry.setColorAt(nc++, col); if (kit) { const m = P[kit + 'C']; m.setMatrixAt(kc[kit + 'C'], A); m.setColorAt(kc[kit + 'C']++, skin); } }
       n++;
     }
-    for (const k of ['legL', 'legR', 'torso', 'head']) P[k].count = n;
+    for (const k of ['legL', 'legR', 'torso', 'head']) P[k].count = mod ? 0 : n;
     P.helm0.count = h0; P.helm1.count = h1; P.aim.count = na; P.carry.count = nc;
     for (const k in kc) P[k].count = kc[k];
     P.bare.count = nb;

@@ -7,6 +7,7 @@ import { Effects, Sound } from '../effects.js';
 import { TableManipulator } from '../table.js';
 import { CanvasPanel } from '../hud.js';
 import { Battle, SIDES } from './army.js';
+import { nowyLod, modeleBitwa, przyciskModeli } from '../modele.js';
 
 const params = new URLSearchParams(location.search);
 const SHADOWS = params.get('shadows') !== '0';
@@ -43,7 +44,7 @@ class BattleHud extends CanvasPanel {
   }
 }
 class BattleMenu extends CanvasPanel {
-  constructor() { super(760, 900, 0.22); this.buttons = []; this.hover = -1; this.mesh.visible = false; }
+  constructor() { super(760, 962, 0.22); this.buttons = []; this.hover = -1; this.mesh.visible = false; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]);
@@ -80,7 +81,8 @@ class BattleMenu extends CanvasPanel {
     btn(390, y, 340, 64, o.paused ? 'Wznów' : 'Pauza', 'pause'); y += 78;
     c.fillStyle = '#e8ecf2'; c.font = '25px system-ui, sans-serif'; c.fillText('Tempo czasu', 30, y + 38);
     btn(290, y, 56, 52, '−', 'speed-'); c.fillStyle = '#fff'; c.font = 'bold 26px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(`${o.speed}×`, 385, y + 37); c.textAlign = 'left'; btn(424, y, 56, 52, '+', 'speed+');
-    btn(500, y, 230, 52, 'Przed siebie', 'place'); y += 70;
+    btn(500, y, 230, 52, 'Przed siebie', 'place'); y += 66;
+    btn(30, y, 700, 52, o.modele, 'modele', '#2a4a4a'); y += 66;
     const modes = [['Artyleria', 'index.html'], ['Flak', 'flak.html'], ['Katastrofy', 'disasters.html'], ['Miecze', 'medieval.html'], ['Zamknij', '']];
     modes.forEach(([l, m], i) => btn(30 + i * 142, y, 132, 56, l, m ? 'mode:' + m : 'close', m ? '#2a3a5a' : undefined));
     this.tex.needsUpdate = true;
@@ -131,6 +133,8 @@ const effects = new Effects(mapGroup, terrain, { fire: 1600, smoke: 2000 });
 const sound = new Sound(camera, scene);
 const battle = new Battle(terrain, mapGroup, effects);
 const table = new TableManipulator(tableRoot);
+const lod = nowyLod('bitwa');
+modeleBitwa(lod, { battle, terrain });
 const hud = new BattleHud(), menu = new BattleMenu();
 document.getElementById('hud').appendChild(hud.canvas);
 document.getElementById('menu').appendChild(menu.canvas);
@@ -155,6 +159,7 @@ function menuAction(act) {
     case 'speed-': setSpeed(-1); break;
     case 'speed+': setSpeed(1); break;
     case 'place': placeTable(); break;
+    case 'modele': lod.przelacz(); break;
     case 'close': toggleMenu(false); break;
     case 'mode': location.href = a; break;
     default: break;
@@ -315,9 +320,10 @@ renderer.setAnimationLoop(() => {
     speed, paused, time: `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, winner: battle.winner, msg: flash.until > clockT ? flash.text : '',
     sides: [0, 1].map((s) => ({ inf: battle.count(s, 'inf'), tank: battle.count(s, 'tank'), gun: battle.count(s, 'gun'), total: battle.alive(s), kills: battle.kills[s] })),
   });
-  menu.draw({ cfg, speed, paused });
+  menu.draw({ cfg, speed, paused, modele: przyciskModeli(lod) });
   if (!xr) controls.update();
+  lod.update(renderer, camera);
   renderer.render(scene, camera);
 });
 newBattle();
-window.__battle = { simStep, battle, camera, controls, menuAction, THREE, terrain };
+window.__battle = { lod, renderer, table, simStep, battle, camera, controls, menuAction, THREE, terrain };

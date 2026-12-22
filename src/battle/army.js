@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { soldierGeometry, tankGeometry } from '../enemies.js';
 import { makeGunModel } from '../artillery.js';
 import { MAP_W } from '../config.js';
+import { ustawRuch } from '../modele.js';
 
 const G = 9.81;
 export const SIDES = [
@@ -147,6 +148,7 @@ export class Battle {
       // ruch
       let moving = u.type !== 'gun';
       if (tg && d < st.range * (u.type === 'tank' ? 0.55 : 0.9)) moving = false;
+      u.moving = moving;
       if (moving) {
         let gx, gz;
         if (tg && d < st.sight) { gx = tg.x; gz = tg.z; }
@@ -263,7 +265,7 @@ export class Battle {
       } else if (u.type === 'inf') y += Math.abs(Math.sin(u.phase)) * 0.8;
       this._p.set(u.x, y, u.z);
       this._m.compose(this._p, this._q, this._s);
-      if (u.type === 'inf') { if (ni < 1000) { this.inf.setMatrixAt(ni, this._m); this.inf.setColorAt(ni, this._c); ni++; } }
+      if (u.type === 'inf') { if (ni < 1000) { this.inf.setMatrixAt(ni, this._m); this.inf.setColorAt(ni, this._c); if (u.state === 'dead') ustawRuch(this.inf, ni, 'lezy', 0); else if (u.moving) ustawRuch(this.inf, ni, 'idz', u.phase / (Math.PI * 2)); else ustawRuch(this.inf, ni, 'celuj', 0.5); ni++; } }
       else if (nt < 160) { this.tank.setMatrixAt(nt, this._m); this.tank.setColorAt(nt, this._c); nt++; }
     }
     this.inf.count = ni; this.tank.count = nt;

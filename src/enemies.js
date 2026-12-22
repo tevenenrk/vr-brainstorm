@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP_W, SPAWN_Z, WATER_LEVEL, OPTS } from './config.js';
+import { ustawRuch } from './modele.js';
 
 const CAP = 520;
 const TANK_CAP = 80;
@@ -260,6 +261,7 @@ export class Enemies {
       this._m.compose(this._p, this._q, this._s);
       this.mesh.setMatrixAt(n, this._m);
       this.mesh.setColorAt(n, this._c);
+      if (s.state !== 'alive') ustawRuch(this.mesh, n, 'lezy', 0); else if (s.attacking) ustawRuch(this.mesh, n, 'celuj', 0.5); else ustawRuch(this.mesh, n, 'biegnij', s.phase / (Math.PI * 2));
       n++;
     }
     this.soldiers = this.soldiers.filter((s) => s.state !== 'gone');

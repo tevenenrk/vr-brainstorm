@@ -8,6 +8,7 @@ import { TableManipulator } from '../table.js';
 import { CanvasPanel } from '../hud.js';
 import { Flak } from './guns.js';
 import { Airforce, Group } from './planes.js';
+import { nowyLod, modeleFlak, przyciskModeli } from '../modele.js';
 import { FlakHud, FlakMenu, FIRE_MODES, VIEWS, MANEUVER } from './ui.js';
 
 const params = new URLSearchParams(location.search);
@@ -67,6 +68,8 @@ const sound = new Sound(camera, scene);
 const flak = new Flak(terrain, mapGroup, effects);
 const air = new Airforce(terrain, mapGroup, effects);
 const table = new TableManipulator(tableRoot);
+const lod = nowyLod('flak');
+modeleFlak(lod, { air, terrain });
 const hud = new FlakHud(), menu = new FlakMenu();
 document.getElementById('hud').appendChild(hud.canvas);
 document.getElementById('menu').appendChild(menu.canvas);
@@ -169,6 +172,7 @@ function menuAction(act) {
     case 'wave': nextWave(); break;
     case 'new': newGame(); toggleMenu(false); break;
     case 'place': placeTable(); break;
+    case 'modele': lod.przelacz(); break;
     case 'close': toggleMenu(false); break;
     case 'mode': location.href = v; break;
     default: break;
@@ -610,10 +614,11 @@ renderer.setAnimationLoop(() => {
   if (!state.pilot) updateSun();
   terrain.glowMaterial.color.setHex(table.active ? 0xbff4ff : 0x4fd2ff);
   hud.draw(hudState(tof));
-  menu.draw({ pilot: state.pilot, fire: state.fire, guns: state.guns, view: state.view, pred: state.pred, burstR: state.burstR, speed: state.speed, maneuver: MANEUVER[state.maneuver] });
+  menu.draw({ modele: przyciskModeli(lod), pilot: state.pilot, fire: state.fire, guns: state.guns, view: state.view, pred: state.pred, burstR: state.burstR, speed: state.speed, maneuver: MANEUVER[state.maneuver] });
   const pip = updatePip(dt);
   if (!xr && !state.pilot) controls.update();
   if (pip && xr) renderPipToTarget(); else monitor.visible = false;
+  lod.update(renderer, camera);
   renderer.render(scene, camera);
   // na komputerze: podgląd w rogu ekranu
   if (pip && !xr) {
@@ -629,4 +634,4 @@ renderer.setAnimationLoop(() => {
   }
 });
 
-window.__flak = { simStep, THREE, flak, air, terrain, camera, controls, menuAction, state, get box() { return box; }, onTrigger, nextWave, setRole, moveBox, setBoxFromCorners };
+window.__flak = { lod, renderer, table, simStep, THREE, flak, air, terrain, camera, controls, menuAction, state, get box() { return box; }, onTrigger, nextWave, setRole, moveBox, setBoxFromCorners };

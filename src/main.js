@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import {
   MAP_SCALE, LETHAL_RADIUS, TABLE_DEFAULT, SHADOWS, SEED, OPTS, saveOpts, shellTimeScale,
-  ANGLE_MIN, ANGLE_MAX, GUNS_MAX, CRATER, AMMO, AMMO_ORDER, ammoKey, NUKE,
+  ANGLE_MIN, ANGLE_MAX, GUNS_MAX, CRATER, WATER_LEVEL, AMMO, AMMO_ORDER, ammoKey, NUKE,
 } from './config.js';
 import { Terrain } from './terrain.js';
 import { Effects, Sound, shockRadius } from './effects.js';
@@ -11,6 +11,8 @@ import { Battery } from './artillery.js';
 import { Enemies } from './enemies.js';
 import { TableManipulator } from './table.js';
 import { Hud, Menu } from './hud.js';
+import { nowyLod, modeleArtyleria, przyciskModeli } from './modele.js';
+import { Nalot } from './nalot.js';
 
 // ---------- renderer / scena ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -79,6 +81,9 @@ const sound = new Sound(camera, scene);
 const battery = new Battery(terrain, mapGroup, effects);
 const enemies = new Enemies(terrain, mapGroup);
 const table = new TableManipulator(tableRoot);
+const lod = nowyLod('artyleria');
+modeleArtyleria(lod, { enemies, terrain });
+const nalot = new Nalot(lod, mapGroup, terrain);
 
 const hud = new Hud();
 const menu = new Menu();
@@ -119,6 +124,7 @@ function newGame() {
   enemies.reset();
   battery.reset();
   effects.clear();
+  nalot.wyczysc();
   terrain.resetDamage();
   gameOver = false;
   lock = null;
@@ -180,6 +186,29 @@ function nextWave() {
   showFlash(`Wysłano falę ${enemies.wave}!`, 1.5, '#ffb4a8');
 }
 
+// nalot: na zablokowany cel, a bez niego tam, gdzie wróg stoi najgęściej
+function wezwijNalot() {
+  if (gameOver) return;
+  if (nalot.cd > 0) { showFlash(`Samoloty wrócą za ${Math.ceil(nalot.cd)} s`, 1.4, '#e8a040'); return; }
+  let cel = lock?.type === 'point' ? lock.p : lock?.type === 'area' ? { x: (lock.x0 + lock.x1) / 2, z: (lock.z0 + lock.z1) / 2 } : null;
+  if (!cel) {
+    const zywi = enemies.soldiers.filter((s) => s.state === 'alive'); let naj = 0;
+    for (const s of zywi) { let n = 0; for (const o of zywi) if (Math.abs(o.x - s.x) < 80 && Math.abs(o.z - s.z) < 80) n += o.tank ? 3 : 1; if (n > naj) { naj = n; cel = { x: s.x, z: s.z + s.speed * 9 }; } }
+  }
+  if (!cel) { showFlash('Nalot: nie ma celu', 1.5, '#e8a040'); return; }
+  nalot.start(cel); toggleMenu(false);
+  showFlash('Nalot! Trzy samoloty lecą nad cel', 2.5, '#cfe8a0');
+}
+nalot.onStart = () => sound.play('gun', toWorld(new THREE.Vector3(0, 200, 1500)), 0.15);
+nalot.onImpact = (p) => {
+  const water = terrain.heightAt(p.x, p.z) < WATER_LEVEL;
+  effects.explosion(p, water);
+  houseLosses(terrain.scorch(p.x, p.z, LETHAL_RADIUS * 0.8));
+  if (!water) terrain.crater(p.x, p.z);
+  killFlash(enemies.blast(p, LETHAL_RADIUS * 1.2));
+  sound.play(water ? 'splash' : 'boom', toWorld(p), 0.8);
+};
+
 function toggleMenu(v) {
   const show = v ?? !menu.mesh.visible;
   menu.mesh.visible = show;
@@ -206,6 +235,8 @@ function menuAction(act) {
     case 'wave': nextWave(); break;
     case 'new': newGame(); toggleMenu(false); break;
     case 'place': placeTable(); break;
+    case 'nalot': wezwijNalot(); break;
+    case 'modele': lod.przelacz(); break;
     case 'close': toggleMenu(false); break;
     case 'mode': location.href = 'disasters.html'; break;
     case 'mode2': location.href = 'pins.html'; break;
@@ -423,6 +454,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'f' || k === 'y') nextWave();
   if (['1', '2', '3', '4'].includes(k)) setAmmo(Number(k) - 1);
   if (k === 'o' || k === 'b') toggleMenu();
+  if (k === 'j') wezwijNalot();
   if (k === 'r' || k === 'x') resetDesktopView();
 });
 document.getElementById('btn-menu').onclick = () => toggleMenu();
@@ -635,21 +667,24 @@ renderer.setAnimationLoop(() => {
   }
   flashLight = Math.max(0, flashLight - dt * 0.8);
   hemi.intensity = 1.6 * (1 + 6 * flashLight * flashLight);
+  nalot.update(dt);
   effects.update(dt);
   terrain.update();
   updateSun();
   updateRays(menuHit);
   terrain.glowMaterial.color.setHex(table.active ? 0xbff4ff : 0x4fd2ff);
   hud.draw(hudState());
-  menu.draw({ ...OPTS });
+  menu.draw({ ...OPTS, nalot: nalot.cd > 0 ? `Nalot za ${Math.ceil(nalot.cd)} s` : '✈ Nalot', modele: przyciskModeli(lod) });
   if (optsDirty) { optsDirty += dt; if (optsDirty > 1.5) { saveOpts(); optsDirty = 0; } }
 
   if (!xr) controls.update();
+  lod.update(renderer, camera);
   renderer.render(scene, camera);
 });
 
 // do testów w konsoli
 window.__sim = {
+  lod, nalot, wezwijNalot, renderer,
   THREE, controls, table, scene, terrain, battery, enemies, tableRoot, camera, newGame, onTrigger, menuAction, toggleLock,
   get aim() { return aim; }, set aim(v) { aim = v; }, get lock() { return lock; }, set lock(v) { lock = v; }, CRATER,
 };

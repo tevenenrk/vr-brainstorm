@@ -150,12 +150,13 @@ export class People {
     return panicNear;
   }
   render() {
-    const m = this._m, q = this._q, e = this._e, ps = this._p;
+    const m = this._m, q = this._q, e = this._e, ps = this._p, U = this.mesh.userData;
     for (let i = 0; i < this.n; i++) {
       const p = this.P[i];
       if (p.st === 2) { e.set(p.lie * Math.PI / 2, p.yaw, 0, 'YXZ'); ps.set(p.x, p.y + 0.12, p.z); }
       else { e.set(p.st === 1 ? -0.12 : 0, p.yaw, 0, 'YXZ'); ps.set(p.x, p.y + Math.abs(Math.sin(p.ph)) * (p.st === 1 ? 0.06 : 0.025), p.z); }
       q.setFromEuler(e); m.compose(ps, q, this._s); this.mesh.setMatrixAt(i, m);
+      if (U.klip) { U.klip[i] = p.st === 2 ? 'stoj' : p.st === 1 ? 'biegnij' : 'idz'; U.t[i] = p.ph / 3.4 / (p.st === 1 ? 2.9 : 1.45); }
     }
     this.mesh.instanceMatrix.needsUpdate = true;
   }

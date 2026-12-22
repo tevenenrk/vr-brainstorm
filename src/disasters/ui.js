@@ -35,7 +35,7 @@ export class DisasterHud extends CanvasPanel {
 }
 
 export class DisasterMenu extends CanvasPanel {
-  constructor() { super(720, 900, 0.2); this.buttons = []; this.hover = -1; this.mesh.visible = false; }
+  constructor() { super(720, 976, 0.2); this.buttons = []; this.hover = -1; this.mesh.visible = false; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]);
@@ -75,7 +75,9 @@ export class DisasterMenu extends CanvasPanel {
     y += 82;
     btn(34, y, 316, 66, 'Odbuduj świat', 'reset', '#5a3a2a');
     btn(370, y, 316, 66, 'Przed siebie', 'place');
-    y += 84;
+    y += 80;
+    btn(34, y, 652, 58, o.modele, 'modele', '#2a4a4a');
+    y += 72;
     [['Artyleria', 'mode'], ['Piny', 'mode2'], ['Flak', 'mode3'], ['Bitwa', 'mode4'], ['Bomba', 'mode5'], ['Zamknij', 'close']]
       .forEach(([l, a], i) => btn(34 + i * 110, y, 102, 66, l, a, a === 'close' ? undefined : '#2a3a5a'));
     y += 100;

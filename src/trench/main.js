@@ -6,6 +6,7 @@ import { Troops, MAG, KIT, TRACER_V } from './soldiers.js';
 import { Smoke } from './smoke.js';
 import { GUNS, POUCH_CAP, AMMO_NAME, rifleMesh, sniperMesh, launcherMesh, pistolMesh, knifeMesh, magMesh, grenadeMesh, Items, Minigun, Fx } from './gear.js';
 import { TrenchAudio } from './audio.js';
+import { nowyLod, przyciskModeli, modeleOkopy } from '../modele.js';
 
 const params = new URLSearchParams(location.search);
 const EYE_T = 0.52;                    // wysokość oczu stojącego gracza nad gruntem (tuż nad workami)
@@ -50,6 +51,8 @@ scene.add(sun);
 const map = new TrenchMap();
 scene.add(map.group);
 const troops = new Troops(map, scene);
+const lod = nowyLod('okopy');
+modeleOkopy(lod, { troops, scene });
 const items = new Items(map, scene);
 const fx = new Fx(scene);
 const audio = new TrenchAudio(camera, scene);
@@ -179,7 +182,7 @@ class Banner extends CanvasPanel {
   }
 }
 class Menu extends CanvasPanel {
-  constructor() { super(720, 900, 0.6); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9500; }
+  constructor() { super(720, 960, 0.6); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9500; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]); if (key === this.last) return; this.last = key;
@@ -191,6 +194,7 @@ class Menu extends CanvasPanel {
     btn(30, y, 320, 60, 'Od nowa', 'restart', '#6a2a22'); btn(370, y, 320, 60, 'Dopasuj wzrost', 'calib', '#5a4a1a'); y += 74;
     btn(30, y, 320, 60, '⚑ Wezwij falę teraz', 'wave', '#7a4a12'); btn(370, y, 320, 60, o.auto ? 'Fale: automatyczne' : 'Fale: na żądanie', 'auto', '#4a3a5a'); y += 74;
     btn(30, y, 320, 60, `Broń: ${o.loadout}`, 'loadout', '#3a4a2a'); btn(370, y, 320, 60, o.art, 'art', '#6a2a1a'); y += 74;
+    btn(30, y, 660, 50, o.modele, 'modele', '#2a4a4a'); y += 62;
     btn(30, y, 152, 56, 'Artyleria', 'mode:index.html', '#2a3a5a'); btn(199, y, 152, 56, 'Średniow.', 'mode:medieval.html', '#2a3a5a'); btn(368, y, 152, 56, 'Kostucha', 'mode:reaper.html', '#2a3a5a'); btn(537, y, 152, 56, 'Godzilla', 'mode:godzilla.html', '#1a3a5a'); y += 70;
     btn(30, y, 660, 56, 'Zamknij menu', 'close'); y += 80;
     c.font = '21px system-ui'; c.fillStyle = '#f4ead8';
@@ -656,6 +660,7 @@ function menuAction(act) {
   if (k === 'run') { if (state.phase === 'idle' || state.phase === 'dead') startGame(); else state.paused = !state.paused; if (!state.paused) menu.mesh.visible = false; }
   else if (k === 'restart') startGame();
   else if (k === 'calib') calibrate();
+  else if (k === 'modele') lod.przelacz();
   else if (k === 'loadout') { const L = ['rifle', 'sniper', 'launcher']; state.loadout = L[(L.indexOf(state.loadout) + 1) % 3]; msg(`Broń główna: ${WNAME[state.loadout]} (od następnej gry; inne leżą na stole w ziemiance)`, '#ffe8b0', 3); }
   else if (k === 'art') { menu.mesh.visible = false; if (state.phase !== 'idle') state.paused = false; artToggle(renderer.xr.isPresenting ? hands.find((h) => h.hand === 'right') || hands[1] : 'desk'); }
   else if (k === 'wave') { callWave(); menu.mesh.visible = false; state.paused = false; }
@@ -1298,7 +1303,7 @@ function updateHud() {
   banner.mesh.visible = renderer.xr.isPresenting;
   banner.draw(state.msgT > 0 ? state.msg : '', state.msgCol);
   const dm = document.getElementById('msg'); dm.textContent = state.msgT > 0 ? state.msg : ''; dm.style.color = state.msgCol;
-  menu.draw({ phase: state.phase, paused: state.paused, auto: state.auto, loadout: WNAME[state.loadout], art: art.cd > 0 ? `Artyleria: ${Math.ceil(art.cd)} s` : '💥 Artyleria — wskaż cel' });
+  menu.draw({ phase: state.phase, paused: state.paused, auto: state.auto, loadout: WNAME[state.loadout], art: art.cd > 0 ? `Artyleria: ${Math.ceil(art.cd)} s` : '💥 Artyleria — wskaż cel', modele: przyciskModeli(lod) });
 }
 function updateMenuHover() {
   const r = hands.find((h) => h.hand === 'right' && h.source);
@@ -1359,6 +1364,7 @@ function frame() {
   updateMenuHover();
   updateArtillery(dt);
   updateHud();
+  lod.update(renderer, camera);
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(frame);
@@ -1388,5 +1394,5 @@ async function startXR() {
 })();
 camera.position.set(0, EYE_T - FLOOR, 0);
 
-window.__trench = { startClimb, deskClimb, tryMove, smoke, art, artToggle, artFire, callWave, pullToHand, deskPull, redDot, vm, set ads(v) { ads = v; }, simStep, map, troops, items, guns, P, state, startGame, nextWave, camera, rig, scene, THREE, hands, fireWeapon, fireHeld, shootRay, weapons, makeWeapon, toHand, toWorld, toSlot, grab, release, triggerDown, shells, updateHands, updateScope, ars, look, keys, updateDesktop, menuAction, get desk() { return desk; }, set desk(v) { desk = v; }, deskReload, deskInteract, deskThrow, set mounted(v) { mounted = v; }, get mounted() { return mounted; } };
+window.__trench = { lod, renderer, startClimb, deskClimb, tryMove, smoke, art, artToggle, artFire, callWave, pullToHand, deskPull, redDot, vm, set ads(v) { ads = v; }, simStep, map, troops, items, guns, P, state, startGame, nextWave, camera, rig, scene, THREE, hands, fireWeapon, fireHeld, shootRay, weapons, makeWeapon, toHand, toWorld, toSlot, grab, release, triggerDown, shells, updateHands, updateScope, ars, look, keys, updateDesktop, menuAction, get desk() { return desk; }, set desk(v) { desk = v; }, deskReload, deskInteract, deskThrow, set mounted(v) { mounted = v; }, get mounted() { return mounted; } };
 void MAG;

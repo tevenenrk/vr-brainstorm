@@ -8,6 +8,7 @@ import { Fluid } from './fluid.js';
 import { Agents } from './agents.js';
 import { FireSystem, DISASTERS } from './scenarios.js';
 import { DisasterHud, DisasterMenu } from './ui.js';
+import { nowyLod, przyciskModeli, modeleKatastrofy } from '../modele.js';
 
 const params = new URLSearchParams(location.search);
 const SHADOWS = params.get('shadows') !== '0';
@@ -86,6 +87,8 @@ const effects = new Effects(world.group, world, { fire: 1600, smoke: 2600 });
 const sound = new Sound(camera, scene);
 sound.buffers.rumble = sound.makeBoom(sound.listener.context, 5, 160, 18, 0.45);
 const agents = new Agents(world, world.group);
+const lod = nowyLod('katastrofy', { budzet: 130000 });
+modeleKatastrofy(lod, { world, agents });
 const table = new TableManipulator(tableRoot);
 const hud = new DisasterHud();
 const menu = new DisasterMenu();
@@ -170,6 +173,7 @@ function menuAction(act) {
     case 'pause': paused = !paused; break;
     case 'reset': resetWorld(); toggleMenu(false); break;
     case 'place': placeTable(); break;
+    case 'modele': lod.przelacz(); break;
     case 'mode': location.href = 'index.html'; break;
     case 'mode2': location.href = 'pins.html'; break;
     case 'mode3': location.href = 'flak.html'; break;
@@ -467,9 +471,10 @@ renderer.setAnimationLoop(() => {
   updateRays(menuHit);
   world.glowMaterial.color.setHex(table.active ? 0xffe0b0 : 0xffa34f);
   hud.draw(hudState());
-  menu.draw({ armed, speed: timeScale, paused });
+  menu.draw({ armed, speed: timeScale, paused, modele: przyciskModeli(lod) });
   if (!xr) controls.update();
+  lod.update(renderer, camera);
   renderer.render(scene, camera);
 });
 
-window.__dis = { simulate, THREE, world, water, lava, agents, scenarios: () => scenarios, startDisaster, resetWorld, camera, controls, ctx, effects, fire, coastX, BASE_Y };
+window.__dis = { lod, renderer, simulate, THREE, world, water, lava, agents, scenarios: () => scenarios, startDisaster, resetWorld, camera, controls, ctx, effects, fire, coastX, BASE_Y };

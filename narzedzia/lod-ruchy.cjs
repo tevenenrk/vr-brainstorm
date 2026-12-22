@@ -1,0 +1,82 @@
+// Nagrywa ruchy postaci z paczki ASSETY_VR do plików assety-vr/lod/<postać>.ruch (macierze kości klatka po klatce).
+//   node narzedzia/lod-ruchy.cjs <folder ASSETY_VR> [postać…]     (serwer strony na localhost:8123, Playwright)
+const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
+const paczka = process.argv[2], wyb = process.argv.slice(3), repo = path.join(__dirname, '..');
+const strona = `<!doctype html><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { createAssety } from '/__paczka/biblioteka/assety-vr.js';
+const V=(x,y,z)=>new THREE.Vector3(x,y,z), A=await createAssety('/__paczka/gotowe/');
+const swiat=(o)=>o.getWorldQuaternion(new THREE.Quaternion());
+function obroc(b, os, kat){ const q=new THREE.Quaternion().setFromAxisAngle(os,kat), w=swiat(b).premultiply(q); b.quaternion.copy(b.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(w)); b.updateMatrixWorld(true); }
+class Nagranie {
+  constructor(ob, wys){ this.ob=ob; this.kl=[]; this.klipy={}; this.dod=[]; this.wys=wys; ob.updateMatrixWorld(true); ob.traverse(o=>{ if(o.isSkinnedMesh && !this.sk && !o.userData.pomin && o.name) this.sk=this.sk||null; }); }
+  siatka(s){ this.sk=s; this.n=s.skeleton.bones.length; }
+  dodatek(nazwa, obj, opt={}){ this.dod.push({nazwa,obj,...opt}); }
+  klatka(ukryj=[]){ const {ob,sk}=this; ob.updateMatrixWorld(true); const inv=ob.matrixWorld.clone().invert(), m=new THREE.Matrix4(), out=[]; const put=(m)=>{const e=m.elements; out.push(e[0],e[4],e[8],e[12],e[1],e[5],e[9],e[13],e[2],e[6],e[10],e[14]);};
+    sk.skeleton.bones.forEach((b,i)=>{ m.copy(inv).multiply(b.matrixWorld).multiply(sk.skeleton.boneInverses[i]); put(m); });
+    for(const d of this.dod){ if(ukryj.includes(d.nazwa)) { m.makeScale(0,0,0); } else { m.copy(inv).multiply(d.obj.matrixWorld); if(d.czysta){ const p=V().setFromMatrixPosition(m), q=new THREE.Quaternion().setFromRotationMatrix(m.clone().extractRotation(m)); m.compose(p,d.prosto?new THREE.Quaternion():q,V(1,1,1)); } } put(m); }
+    this.kl.push(out); }
+  klip(nazwa, petla, n, f, ukryj){ const od=this.kl.length; for(let i=0;i<n;i++){ f(petla?i/n:(n>1?i/(n-1):0), i); this.klatka(ukryj); } this.klipy[nazwa]={od,n,petla}; }
+  wynik(domyslny){ let mx=0; for(const k of this.kl) for(const v of k) mx=Math.max(mx,Math.abs(v)); const skala=mx/32767, st=this.n+this.dod.length; const b=new Int16Array(this.kl.length*st*12); let o=0; for(const k of this.kl) for(const v of k) b[o++]=Math.round(v/skala);
+    const u=new Uint8Array(b.buffer); let s=''; for(let i=0;i<u.length;i+=8192) s+=String.fromCharCode(...u.subarray(i,i+8192));
+    return { h:{ stawy:st, klatki:this.kl.length, skala, wysokosc:this.wys, domyslny, klipy:this.klipy, dodatki:Object.fromEntries(this.dod.map((d,i)=>[d.nazwa,this.n+i])) }, b:btoa(s) }; }
+}
+const siatka=(ob)=>{ let s=null,n=0; ob.traverse(o=>{ if(o.isSkinnedMesh&&o.geometry.attributes.position.count>n&&!/manek/i.test(o.name)){ let p=o,ok=true; if(ok){ const c=o.geometry.attributes.position.count; if(c>n){n=c;s=o;} } } }); return s; };
+async function human(nazwa){ const p=await A.postac(nazwa,{wMiejscu:true,stolek:nazwa.startsWith('rycerz')}); const r=new Nagranie(p.obiekt,1.7); r.siatka(siatka(p.obiekt)); const D=p.procanim._debug;
+  const kosc=(n)=>r.sk.skeleton.bones.find(b=>b.name.replace(/mixamorig:?/,'')===n);
+  const licz=(s,f)=>{ for(let i=0;i<s*60;i++){ f&&f(); p.update(1/60);} };
+  const cykl=(v)=>(f)=>{ D.set({v,ph:f}); p.update(0); };
+  return {p,r,D,kosc,licz,cykl}; }
+const R={
+ async zolnierz(){ const {p,r,D,licz,cykl,kosc}=await human('zolnierz'); const k=await p.wezDoReki('karabin'); r.dodatek('bron',k); const nisko=V(-0.35,0.35,2.6), prosto=(a)=>V(0,1.42+Math.tan(a)*20,20);
+  p.celuj(nisko); licz(1.5,()=>p.celuj(nisko)); r.klip('stoj',false,1,()=>{});
+  for(const [n,v] of [['idz',1.35],['biegnij',3.9]]){ p.predkosc(v); licz(1.5,()=>p.celuj(nisko)); r.klip(n,true,16,cykl(v)); }
+  p.stoj(); licz(1.5,()=>p.celuj(prosto(0)));
+  r.klip('celuj',false,5,(t)=>{ const a=(t-0.5)*1.0; licz(1.2,()=>p.celuj(prosto(a))); });
+  licz(1,()=>p.celuj(prosto(0))); { const zap=[]; const od=r.kl.length; p.kleknij(); const h=[]; for(let i=0;i<150;i++){ p.celuj(prosto(0)); p.update(1/60); r.klatka(); h.push(kosc('Hips').getWorldPosition(V()).y); } const all=r.kl.splice(od), a=h[0], b=h[h.length-1]; for(let j=0;j<5;j++){ const c=a+(b-a)*j/4; let q=0,bd=9; h.forEach((y,i)=>{ if(Math.abs(y-c)<bd-1e-4){bd=Math.abs(y-c);q=i;} }); r.kl.push(all[j===4?all.length-1:q]); } r.klipy.klek={od,n:5,petla:false}; }
+  p.wstan(); p.przestan(); licz(3); r.klip('lezy',false,1,()=>{},['bron']); return r.wynik('stoj'); },
+ async cywil(){ const {p,r,licz,cykl}=await human('cywil'); licz(1); r.klip('stoj',false,1,()=>{}); for(const [n,v] of [['idz',1.35],['biegnij',4]]){ p.predkosc(v); licz(1.5); r.klip(n,true,16,cykl(v)); } p.stoj(); licz(1); p.gest('radosc'); licz(0.4); r.klip('rece',true,10,()=>licz(0.12)); return r.wynik('stoj'); },
+ async rycerz_z_peleryna(){ const {p,r,D,licz,cykl,kosc}=await human('rycerz_z_peleryna'); const m=await p.wezDoReki('miecz_dwureczny'); r.dodatek('miecz',m); r.dodatek('przedramie',kosc('LeftForeArm'),{czysta:1,prosto:1}); r.dodatek('dlonP',m.parent,{czysta:1,prosto:1});
+  p.gest('miecz_gotowy'); licz(1.2); r.klip('stoj',false,1,()=>{});
+  for(const [n,v] of [['idz',1.35],['biegnij',3.6]]){ p.predkosc(v); licz(1.5); r.klip(n,true,14,cykl(v)); }
+  p.stoj(); licz(1.2); p.gest('ciecie'); licz(0.35); r.klip('atak',false,12,()=>licz(0.1));
+  licz(2); p.przestan(); licz(1.2); const b=['miecz']; r.klip('w_stoj',false,1,()=>{},b); for(const [n,v] of [['w_idz',1.35],['w_biegnij',3.6]]){ p.predkosc(v); licz(1.5); r.klip(n,true,14,cykl(v),b); }
+  p.stoj(); licz(1.2); p.gest('cios'); licz(0.25); r.klip('w_atak',false,8,()=>licz(0.09),b); licz(2);
+  // jeździec: siad z nogami po bokach konia
+  p.usiadz(); licz(4); p.gest('trzymaj'); licz(1); const os=V(0,0,1), osY=V(0,1,0); const L=kosc('LeftUpLeg'), P=kosc('RightUpLeg'), L2=kosc('LeftLeg'), P2=kosc('RightLeg'); obroc(L,osY,0.75); obroc(P,osY,-0.75); obroc(L,V(1,0,0),0.55); obroc(P,V(1,0,0),0.55); obroc(L2,V(1,0,0),0.1); obroc(P2,V(1,0,0),0.1);
+  const h=kosc('Hips').getWorldPosition(V()); r.dodatek; r.klip('jazda',false,1,()=>{},b); r.biodra=h.toArray(); const w=r.wynik('stoj'); w.h.siodlo=h.toArray(); return w; },
+ async rycerz_bez_helmu(){ const {p,r,licz,cykl,kosc}=await human('rycerz_bez_helmu'); const l=await p.wezDoReki('luk',{reka:'lewa'}); r.dodatek('luk',l); licz(1);
+  // łuk brzuśćcem do przodu, uchwyt (x=-0.175, y=0.85) w lewej dłoni, pochylony o „kat” (0 = pionowo, w marszu niesiony niżej)
+  const chwyt=(kat,dz=0)=>{ p.obiekt.updateMatrixWorld(true); const d=V().setFromMatrixPosition(kosc('LeftHand').matrixWorld), W=new THREE.Matrix4().makeTranslation(d.x+0.03,d.y-0.05,d.z+dz).multiply(new THREE.Matrix4().makeRotationX(kat)).multiply(new THREE.Matrix4().makeRotationY(Math.PI/2)).multiply(new THREE.Matrix4().makeTranslation(0.175,-0.85,0));
+    new THREE.Matrix4().copy(l.parent.matrixWorld).invert().multiply(W).decompose(l.position,l.quaternion,l.scale); };
+  r.klip('stoj',false,1,()=>chwyt(1.15)); for(const [n,v] of [['idz',1.35],['biegnij',3.8]]){ p.predkosc(v); licz(1.5); { const cy=cykl(v); r.klip(n,true,14,(f)=>{ cy(f); chwyt(1.25); }); } }
+  p.stoj(); licz(1); const c=(a)=>V(0,1.42+Math.tan(a)*20,20); r.klip('atak',false,3,(t)=>{ const kat=0.1+t*0.5; licz(1.3,()=>p.procanim.aimAt(c(kat),'celuj_karabin',{hand:'R'})); chwyt(-kat,0.06); }); p.przestan(); licz(1.5); r.klip('lezy',false,1,()=>{},['luk']); return r.wynik('stoj'); },
+ async kon_z_siodlem(){ const o=(await A.wczytaj('kon_z_siodlem')).obiekt, r=new Nagranie(o,1.87); r.siatka(siatka(o)); const B={}; r.sk.skeleton.bones.forEach(b=>B[b.name]=b); const rest=r.sk.skeleton.bones.map(b=>[b,b.quaternion.clone(),b.position.clone()]); const X=V(1,0,0), T=Math.PI*2; o.updateMatrixWorld(true);
+  const k=(s)=>r.sk.skeleton.bones.find(b=>b.name===s||b.name===s.replace(/\\./g,'')); window.konB=r.sk.skeleton.bones.map(b=>[b.name,b.getWorldPosition(V()).toArray().map(x=>+x.toFixed(2)).join()]);
+  const siodlo=new THREE.Group(); o.add(siodlo); r.dodatek('siodlo',siodlo,{czysta:1});
+  const poza=(f,A)=>{ for(const [b,q,p] of rest){ b.quaternion.copy(q); b.position.copy(p); } o.updateMatrixWorld(true); const nogi=[['frontUpr.L','frontLeg.L_03','frontHorselink.L','frontToe.L',A.fl,1],['frontUpr.R','frontLeg.R_03','frontHorselink.R','frontToe.R',A.fr,1],['rearLeg.L_01','rearLwr.L','rearHorselink.L','rearFoot.L',A.rl,0],['rearLeg.R_01','rearLwr.R','rearHorselink.R','rearFoot.R',A.rr,0]];
+   for(const [a,b,c,d,fz,przod] of nogi){ const u=(f+fz)%1, s=Math.sin(u*T), z=Math.max(0,Math.sin(u*T+Math.PI/2+0.4)); obroc(k(a),X,-A.amp*s-(przod?0:0.05)*A.amp); if(przod){ obroc(k(b),X,A.zg*z); obroc(k(c),X,A.zg*1.1*z);} else { obroc(k(b),X,A.zg*0.55*z); obroc(k(c),X,-A.zg*0.8*z); obroc(k(d),X,A.zg*0.6*z);} }
+   const s2=Math.sin((f*A.rz+A.of)*T); obroc(k('neck_01')||k('neck1'),X,A.szyja*s2+A.pochyl); const y=A.skok*Math.sin((f*A.rz+0.1)*T); const root=rest[0][0]; root.position.copy(rest[0][2]); root.updateMatrixWorld(true); const w=root.getWorldPosition(V()); w.y+=y; root.parent.worldToLocal(w); root.position.copy(w); siodlo.position.set(0,y,0); o.updateMatrixWorld(true); };
+  r.klip('stoj',false,1,()=>poza(0,{fl:0,fr:0,rl:0,rr:0,amp:0,zg:0,szyja:0,pochyl:0,skok:0,rz:1,of:0}));
+  r.klip('idz',true,16,(f)=>poza(f,{fl:0,fr:0.5,rl:0.25,rr:0.75,amp:0.34,zg:0.6,szyja:0.05,pochyl:0.05,skok:0.015,rz:2,of:0}));
+  r.klip('biegnij',true,16,(f)=>poza(f,{fl:0.05,fr:0.17,rl:0.5,rr:0.62,amp:0.72,zg:1.15,szyja:0.12,pochyl:0.32,skok:0.09,rz:1,of:0.2})); return r.wynik('stoj'); },
+};
+window.nagraj=(n)=>R[n](); window.lista=Object.keys(R); window.ok=true;
+</script>`;
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const lista = wyb.length ? wyb : ['zolnierz', 'cywil', 'rycerz_z_peleryna', 'rycerz_bez_helmu', 'kon_z_siodlem'];
+  await Promise.all(lista.map(async (n) => {
+    const p = await b.newPage(); p.on('pageerror', (e) => console.log(n, 'ERR', e.message)); p.on('console', (m) => { if (m.type() === 'error') console.log(n, m.text()); });
+    await p.route('**/__ruchy.html', (r) => r.fulfill({ contentType: 'text/html', body: strona }));
+    await p.route('**/__paczka/**', (r) => { const f = path.join(paczka, decodeURIComponent(new URL(r.request().url()).pathname.replace('/__paczka/', ''))); r.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : 'application/octet-stream' }); });
+    await p.goto('http://localhost:8123/__ruchy.html'); await p.waitForFunction('window.ok', null, { timeout: 60000 });
+    const w = await p.evaluate((n) => window.nagraj(n), n);
+    let h = Buffer.from(JSON.stringify(w.h)); h = Buffer.concat([h, Buffer.alloc((4 - (h.length % 4)) % 4, 32)]); const l = Buffer.alloc(4); l.writeUInt32LE(h.length);
+    const f = path.join(repo, 'assety-vr/lod', n + '.ruch'); fs.writeFileSync(f, Buffer.concat([l, h, Buffer.from(w.b, 'base64')]));
+    console.log(n, w.h.stawy, 'stawów', w.h.klatki, 'klatek', Math.round(fs.statSync(f).size / 1024), 'KB', JSON.stringify(w.h.klipy), w.h.siodlo || '');
+    if (n.startsWith('kon')) console.log((await p.evaluate(() => window.konB)).map((x) => x.join(':')).join(' '));
+    await p.close();
+  }));
+  await b.close();
+})();
