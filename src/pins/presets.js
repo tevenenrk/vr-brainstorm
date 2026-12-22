@@ -158,9 +158,9 @@ export const PRESETS = {
   text: {
     name: 'Napis',
     run(f, opts = {}) {
-      const txt = opts.text || 'STÓŁ\nPINÓW';
+      const dom = 'STÓŁ\nPINÓW', txt = opts.text || window.Jezyk?.t(dom) || dom;
       const cv = document.createElement('canvas'); cv.width = f.cols; cv.height = f.rows;
-      const c = cv.getContext('2d');
+      const c = cv.getContext('2d'); c.bezTlumaczenia = true; // to napis użytkownika
       c.fillStyle = '#000'; c.fillRect(0, 0, cv.width, cv.height);
       c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
       const lines = txt.split('\n');

@@ -151,7 +151,7 @@ class Menu extends CanvasPanel {
   draw(o) {
     const key = JSON.stringify([o, this.hover]); if (key === this.last) return; this.last = key;
     const c = this.ctx; this.background('#5a7ac8'); this.buttons = [];
-    const btn = (x, y, w, h, label, act, accent) => { const i = this.buttons.length; this.buttons.push({ x, y, w, h, act }); c.fillStyle = this.hover === i ? '#d8e4ff' : accent || '#1a2440'; this.roundRect(x, y, w, h, 12); c.fill(); c.fillStyle = this.hover === i ? '#0a1430' : '#eef3ff'; c.font = 'bold 24px system-ui'; c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + 9); c.textAlign = 'left'; };
+    const btn = (x, y, w, h, label, act, accent) => { const i = this.buttons.length; this.buttons.push({ x, y, w, h, act }); c.fillStyle = this.hover === i ? '#d8e4ff' : accent || '#1a2440'; this.roundRect(x, y, w, h, 12); c.fill(); c.fillStyle = this.hover === i ? '#0a1430' : '#eef3ff'; c.font = 'bold 24px system-ui'; c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + 9, w - 10); c.textAlign = 'left'; };
     c.fillStyle = '#eef3ff'; c.font = 'bold 38px system-ui'; c.fillText('BITWA NA ORBICIE', 30, 56);
     let y = 80;
     btn(30, y, 320, 60, '✈ Pilotuj: Aurora', 'pilot:0', '#7a2a22'); btn(370, y, 320, 60, '✈ Pilotuj: Morok', 'pilot:1', '#2a5a2a'); y += 72;

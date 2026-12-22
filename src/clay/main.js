@@ -73,7 +73,7 @@ class Menu extends CanvasPanel {
   draw() {
     const k = JSON.stringify([cur.color, cur.tool, cur.size, this.hover, cur.msgT > 0 ? cur.msg : '', clay.undo.length]); if (k === this.last) return; this.last = k;
     const c = this.ctx; this.background('rgba(240,200,140,0.8)'); this.buttons = [];
-    const btn = (x, y, w, h, label, act, on, fill) => { const i = this.buttons.length; this.buttons.push({ x, y, w, h, act }); c.fillStyle = fill || (this.hover === i ? '#f0dcb8' : on ? '#d8a050' : '#3a3228'); this.roundRect(x, y, w, h, 14); c.fill(); if (fill && on) { c.lineWidth = 6; c.strokeStyle = '#fff'; c.stroke(); } if (label) { c.fillStyle = on || this.hover === i ? '#1a1208' : '#f4ead8'; c.font = 'bold 28px system-ui'; c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + 10); c.textAlign = 'left'; } };
+    const btn = (x, y, w, h, label, act, on, fill) => { const i = this.buttons.length; this.buttons.push({ x, y, w, h, act }); c.fillStyle = fill || (this.hover === i ? '#f0dcb8' : on ? '#d8a050' : '#3a3228'); this.roundRect(x, y, w, h, 14); c.fill(); if (fill && on) { c.lineWidth = 6; c.strokeStyle = '#fff'; c.stroke(); } if (label) { c.fillStyle = on || this.hover === i ? '#1a1208' : '#f4ead8'; c.font = 'bold 28px system-ui'; c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + 10, w - 10); c.textAlign = 'left'; } };
     c.fillStyle = '#f4ead8'; c.font = 'bold 38px system-ui'; c.fillText('PLASTELINA', 30, 58);
     c.font = '24px system-ui'; c.fillStyle = '#d8c8a8'; c.fillText(cur.msgT > 0 ? cur.msg : 'dotknij przycisku palcem', 300, 56);
     TOOLS.forEach(([t, l], i) => btn(30 + i * 177, 84, 167, 64, l, 'tool:' + t, cur.tool === t));

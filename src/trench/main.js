@@ -187,7 +187,7 @@ class Menu extends CanvasPanel {
   draw(o) {
     const key = JSON.stringify([o, this.hover]); if (key === this.last) return; this.last = key;
     const c = this.ctx; this.background('#b8a878'); this.buttons = [];
-    const btn = (x, y, w, h, label, act, accent) => { const i = this.buttons.length; this.buttons.push({ x, y, w, h, act }); c.fillStyle = this.hover === i ? '#f4e0b0' : accent || '#3a3228'; this.roundRect(x, y, w, h, 12); c.fill(); c.fillStyle = this.hover === i ? '#2a1a06' : '#f4ece0'; c.font = 'bold 26px system-ui'; c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + 9); c.textAlign = 'left'; };
+    const btn = (x, y, w, h, label, act, accent) => { const i = this.buttons.length; this.buttons.push({ x, y, w, h, act }); c.fillStyle = this.hover === i ? '#f4e0b0' : accent || '#3a3228'; this.roundRect(x, y, w, h, 12); c.fill(); c.fillStyle = this.hover === i ? '#2a1a06' : '#f4ece0'; c.font = 'bold 26px system-ui'; c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + 9, w - 10); c.textAlign = 'left'; };
     c.fillStyle = '#f4ead8'; c.font = 'bold 40px system-ui'; c.fillText('OBRONA OKOPÓW', 30, 58);
     let y = 84;
     btn(30, y, 660, 64, o.phase === 'idle' || o.phase === 'dead' ? '▶ START (nowa gra)' : o.paused ? '▶ Wznów' : '❚❚ Pauza', 'run', '#3a6a2a'); y += 78;

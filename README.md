@@ -802,6 +802,16 @@ Technicznie: `src/lod.js` (wybór wersji, wczytywanie i zwalnianie), `src/modele
 `assety-vr/lod/` (lekkie wersje `.lod` i nagrane ruchy tłumu `.ruch`, animowane na karcie graficznej).
 Narzędzia: `narzedzia/lod-buduj.mjs` (robi lekkie wersje), `narzedzia/lod-ruchy.cjs` (nagrywa ruchy).
 
+## Język: polski / English
+
+Przy pierwszym wejściu na dowolną stronę pojawia się wybór języka. Przeglądarka go pamięta we wszystkich trybach; zmienisz go
+przyciskiem `PL / EN` w panelu każdej strony (strona wczytuje się wtedy od nowa, więc trwająca gra zaczyna się od początku)
+albo adresem z `?lang=en` / `?lang=pl`. W goglach wybierz język przed wejściem w VR.
+
+Technicznie: gry piszą teksty po polsku, a `src/jezyk.js` podmienia je na angielskie przy wyświetlaniu (strona, menu VR, napisy).
+Słownik to `src/jezyk-en.js` — dodając w grze nowy tekst, dopisz tam jego tłumaczenie, inaczej pokaże się po polsku.
+Kostucha po angielsku mówi „It is time” (`assets/reaper/its_time.mp3`, syntezator mowy).
+
 ## Parametry URL
 - `?seed=42`: inny losowy teren (las, kolory, ukształtowanie).
 - `?shadows=0`: wyłącza cienie, jeśli brakuje płynności.

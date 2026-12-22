@@ -144,7 +144,7 @@ export class Army {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
     const c = cv.getContext('2d');
     c.fillStyle = SIDES[sq.side].css; c.fillRect(0, 0, 64, 64);
-    c.fillStyle = '#fff'; c.font = 'bold 44px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(TYPES[sq.type].letter, 32, 48);
+    c.fillStyle = '#fff'; c.font = 'bold 44px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(window.Jezyk?.jezyk === 'en' ? { sword: 'S', spear: 'P', bow: 'A', cav: 'C', cat: 'T' }[sq.type] : TYPES[sq.type].letter, 32, 48);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4 * K, 1.1 * K).translate(0.7 * K, 3.6 * K, 0), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
     g.add(pole, flag);

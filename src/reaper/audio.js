@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+const EN = window.Jezyk?.jezyk === 'en';
 
 // Dźwięki kostuchy: kroki, skrzypienie drzwi, bicie serca, buczenie, świst kosy i głos "Już czas".
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -135,7 +136,7 @@ export class ReaperAudio {
     this.fireLevel = 0; this.padLevel = 0;
     this.heartT = 0; this.bpm = 0; this.droneLevel = 0;
     this.voiceB = null;
-    fetch('./assets/reaper/juz_czas.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((a) => ctx.decodeAudioData(a)).then((b) => { this.voiceB = b; }).catch(() => {});
+    fetch(EN ? './assets/reaper/its_time.mp3' : './assets/reaper/juz_czas.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((a) => ctx.decodeAudioData(a)).then((b) => { this.voiceB = b; }).catch(() => {});
   }
   get ready() { return this.ctx.state === 'running'; }
   resume() { if (this.ctx.state !== 'running') this.ctx.resume(); }
@@ -153,9 +154,9 @@ export class ReaperAudio {
   voice(p) {
     if (this.voiceB) { this.at(this.voiceSrc, p, this.voiceB, 2.2); return 'file'; }
     try {
-      const u = new SpeechSynthesisUtterance('Już czas.');
-      u.lang = 'pl-PL'; u.pitch = 0.1; u.rate = 0.55; u.volume = 1;
-      const v = speechSynthesis.getVoices().find((x) => x.lang?.startsWith('pl'));
+      const u = new SpeechSynthesisUtterance(EN ? 'It is time.' : 'Już czas.');
+      u.lang = EN ? 'en-GB' : 'pl-PL'; u.pitch = 0.1; u.rate = 0.55; u.volume = 1;
+      const v = speechSynthesis.getVoices().find((x) => x.lang?.startsWith(EN ? 'en' : 'pl'));
       if (v) u.voice = v;
       speechSynthesis.speak(u);
       return 'tts';

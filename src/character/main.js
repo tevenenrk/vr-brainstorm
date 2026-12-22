@@ -204,7 +204,7 @@ class Menu extends CanvasPanel {
     const btn = (x, y, w, h, label, act, on) => {
       const i = this.buttons.length; this.buttons.push({ x, y, w, h, act });
       c.fillStyle = on ? '#e8a050' : i === this.hover ? '#5a4c3e' : '#3c342c'; this.roundRect(x, y, w, h, 14); c.fill();
-      c.fillStyle = on ? '#1a1208' : '#f4ead8'; c.font = 'bold 24px system-ui'; c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + 8); c.textAlign = 'left';
+      c.fillStyle = on ? '#1a1208' : '#f4ead8'; c.font = 'bold 24px system-ui'; c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + 8, w - 10); c.textAlign = 'left';
     };
     let y = 80;
     btn(30, y, 220, 60, 'Stój', 'mode:stand', st.mode === 'stand'); btn(270, y, 220, 60, 'T-poza', 'mode:tpose', st.mode === 'tpose'); btn(510, y, 220, 60, 'Plik ruchu', 'nextclip', st.mode === 'clip'); y += 76;
