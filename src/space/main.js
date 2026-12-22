@@ -8,7 +8,7 @@ import { Markers, SpeedDust, SHAPE } from './markers.js';
 import { Troops } from './troops.js';
 import { BUTTON, SPOTS, walkable, BREACH, onDeck, inCommand } from './interior.js';
 import { seatOf, PLAYER_SEAT } from './pods.js';
-import { PackAssets } from './packAssets.js';
+import { PackAssets, HERO_STEPS } from './packAssets.js';
 import { makeSaber, setBlade, bladeEnds, segSeg2 } from './saber.js';
 
 const V = () => new THREE.Vector3();
@@ -161,7 +161,7 @@ class Menu extends CanvasPanel {
     btn(30, y, 660, 56, o.mode === 'observe' ? '👁 Widz: zmień punkt widzenia' : '👁 Wyskocz — tryb widza', 'observe', '#2a3a6a'); y += 68;
     btn(30, y, 320, 56, `Krążowniki: ${o.n} na stronę`, 'cruisers', '#3a3a5a'); btn(370, y, 320, 56, o.slow ? 'Zwolnione: WŁ.' : 'Zwolnione: wył.', 'slow', '#4a3a2a'); y += 68;
     btn(30, y, 320, 56, o.marks ? 'Znaczniki: WŁ.' : 'Znaczniki: wył.', 'marks', '#2a4a5a'); btn(370, y, 320, 56, 'Wyśrodkuj kokpit', 'center', '#3a4a3a'); y += 68;
-    btn(30, y, 660, 56, o.pack ? 'Modele z paczki (flota, żołnierze): WŁ.' : 'Modele z paczki (flota, żołnierze): wył.', 'pack', o.pack ? '#4a3a6a' : '#3a3a3a'); y += 68;
+    btn(30, y, 320, 56, o.pack ? 'Modele z paczki: WŁ.' : 'Modele z paczki: wył.', 'pack', o.pack ? '#4a3a6a' : '#3a3a3a'); btn(370, y, 320, 56, `Pełne postacie: ${o.heroes}`, 'heroes', o.heroes > 4 ? '#7a4a1a' : '#4a3a6a'); y += 68;
     btn(30, y, 660, 56, o.freeze ? 'Bitwa za burtą: stoi, gdy jesteś w głębi statku' : 'Bitwa za burtą: toczy się zawsze', 'freeze', '#3a3a5a'); y += 68;
     btn(30, y, 320, 56, 'Restart bitwy', 'restart', '#5a2a2a'); btn(370, y, 320, 56, 'Zamknij menu', 'close'); y += 68;
     btn(30, y, 210, 52, 'Godzilla', 'mode:godzilla.html', '#2a3448'); btn(255, y, 210, 52, 'Okopy', 'mode:trench.html', '#2a3448'); btn(480, y, 210, 52, 'Artyleria', 'mode:index.html', '#2a3448'); y += 74;
@@ -215,6 +215,7 @@ const pistols = [pistolMesh(0), pistolMesh(1)];
 const deskPistol = pistolMesh(0); camera.add(deskPistol); deskPistol.position.set(0.16, -0.15, -0.32); deskPistol.scale.setScalar(1.2);
 // modele z paczki ASSETY_VR: flota w tle, meteory, pistolet, pełne postacie żołnierzy przy graczu
 const pack = new PackAssets(scene, renderer);
+try { const n = parseInt(localStorage.getItem('space.heroMax'), 10); if (HERO_STEPS.includes(n)) pack.heroMax = n; } catch (e) { /* bez pamięci przeglądarki */ }
 pack.onAdapt = (n) => msg(n ? `Płynność: mniej pełnych postaci żołnierzy (${n})` : 'Płynność: żołnierze z paczki wyłączeni, flota zostaje', 3);
 pack.load().then(() => { for (const p of [...pistols, deskPistol]) packPistol(p, pack.pistolClone()); packPistols(pack.on); }).catch((e) => console.warn('ASSETY_VR: nie wczytano modeli', e));
 // pistolet z paczki w miejsce brył; ogniwo w kolorze strony zostaje na zamku
@@ -775,6 +776,12 @@ function menuAction(act) {
   else if (k === 'squadN') state.squadN = (state.squadN + 2) % 10;
   else if (k === 'god') { state.god = battle.god = !state.god; msg(state.god ? 'Nieśmiertelność włączona — ćwicz bez obaw' : 'Nieśmiertelność wyłączona', 2.5); }
   else if (k === 'marks') state.marks = !state.marks;
+  else if (k === 'heroes') {
+    const i = HERO_STEPS.indexOf(pack.heroMax), n = HERO_STEPS[(i + 1) % HERO_STEPS.length];
+    try { localStorage.setItem('space.heroMax', String(n)); } catch (e) { /* bez pamięci przeglądarki */ }
+    if (n > pack.heroMax && pack.ready) msg(`Przygotowuję postacie… (${n})`, 2);
+    pack.setHeroMax(n).then(() => { msg(n ? `Pełne postacie żołnierzy przy Tobie: ${n}${n > 4 ? ' — w goglach może zwolnić' : ''}` : 'Pełne postacie wyłączone — wszyscy żołnierze to lekkie bryły', 3); menu.last = ''; });
+  }
   else if (k === 'pack') { pack.setOn(!pack.on); packPistols(pack.on); msg(pack.on ? 'Modele z paczki: flota w tle, meteory, pistolet, żołnierze przy Tobie' : 'Modele z paczki wyłączone (najlżejsza grafika)', 3); }
   else if (k === 'observe') { if (state.mode !== 'observe') { const p = battle.player ? battle.player.pos.clone() : camW(); setObserver(p.clone().add(V().set(30, 15, 40)), p); msg('Tryb widza', 2); } else nextView(); menu.mesh.visible = false; }
   else if (k === 'cruisers') { battle.nCruisers = battle.nCruisers === 1 ? 2 : 1; restart(); }
@@ -990,6 +997,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyQ' && state.mode === 'foot') switchWeapon();
   if (e.code === 'KeyK') menuAction('god');
   if (e.code === 'KeyL') menuAction('pack');
+  if (e.code === 'KeyH') menuAction('heroes');
   if (e.code === 'KeyB') menuAction('observe');
   if (e.code === 'KeyV' && state.mode === 'observe') nextView();
   if ((e.code === 'KeyT' || e.code === 'Tab') && state.mode === 'pilot') { e.preventDefault(); pickTarget(true); }
@@ -1179,7 +1187,7 @@ function updateHud(xr, alarm) {
   footHud.mesh.visible = xr && state.mode === 'foot';
   if (footHud.mesh.visible) footHud.draw(`❤ ${Math.round(foot.hp)}${state.god ? ' ∞' : ''} · ${state.weapon === 'saber' ? 'MIECZ' : 'PISTOLET'} (A) · ${squadInfo() || desant}`);
   const dm = document.getElementById('msg'); dm.textContent = state.msgT > 0 ? state.msg : ''; dm.style.color = alarm ? '#ff7060' : '';
-  menu.draw({ mode: state.mode, n: battle.nCruisers, slow: state.slow, squadN: state.squadN, god: state.god, marks: state.marks, freeze: state.freeze, pack: pack.on });
+  menu.draw({ mode: state.mode, n: battle.nCruisers, slow: state.slow, squadN: state.squadN, god: state.god, marks: state.marks, freeze: state.freeze, pack: pack.on, heroes: pack.heroMax });
   if (f && state.mode === 'pilot') {
     const inv = f.q.clone().invert(), blips = [];
     for (const x of battle.fighters) { if (x === f || !x.alive || x.parked) continue; const d = x.pos.clone().sub(f.pos).applyQuaternion(inv); if (d.length() > 2500) continue; blips.push({ x: d.x / 2500, y: d.z / 2500, col: x.side === f.side ? (x.squad ? '#60ff90' : '#4ab0ff') : '#ff5a4a', target: x === state.target }); }

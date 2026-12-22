@@ -689,7 +689,8 @@ zmieniają się w pełne postacie z ruchem ProcAnim: Aurora — strażnik kosmic
 po trafieniu przewracają się. Dalsi żołnierze zostają lekkimi bryłami, bo 300 pełnych postaci to za dużo dla gogli.
 Koszt (pomiar na komputerze, bez gogli): flota i meteory ok. 160 tys. trójkątów i prawie zero obliczeń; 3 pełne
 postacie ok. 1 ms na klatkę (ruch ciała liczony co drugą klatkę). Jeśli gogle przez 2–3 s nie nadążają (klatka dłuższa
-o 30%), gra sama zmniejsza liczbę pełnych postaci aż do zera; flota zostaje. Wszystko wczytuje się raz, przy starcie strony.
+o 30%), gra sama zmniejsza liczbę pełnych postaci aż do zera; flota zostaje. Menu → „Pełne postacie”
+(komputer `H`) ustawia ich liczbę: 0, 1, 2, 3, 4, 6 albo 8 — wybór jest pamiętany w przeglądarce. Wszystko wczytuje się raz, przy starcie strony.
 
 **Pilot** (menu → „Pilotuj: Aurora / Morok”, na komputerze `1`/`2`): zawsze zaczynasz zaparkowany w hangarze swojego
 krążownika; prawa gałka do przodu — start. W kokpicie widać nos i skrzydła maszyny, ramę owiewki, drążek, przepustnicę

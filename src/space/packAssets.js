@@ -10,6 +10,7 @@ import { createAssety } from '../../assety-vr/biblioteka/assety-vr.js';
 // Wszystko wczytuje się raz, na starcie (tekstury od razu trafiają do karty graficznej), żeby nie było przycięć w trakcie walki.
 const V = () => new THREE.Vector3();
 export const HERO_MODEL = ['straznik_kosmiczny', 'kosmita'];
+export const HERO_STEPS = [0, 1, 2, 3, 4, 6, 8];   // wybór w menu: ile pełnych postaci naraz (obie strony razem)
 const HERO_IN = 11, HERO_OUT = 15;            // m: od tej odległości żołnierz zmienia się w pełną postać / wraca do brył
 const FLEET = [
   // [model, pozycja, obrót Y, prędkość dryfu (m/s, wzdłuż X)]
@@ -20,7 +21,7 @@ const FLEET = [
 export class PackAssets {
   constructor(scene, renderer) {
     this.scene = scene; this.renderer = renderer;
-    this.ready = false; this.on = true; this.heroMax = 3;
+    this.ready = false; this.on = true; this.heroMax = 3; this.growing = null;
     this.group = new THREE.Group(); this.group.name = 'assety-vr'; scene.add(this.group);
     this.ships = []; this.meteors = null; this.pistol = null; this.pool = [[], []]; this.heroes = []; this.recover = [];
     this.t = 0; this.frameN = 0; this.stats = { heroMs: 0 }; this.slowT = 0; this.dtAvg = 1 / 72; this.onAdapt = null;
@@ -55,7 +56,7 @@ export class PackAssets {
     }
     // pistolet (gracz) i bohaterowie (pula postaci na stronę)
     this.pistol = (await A.wczytaj('pistolet')).obiekt; lit(this.pistol, 0.8);
-    for (const side of [0, 1]) for (let i = 0; i < this.heroMax; i++) this.pool[side].push(await this.makeHero(side));
+    await this.grow();
     // tekstury do karty graficznej od razu (bez przycięcia przy pierwszym pokazaniu)
     const seen = new Set();
     this.scene.traverse((o) => { if (!o.isMesh) return; for (const mt of [].concat(o.material)) for (const v of Object.values(mt)) if (v && v.isTexture && !seen.has(v)) { seen.add(v); this.renderer.initTexture(v); } });
@@ -70,6 +71,19 @@ export class PackAssets {
     z.obiekt.traverse((o) => { if (o.isMesh) for (const mt of [].concat(o.material)) if (mt.isMeshStandardMaterial && !mt.envMap) { mt.envMap = this.env; mt.envMapIntensity = 0.8; } });
     return { side, z, s: null, dead: false, aiming: false, dirty: false, acc: 0 };
   }
+  // pula: po tyle postaci na stronę, ile wynosi limit (tworzone raz, potem używane ponownie)
+  async grow() {
+    while (this.growing) await this.growing;
+    const need = (side) => this.heroMax - this.pool[side].length - this.heroes.filter((h) => h.side === side).length - this.recover.filter((h) => h.side === side).length;
+    this.growing = (async () => { for (const side of [0, 1]) for (let k = need(side); k > 0; k--) this.pool[side].push(await this.makeHero(side)); })();
+    try { await this.growing; } finally { this.growing = null; }
+  }
+  // limit pełnych postaci naraz (menu); nadmiar od razu wraca do brył
+  async setHeroMax(n) {
+    this.heroMax = Math.max(0, n | 0); this.slowT = 0;
+    while (this.heroes.length > this.heroMax) this.release(this.heroes[this.heroes.length - 1]);
+    if (this.ready) await this.grow();
+  }
   setOn(on) {
     this.on = on; this.group.visible = on;
     if (!on) this.releaseAll();
@@ -81,7 +95,7 @@ export class PackAssets {
     h.s = null; h.z.obiekt.removeFromParent();
     if (h.aiming) { h.z.przestan(); h.aiming = false; }
     if (h.dead) { h.dead = false; h.dirty = true; h.recT = 0; h.z.wstan(); this.recover.push(h); }
-    else if (this.pool[h.side].length < this.heroMax) this.pool[h.side].push(h);
+    else this.pool[h.side].push(h);
     this.heroes.splice(this.heroes.indexOf(h), 1);
   }
   // Samo-ograniczanie: jeśli z bohaterami klatki trwają wyraźnie za długo (gogle nie nadążają), mniej bohaterów.
@@ -91,9 +105,7 @@ export class PackAssets {
     if (!this.heroes.length || this.heroMax <= 0) { this.slowT = 0; return; }
     this.slowT = this.dtAvg > target * 1.3 ? this.slowT + frameDt : 0;
     if (this.slowT > 2.5) {
-      this.slowT = 0; this.heroMax--;
-      while (this.heroes.length > this.heroMax) this.release(this.heroes[this.heroes.length - 1]);
-      for (const side of [0, 1]) this.pool[side].length = Math.min(this.pool[side].length, this.heroMax);
+      this.setHeroMax(this.heroMax - 1);
       if (this.onAdapt) this.onAdapt(this.heroMax);
     }
   }
@@ -111,7 +123,7 @@ export class PackAssets {
     this.updateHeroes(dt, troops, P);
     // postacie po upadku wstają w tle, zanim wrócą do puli (jedna na klatkę)
     const r = this.recover[0];
-    if (r) { r.z.update(0.05); r.recT += 0.05; const st = r.z.stan; if (st.mode === 'rest') r.z.wstan(); if (st.mode === 'loco' && r.recT > 1.5) { r.dirty = false; this.recover.shift(); if (this.pool[r.side].length < this.heroMax) this.pool[r.side].push(r); } }
+    if (r) { r.z.update(0.05); r.recT += 0.05; const st = r.z.stan; if (st.mode === 'rest') r.z.wstan(); if (st.mode === 'loco' && r.recT > 1.5) { r.dirty = false; this.recover.shift(); this.pool[r.side].push(r); } }
     this.stats.heroMs = this.stats.heroMs * 0.9 + (performance.now() - t0) * 0.1;
   }
   updateHeroes(dt, troops, P) {
@@ -128,12 +140,13 @@ export class PackAssets {
     for (const s of troops.list) if (s.alive && !s.hero && s.c === P.c && !s.sb && s.role !== 'duelist' && !s.cut) { const d = d2(s); if (d < HERO_IN * HERO_IN) cand.push([d, s]); }
     cand.sort((a, b) => a[0] - b[0]);
     for (const [, s] of cand) {
-      let h = this.pool[s.side].pop();
-      if (!h) { // brak wolnej: zabierz martwego bohatera tej strony
-        const dead = this.heroes.find((x) => x.side === s.side && x.dead && x.s.deadT > 4);       // upadek ma być widać
-        if (!dead) continue;
-        this.release(dead); h = this.pool[s.side].pop(); if (!h) continue;
+      if (this.heroes.length >= this.heroMax) { // limit: zwolnij martwego, jeśli upadek już było widać
+        const dead = this.heroes.find((x) => x.dead && x.s.deadT > 4);
+        if (!dead) break;
+        this.release(dead);
       }
+      const h = this.pool[s.side].pop();
+      if (!h) continue;
       h.s = s; s.hero = h; h.dead = false; this.heroes.push(h);
       s.c.intG.add(h.z.obiekt);
       h.z.obiekt.position.copy(s.pos); h.z.obiekt.rotation.set(0, s.yaw + Math.PI, 0);
