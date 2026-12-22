@@ -310,29 +310,6 @@
    "odcisk": "c307c5cbc474"
   },
   {
-   "nazwa": "mysliwiec_kosmiczny",
-   "opis": "Biały myśliwiec kosmiczny",
-   "kategoria": "kosmos",
-   "skala": "prawdziwa",
-   "szkielet": null,
-   "plik": "kosmos/mysliwiec_kosmiczny.glb",
-   "miniatura": "miniatury/mysliwiec_kosmiczny.jpg",
-   "trojkaty": 29988,
-   "trojkaty_zrodlo": 458526,
-   "MB": 0.93,
-   "pamiec_tekstur_MB": 34,
-   "wymiary_m": [
-    15,
-    6.45,
-    15
-   ],
-   "kosci": 0,
-   "animacje": [],
-   "zrodlo": "postacie meshy/zwykle/Meshy_AI_Realistic_Space_Ship_20260726_texture.glb",
-   "MB_zrodlo": 46.5,
-   "odcisk": "ab81f84a3f82"
-  },
-  {
    "nazwa": "meteor",
    "opis": "Ciemny meteor z kraterami",
    "kategoria": "kosmos",
@@ -377,29 +354,6 @@
    "zrodlo": "postacie meshy/zwykle/Meshy_AI_Regent_Metal_Frame_Pistol_20261027_texture.glb",
    "MB_zrodlo": 32.7,
    "odcisk": "665f0c44a0ee"
-  },
-  {
-   "nazwa": "karabin",
-   "opis": "Karabin z drewnianą kolbą",
-   "kategoria": "bron",
-   "skala": "prawdziwa",
-   "szkielet": null,
-   "plik": "bron/karabin.glb",
-   "miniatura": "miniatury/karabin.jpg",
-   "trojkaty": 30000,
-   "trojkaty_zrodlo": 44806,
-   "MB": 0.69,
-   "pamiec_tekstur_MB": 17,
-   "wymiary_m": [
-    0.0607,
-    0.169,
-    1.1
-   ],
-   "kosci": 0,
-   "animacje": [],
-   "zrodlo": "postacie meshy/zwykle/Meshy_AI_Gun_20260403_texture.glb",
-   "MB_zrodlo": 10.5,
-   "odcisk": "67ad3c4600d3"
   }
  ]
 }
