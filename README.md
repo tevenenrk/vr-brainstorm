@@ -682,6 +682,15 @@ myśliwce i krążowniki nie są liczone, lecące lasery znikają, a statek nie 
 biegnie tylko odliczanie autodestrukcji. Gdy wrócisz do hangaru, bitwa toczy się dalej. Menu → „Bitwa za burtą”
 (komputer `P`) — można to wyłączyć, wtedy wszystko dzieje się naraz.
 
+**Modele z paczki ASSETY_VR** (menu → „Modele z paczki”, komputer `L` — włącz/wyłącz): w tle stoi flota — szary
+niszczyciel za liniami Aurory, krążownik z pomarańczowymi światłami za Morokiem i zielonoszary transportowiec — oraz
+pas meteorów; gracz pieszo trzyma pistolet z paczki. Najbliżsi żołnierze z bronią (do 3, do ok. 11 m od Ciebie)
+zmieniają się w pełne postacie z ruchem ProcAnim: Aurora — strażnik kosmiczny, Morok — kosmita; idą, celują z pistoletu,
+po trafieniu przewracają się. Dalsi żołnierze zostają lekkimi bryłami, bo 300 pełnych postaci to za dużo dla gogli.
+Koszt (pomiar na komputerze, bez gogli): flota i meteory ok. 160 tys. trójkątów i prawie zero obliczeń; 3 pełne
+postacie ok. 1 ms na klatkę (ruch ciała liczony co drugą klatkę). Jeśli gogle przez 2–3 s nie nadążają (klatka dłuższa
+o 30%), gra sama zmniejsza liczbę pełnych postaci aż do zera; flota zostaje. Wszystko wczytuje się raz, przy starcie strony.
+
 **Pilot** (menu → „Pilotuj: Aurora / Morok”, na komputerze `1`/`2`): zawsze zaczynasz zaparkowany w hangarze swojego
 krążownika; prawa gałka do przodu — start. W kokpicie widać nos i skrzydła maszyny, ramę owiewki, drążek, przepustnicę
 i niski ekran (radar, osłony, kadłub, ciąg, torpedy, flary, cel, oddział) — schowany nisko, żeby nie zasłaniał widoku.
@@ -807,7 +816,7 @@ Strona `character.html`. Manekin o wzroście 1,75 m stoi na okrągłej scenie 2,
   - Miejsce sądu z wagą, niebo i piekło (`judgement.js`).
   - Dźwięki proceduralne i przebieg sceny.
 - `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/kaiju.js` (ciało, głowa, ogon, oddech), `src/godzilla/ai.js` (potwór sterowany przez SI), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/fire.js` (pożary i dym), `src/godzilla/people.js` (mieszkańcy), `src/godzilla/traffic.js` (ruch uliczny), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
-- `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, sieć korytarzy i pomieszczeń z siatki 1 m, centrum dowodzenia, miejsca wbicia łodzi, nawigacja po grafie), `src/space/pods.js` (łódź desantowa: kadłub z odnóżami, kabina, siedzący żołnierze), `src/space/troops.js` (żołnierze, oddział, desant, miecze świetlne, posiłki, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/saber.js` (miecz świetlny), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
+- `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, sieć korytarzy i pomieszczeń z siatki 1 m, centrum dowodzenia, miejsca wbicia łodzi, nawigacja po grafie), `src/space/pods.js` (łódź desantowa: kadłub z odnóżami, kabina, siedzący żołnierze), `src/space/troops.js` (żołnierze, oddział, desant, miecze świetlne, posiłki, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/saber.js` (miecz świetlny), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/packAssets.js` (modele z paczki ASSETY_VR: flota w tle, meteory, pistolet, pełne postacie najbliższych żołnierzy z samoograniczaniem), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
 - `src/clay/clay.js` (pole gęstości, wgniatanie, wyciąganie z szyjką, wygładzanie, malowanie, siatka „surface nets”), `src/clay/main.js`: tryb Plastelina.
 - `src/character/skin.js` (postać GLB z takielunkiem sterowana szkieletem `Rig` przez `retarget.js` z paczki, ruchy ProcAnim przeniesione na `Rig`), `assety-vr/` (z paczki ASSETY_VR, skopiowane `pobierz.mjs`: 9 postaci, miniatury, `katalog.json`, biblioteka `procanim/` bez zmian), `src/character/rig.js` (szkielet humanoida i manekin), `src/character/motion.js` (chód i postawa proceduralna, BVH/JSON/CSV, przenoszenie ruchu, klipy), `src/character/main.js`: tryb Postać.
 - `src/trench/world.js`, `src/trench/soldiers.js`, `src/trench/gear.js`, `src/trench/smoke.js` (zasłony dymne), `src/trench/audio.js`, `src/trench/main.js`: tryb Obrona okopów.

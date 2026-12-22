@@ -239,6 +239,167 @@
    "zrodlo": "postacie meshy/takielunek/Meshy_AI_Thornwraith_20261123_animate.glb",
    "MB_zrodlo": 20.4,
    "odcisk": "ed92d070870a"
+  },
+  {
+   "nazwa": "niszczyciel_kosmiczny",
+   "opis": "Szary niszczyciel kosmiczny z dwoma silnikami",
+   "kategoria": "kosmos",
+   "skala": "prawdziwa",
+   "szkielet": null,
+   "plik": "kosmos/niszczyciel_kosmiczny.glb",
+   "miniatura": "miniatury/niszczyciel_kosmiczny.jpg",
+   "trojkaty": 29994,
+   "trojkaty_zrodlo": 361334,
+   "MB": 1.63,
+   "pamiec_tekstur_MB": 56,
+   "wymiary_m": [
+    55.1,
+    49.7,
+    150
+   ],
+   "kosci": 0,
+   "animacje": [],
+   "zrodlo": "postacie meshy/zwykle/Meshy_AI_Human_Destroyer_Ship_20260726_image-to-3d-texture.glb",
+   "MB_zrodlo": 20.8,
+   "odcisk": "9cb2f2bf1aef"
+  },
+  {
+   "nazwa": "statek_kosmiczny_2",
+   "opis": "Ciemny krążownik kosmiczny z pomarańczowymi światłami",
+   "kategoria": "kosmos",
+   "skala": "prawdziwa",
+   "szkielet": null,
+   "plik": "kosmos/statek_kosmiczny_2.glb",
+   "miniatura": "miniatury/statek_kosmiczny_2.jpg",
+   "trojkaty": 29994,
+   "trojkaty_zrodlo": 1259396,
+   "MB": 1.6,
+   "pamiec_tekstur_MB": 34,
+   "wymiary_m": [
+    47.1,
+    58.2,
+    200
+   ],
+   "kosci": 0,
+   "animacje": [],
+   "zrodlo": "postacie meshy/zwykle/statek kosm2.glb",
+   "MB_zrodlo": 46.1,
+   "odcisk": "c29fe4edc3c5"
+  },
+  {
+   "nazwa": "statek_kosmiczny_1",
+   "opis": "Zielonoszary statek kosmiczny",
+   "kategoria": "kosmos",
+   "skala": "prawdziwa",
+   "szkielet": null,
+   "plik": "kosmos/statek_kosmiczny_1.glb",
+   "miniatura": "miniatury/statek_kosmiczny_1.jpg",
+   "trojkaty": 29998,
+   "trojkaty_zrodlo": 961930,
+   "MB": 1.08,
+   "pamiec_tekstur_MB": 34,
+   "wymiary_m": [
+    19.9,
+    21.5,
+    60
+   ],
+   "kosci": 0,
+   "animacje": [],
+   "zrodlo": "postacie meshy/zwykle/statek kosm.glb",
+   "MB_zrodlo": 50,
+   "odcisk": "c307c5cbc474"
+  },
+  {
+   "nazwa": "mysliwiec_kosmiczny",
+   "opis": "Biały myśliwiec kosmiczny",
+   "kategoria": "kosmos",
+   "skala": "prawdziwa",
+   "szkielet": null,
+   "plik": "kosmos/mysliwiec_kosmiczny.glb",
+   "miniatura": "miniatury/mysliwiec_kosmiczny.jpg",
+   "trojkaty": 29988,
+   "trojkaty_zrodlo": 458526,
+   "MB": 0.93,
+   "pamiec_tekstur_MB": 34,
+   "wymiary_m": [
+    15,
+    6.45,
+    15
+   ],
+   "kosci": 0,
+   "animacje": [],
+   "zrodlo": "postacie meshy/zwykle/Meshy_AI_Realistic_Space_Ship_20260726_texture.glb",
+   "MB_zrodlo": 46.5,
+   "odcisk": "ab81f84a3f82"
+  },
+  {
+   "nazwa": "meteor",
+   "opis": "Ciemny meteor z kraterami",
+   "kategoria": "kosmos",
+   "skala": "makieta",
+   "szkielet": null,
+   "plik": "kosmos/meteor.glb",
+   "miniatura": "miniatury/meteor.jpg",
+   "trojkaty": 6518,
+   "trojkaty_zrodlo": 6518,
+   "MB": 0.86,
+   "pamiec_tekstur_MB": 22,
+   "wymiary_m": [
+    1,
+    0.966,
+    0.982
+   ],
+   "kosci": 0,
+   "animacje": [],
+   "zrodlo": "postacie meshy/zwykle/meteor.glb",
+   "MB_zrodlo": 31.9,
+   "odcisk": "97108ac5eaaa"
+  },
+  {
+   "nazwa": "pistolet",
+   "opis": "Czarny pistolet",
+   "kategoria": "bron",
+   "skala": "prawdziwa",
+   "szkielet": null,
+   "plik": "bron/pistolet.glb",
+   "miniatura": "miniatury/pistolet.jpg",
+   "trojkaty": 15000,
+   "trojkaty_zrodlo": 850844,
+   "MB": 0.64,
+   "pamiec_tekstur_MB": 17,
+   "wymiary_m": [
+    0.0323,
+    0.111,
+    0.21
+   ],
+   "kosci": 0,
+   "animacje": [],
+   "zrodlo": "postacie meshy/zwykle/Meshy_AI_Regent_Metal_Frame_Pistol_20261027_texture.glb",
+   "MB_zrodlo": 32.7,
+   "odcisk": "665f0c44a0ee"
+  },
+  {
+   "nazwa": "karabin",
+   "opis": "Karabin z drewnianą kolbą",
+   "kategoria": "bron",
+   "skala": "prawdziwa",
+   "szkielet": null,
+   "plik": "bron/karabin.glb",
+   "miniatura": "miniatury/karabin.jpg",
+   "trojkaty": 30000,
+   "trojkaty_zrodlo": 44806,
+   "MB": 0.69,
+   "pamiec_tekstur_MB": 17,
+   "wymiary_m": [
+    0.0607,
+    0.169,
+    1.1
+   ],
+   "kosci": 0,
+   "animacje": [],
+   "zrodlo": "postacie meshy/zwykle/Meshy_AI_Gun_20260403_texture.glb",
+   "MB_zrodlo": 10.5,
+   "odcisk": "67ad3c4600d3"
   }
  ]
 }

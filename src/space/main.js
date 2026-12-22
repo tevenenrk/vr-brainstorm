@@ -8,6 +8,7 @@ import { Markers, SpeedDust, SHAPE } from './markers.js';
 import { Troops } from './troops.js';
 import { BUTTON, SPOTS, walkable, BREACH, onDeck, inCommand } from './interior.js';
 import { seatOf, PLAYER_SEAT } from './pods.js';
+import { PackAssets } from './packAssets.js';
 import { makeSaber, setBlade, bladeEnds, segSeg2 } from './saber.js';
 
 const V = () => new THREE.Vector3();
@@ -145,7 +146,7 @@ class Banner extends CanvasPanel {
   }
 }
 class Menu extends CanvasPanel {
-  constructor() { super(720, 1120, 0.62); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9996; }
+  constructor() { super(720, 1190, 0.62); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9996; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]); if (key === this.last) return; this.last = key;
@@ -160,6 +161,7 @@ class Menu extends CanvasPanel {
     btn(30, y, 660, 56, o.mode === 'observe' ? '👁 Widz: zmień punkt widzenia' : '👁 Wyskocz — tryb widza', 'observe', '#2a3a6a'); y += 68;
     btn(30, y, 320, 56, `Krążowniki: ${o.n} na stronę`, 'cruisers', '#3a3a5a'); btn(370, y, 320, 56, o.slow ? 'Zwolnione: WŁ.' : 'Zwolnione: wył.', 'slow', '#4a3a2a'); y += 68;
     btn(30, y, 320, 56, o.marks ? 'Znaczniki: WŁ.' : 'Znaczniki: wył.', 'marks', '#2a4a5a'); btn(370, y, 320, 56, 'Wyśrodkuj kokpit', 'center', '#3a4a3a'); y += 68;
+    btn(30, y, 660, 56, o.pack ? 'Modele z paczki (flota, żołnierze): WŁ.' : 'Modele z paczki (flota, żołnierze): wył.', 'pack', o.pack ? '#4a3a6a' : '#3a3a3a'); y += 68;
     btn(30, y, 660, 56, o.freeze ? 'Bitwa za burtą: stoi, gdy jesteś w głębi statku' : 'Bitwa za burtą: toczy się zawsze', 'freeze', '#3a3a5a'); y += 68;
     btn(30, y, 320, 56, 'Restart bitwy', 'restart', '#5a2a2a'); btn(370, y, 320, 56, 'Zamknij menu', 'close'); y += 68;
     btn(30, y, 210, 52, 'Godzilla', 'mode:godzilla.html', '#2a3448'); btn(255, y, 210, 52, 'Okopy', 'mode:trench.html', '#2a3448'); btn(480, y, 210, 52, 'Artyleria', 'mode:index.html', '#2a3448'); y += 74;
@@ -211,6 +213,26 @@ function pistolMesh(side) {
 }
 const pistols = [pistolMesh(0), pistolMesh(1)];
 const deskPistol = pistolMesh(0); camera.add(deskPistol); deskPistol.position.set(0.16, -0.15, -0.32); deskPistol.scale.setScalar(1.2);
+// modele z paczki ASSETY_VR: flota w tle, meteory, pistolet, pełne postacie żołnierzy przy graczu
+const pack = new PackAssets(scene, renderer);
+pack.onAdapt = (n) => msg(n ? `Płynność: mniej pełnych postaci żołnierzy (${n})` : 'Płynność: żołnierze z paczki wyłączeni, flota zostaje', 3);
+pack.load().then(() => { for (const p of [...pistols, deskPistol]) packPistol(p, pack.pistolClone()); packPistols(pack.on); }).catch((e) => console.warn('ASSETY_VR: nie wczytano modeli', e));
+// pistolet z paczki w miejsce brył; ogniwo w kolorze strony zostaje na zamku
+function packPistol(g, o) {
+  if (!o) return;
+  const bb = new THREE.Box3().setFromObject(o), sz = bb.getSize(V());
+  o.rotation.y = Math.PI; o.position.set(0, -0.09 - bb.min.y + 0, -0.07); g.add(o); g.userData.pack = o;
+  g.userData.muzzle0 = g.userData.muzzle.clone(); g.userData.muzzlePack = new THREE.Vector3(0, -0.09 + sz.y * 0.82, -0.07 - sz.z / 2 - 0.01);
+}
+function packPistols(on) {
+  for (const g of [...pistols, deskPistol]) {
+    if (!g.userData.pack) continue;
+    for (let i = 0; i < 3; i++) g.children[i].visible = !on;
+    g.userData.pack.visible = on;
+    g.userData.muzzle.copy(on ? g.userData.muzzlePack : g.userData.muzzle0);
+    g.children[3].visible = !on;          // ogniwo w kolorze strony tylko przy pistolecie z brył
+  }
+}
 // ---------- miecz świetlny (druga broń pieszo) ----------
 const SABER_COL = 0x3aa8ff;
 const vrSaber = makeSaber(SABER_COL); vrSaber.rotation.x = 0.8; vrSaber.visible = false; setBlade(vrSaber, 0);
@@ -753,6 +775,7 @@ function menuAction(act) {
   else if (k === 'squadN') state.squadN = (state.squadN + 2) % 10;
   else if (k === 'god') { state.god = battle.god = !state.god; msg(state.god ? 'Nieśmiertelność włączona — ćwicz bez obaw' : 'Nieśmiertelność wyłączona', 2.5); }
   else if (k === 'marks') state.marks = !state.marks;
+  else if (k === 'pack') { pack.setOn(!pack.on); packPistols(pack.on); msg(pack.on ? 'Modele z paczki: flota w tle, meteory, pistolet, żołnierze przy Tobie' : 'Modele z paczki wyłączone (najlżejsza grafika)', 3); }
   else if (k === 'observe') { if (state.mode !== 'observe') { const p = battle.player ? battle.player.pos.clone() : camW(); setObserver(p.clone().add(V().set(30, 15, 40)), p); msg('Tryb widza', 2); } else nextView(); menu.mesh.visible = false; }
   else if (k === 'cruisers') { battle.nCruisers = battle.nCruisers === 1 ? 2 : 1; restart(); }
   else if (k === 'slow') state.slow = !state.slow;
@@ -966,6 +989,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyE' && state.mode === 'foot') { const P = troops.player; if (P && P.pos.distanceTo(BUTTON.clone().setY(0)) < 2.6) pressButton(foot.c); else rayButton(camW(), V().set(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(Q()))); }
   if (e.code === 'KeyQ' && state.mode === 'foot') switchWeapon();
   if (e.code === 'KeyK') menuAction('god');
+  if (e.code === 'KeyL') menuAction('pack');
   if (e.code === 'KeyB') menuAction('observe');
   if (e.code === 'KeyV' && state.mode === 'observe') nextView();
   if ((e.code === 'KeyT' || e.code === 'Tab') && state.mode === 'pilot') { e.preventDefault(); pickTarget(true); }
@@ -1073,6 +1097,8 @@ function frame() {
   battle.setHidden(state.deep);
   if (state.deep) battle.updatePaused(dt); else battle.update(dt, camW());
   troops.update(dt);
+  pack.update(dt, troops, state.mode === 'foot' ? troops.player : null);
+  pack.adapt(dtR, xr ? 1 / 72 : 1 / 50);
   if (state.mode === 'pod') audio.loop('engine', 'engine', state.pod && !state.pod.docked ? 0.35 : 0.1, 0.45);
   const f = battle.player;
   if (state.mode === 'pilot' && f) {
@@ -1153,7 +1179,7 @@ function updateHud(xr, alarm) {
   footHud.mesh.visible = xr && state.mode === 'foot';
   if (footHud.mesh.visible) footHud.draw(`❤ ${Math.round(foot.hp)}${state.god ? ' ∞' : ''} · ${state.weapon === 'saber' ? 'MIECZ' : 'PISTOLET'} (A) · ${squadInfo() || desant}`);
   const dm = document.getElementById('msg'); dm.textContent = state.msgT > 0 ? state.msg : ''; dm.style.color = alarm ? '#ff7060' : '';
-  menu.draw({ mode: state.mode, n: battle.nCruisers, slow: state.slow, squadN: state.squadN, god: state.god, marks: state.marks, freeze: state.freeze });
+  menu.draw({ mode: state.mode, n: battle.nCruisers, slow: state.slow, squadN: state.squadN, god: state.god, marks: state.marks, freeze: state.freeze, pack: pack.on });
   if (f && state.mode === 'pilot') {
     const inv = f.q.clone().invert(), blips = [];
     for (const x of battle.fighters) { if (x === f || !x.alive || x.parked) continue; const d = x.pos.clone().sub(f.pos).applyQuaternion(inv); if (d.length() > 2500) continue; blips.push({ x: d.x / 2500, y: d.z / 2500, col: x.side === f.side ? (x.squad ? '#60ff90' : '#4ab0ff') : '#ff5a4a', target: x === state.target }); }
@@ -1201,4 +1227,4 @@ async function startXR() {
   b.disabled = !vr; if (!vr) note.textContent = 'Brak gogli VR — gra na komputerze (mysz + klawiatura).';
 })();
 
-window.__space = { desantStart, evacuate, podCabinHere, battle, troops, state, foot, cmd, toggleCmd, dash, switchWeapon, squadInfo, squadAlive, deskSaber, pilot, soldierStart, enterFoot, tryBoard, actionX, command, gazeSelect, pressButton, setObserver, nextView, camera, rig, scene, THREE, look, keys, mouse, frame, pickTarget, fireTorpedo, cockpitRoot, yoke, updateYoke, hands, markers };
+window.__space = { pack, renderer, desantStart, evacuate, podCabinHere, battle, troops, state, foot, cmd, toggleCmd, dash, switchWeapon, squadInfo, squadAlive, deskSaber, pilot, soldierStart, enterFoot, tryBoard, actionX, command, gazeSelect, pressButton, setObserver, nextView, camera, rig, scene, THREE, look, keys, mouse, frame, pickTarget, fireTorpedo, cockpitRoot, yoke, updateYoke, hands, markers };

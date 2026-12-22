@@ -408,7 +408,7 @@ export class Troops {
     for (const s of this.list) {
       const c = s.c;
       if (!near.has(c)) near.set(c, c.g.visible && c.intG.getWorldPosition(_a).distanceTo(camWorld) < 800);
-      if (!near.get(c) || n >= CAP) continue;
+      if (!near.get(c) || n >= CAP || s.hero) continue;       // s.hero: pełna postać z paczki ASSETY_VR (packAssets.js)
       const lk = s.role === 'duelist' ? DUEL : LOOK[s.side];
       const body = s.role === 'squad' ? lk.squad : s.sb && s.role !== 'duelist' ? lk.saber : s.role === 'assault' ? lk.assault : lk.armor;
       _e.set(s.fall, s.yaw, 0); _q.setFromEuler(_e);
