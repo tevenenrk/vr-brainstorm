@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // Rycerz (model Mixamo z animacją biegu) „wypiekany” do statycznych klatek:
 // setki żołnierzy rysowane jako InstancedMesh, każdy w klatce zależnej od fazy kroku.
 export const RUN_FRAMES = 10;
+export const KLEK = RUN_FRAMES + 1, LEZY = RUN_FRAMES + 2;   // klatki umierania: ugięte kolana, bezwładne ciało
 export const IDLE = RUN_FRAMES;           // indeks klatki spoczynkowej (ręce opuszczone)
 
 function load(url) { return new Promise((res, rej) => new GLTFLoader().load(url, res, undefined, rej)); }
@@ -54,6 +55,17 @@ export async function bakeKnight(url, scale) {
     const el = B[fore].getWorldPosition(new THREE.Vector3());
     aim(B[fore], B[hand], el.clone().add(new THREE.Vector3(sx * 0.03, -0.75, 0.55)));
   }
+  capture();
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), kier = (a, b, x, y, z) => aim(B[a], B[b], B[a].getWorldPosition(V()).add(V(x, y, z)));
+  // kolana: uda w przód, golenie w tył, tułów pochylony, ręce zwisają
+  const h0 = B.Hips.position.clone(); { const w = B.Hips.getWorldPosition(V()); w.y -= 0.42; B.Hips.parent.worldToLocal(w); B.Hips.position.copy(w); B.Hips.updateMatrixWorld(true); }
+  kier('Spine', 'Spine1', 0, 1, 0.45); kier('Neck', 'Head', 0, 0.6, 0.8);
+  for (const [S, x] of [['Right', -1], ['Left', 1]]) { kier(S + 'UpLeg', S + 'Leg', x * 0.12, -0.9, 0.42); kier(S + 'Leg', S + 'Foot', x * 0.02, -0.25, -1); kier(S + 'Arm', S + 'ForeArm', x * 0.35, -1, 0.3); kier(S + 'ForeArm', S + 'Hand', x * 0.1, -1, 0.2); }
+  capture();
+  // leży bezwładnie: nogi i ręce rozrzucone (ciało kładzie na ziemi już sama gra)
+  B.Hips.position.copy(h0); B.Hips.updateMatrixWorld(true); kier('Spine', 'Spine1', 0.06, 1, 0); kier('Neck', 'Head', 0.45, 0.8, 0.1);
+  kier('RightUpLeg', 'RightLeg', -0.35, -1, 0.05); kier('RightLeg', 'RightFoot', 0.45, -0.9, -0.08); kier('LeftUpLeg', 'LeftLeg', 0.2, -1, 0); kier('LeftLeg', 'LeftFoot', 0.1, -1, 0);
+  kier('RightArm', 'RightForeArm', -1, 0.25, 0); kier('RightForeArm', 'RightHand', -0.4, 1, 0.05); kier('LeftArm', 'LeftForeArm', 1, -0.55, 0); kier('LeftForeArm', 'LeftHand', 0.7, -0.8, 0.05);
   capture();
   return { frames, hands };
 }

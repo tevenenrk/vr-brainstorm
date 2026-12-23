@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../terrain.js';
+import { wypieczTeren, materialTerenu, materialWody, niebo } from './grunt.js';
+import { Przyroda, budowle } from './przyroda.js';
 
 // Pole bitwy 480 × 640 m (skala 1:400 -> 1,2 × 1,6 m na stole)
 export const MW = 480, MD = 640;
 export const MAP_SCALE = 1 / 400;
 export const UNIT_K = 1.6;          // ludziki i drzewa przesadzone 1,6× (żeby były widoczne na stole)
 export const BASE_Y = -14;
-const RX = 96, RZ = 128, DX = MW / RX;
+const RX = 150, RZ = 200, DX = MW / RX;
 
 function noise(seed) {
   const rng = mulberry32(seed), v = new Float32Array(65536);
@@ -24,28 +25,51 @@ const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
 const POND = { x: 140, z: -60, r: 38 };
 const roadX = (z) => -60 + 45 * Math.sin(z / 110);
 
+// potok: ze stawu na wschód, za krawędź mapy
+export const potokZ = (x) => POND.z + 6 + 14 * Math.sin((x - POND.x) / 26) + 5 * Math.sin(x / 9);
+// pola uprawne przy bokach mapy: środek, pół szerokości, pół długości, kąt, rodzaj (0 zboże, 1 zaorane, 2 zielone)
+export const POLA = [[196, 118, 34, 40, 0.12, 0], [150, 172, 26, 24, 0.1, 1], [-206, -128, 26, 44, -0.08, 1], [-168, -172, 24, 26, -0.1, 0], [205, -232, 26, 34, 0.05, 2], [-208, 196, 24, 40, 0.06, 2]];
+export const ZAGRODY = [[118, 118, 0.5], [104, 142, 2.2], [128, 146, -1.2], [-186, -66, 1.1], [-206, -56, -0.4], [-172, -84, 2.6]];      // chaty: x, z, obrót
+export const WIEZA = [-172, 58], MLYN = [208, 62];
+const wPolu = (x, z, zapas = 0) => { for (let i = 0; i < POLA.length; i++) { const [cx, cz, a, b, k] = POLA[i], c = Math.cos(k), s = Math.sin(k), u = (x - cx) * c - (z - cz) * s, v = (x - cx) * s + (z - cz) * c; if (Math.abs(u) < a + zapas && Math.abs(v) < b + zapas) return i; } return -1; };
+
 export class Field {
   constructor(seed = 3) {
-    this.n1 = noise(seed); this.n2 = noise(seed + 1);
+    this.n1 = noise(seed); this.n2 = noise(seed + 1); this.n3 = noise(seed + 2);
     this.NX = RX + 1; this.NZ = RZ + 1;
+    // place pod budynkami są wyrównane
+    this.place = [...ZAGRODY.map(([x, z]) => [x, z, 9]), [...WIEZA, 10], [...MLYN, 9]].map(([x, z, r]) => [x, z, r, this.surowy(x, z)]);
+    this.przeszkody = [...ZAGRODY.map(([x, z]) => [x, z, 7.5]), [...WIEZA, 8.5], [...MLYN, 6]];
     this.h = new Float32Array(this.NX * this.NZ);
     for (let j = 0; j < this.NZ; j++) for (let i = 0; i < this.NX; i++) this.h[j * this.NX + i] = this.gen(-MW / 2 + i * DX, -MD / 2 + j * DX);
     this.group = new THREE.Group();
     this.build();
-    this.buildTrees();
+    this.przyroda = new Przyroda(this, { roadX, wPolu, potokZ, POND, POLA });
+    this.budowle = budowle(this, { ZAGRODY, WIEZA, MLYN, POLA, roadX }); this.group.add(this.budowle.grupa);
   }
 
-  gen(x, z) {
+  surowy(x, z) {
     let h = 4 + fbm(this.n1, x / 160 + 4, z / 160, 4) * 14 + fbm(this.n2, x / 40, z / 40, 2) * 1.2;
     h += 10 * Math.exp(-(((x + 150) / 70) ** 2 + ((z - 40) / 90) ** 2));   // wzgórze
     h += 7 * Math.exp(-(((x - 160) / 60) ** 2 + ((z + 210) / 70) ** 2));
-    const dp = Math.hypot(x - POND.x, z - POND.z) / POND.r;
-    h = h * sm(0.6, 1.3, dp) + (-2.5) * (1 - sm(0.6, 1.3, dp));
-    const dr = Math.abs(x - roadX(z));
-    if (dr < 8) h = h * 0.7 + (h - 0.3) * 0.3;
+    // skarpy i garby: ostrzejsze załamania zboczy tam, gdzie teren się wznosi
+    const g = fbm(this.n3, x / 55 + 9, z / 55, 3), str = sm(6, 13, h); h += str * (1 - Math.abs(g) * 3.2) * 1.5;
     return h;
   }
-  forest(x, z) { return fbm(this.n2, x / 120 + 7, z / 120 - 3, 3) > 0.4 && Math.abs(z) < 240; }
+  gen(x, z) {
+    let h = this.surowy(x, z);
+    for (const [px, pz, r, ph] of this.place) { const d = Math.hypot(x - px, z - pz); if (d < r * 1.9) h += (ph - h) * (1 - sm(r * 0.85, r * 1.9, d)); }
+    if (h < 1.4) h = 1.4 - 0.35 * (1 - Math.exp(-(1.4 - h)));       // bez przypadkowych kałuż
+    // staw o nierównym brzegu i potok
+    const kat = Math.atan2(z - POND.z, x - POND.x), R = POND.r * (1 + 0.1 * Math.sin(kat * 3 + 1) + 0.06 * Math.sin(kat * 5)), dp = Math.hypot(x - POND.x, z - POND.z) / R;
+    h = h * sm(0.6, 1.35, dp) + (-2.8) * (1 - sm(0.6, 1.35, dp));
+    if (x > POND.x) { const dd = Math.abs(z - potokZ(x)); if (dd < 26) { const k = 1 - sm(2.2, 9 + 7 * sm(3, 9, h), dd); h = Math.min(h, h * (1 - k) + (-0.75) * k); } }
+    // droga wcina się w teren: koleiny i nasyp po bokach
+    const dr = Math.abs(x - roadX(z)); if (dr < 9) h -= 0.45 * (1 - sm(2.6, 5.5, dr)) - 0.18 * Math.exp(-((dr - 6) ** 2) / 2);
+    return h + this.n3(x / 7, z / 7) * 0.22 * sm(0.8, 2.5, h);
+  }
+  forest(x, z) { return fbm(this.n2, x / 120 + 7, z / 120 - 3, 3) > 0.4 && Math.abs(z) < 240 && wPolu(x, z, 4) < 0 && !this.przyZabudowie(x, z, 14); }
+  przyZabudowie(x, z, r) { for (const [px, pz, pr] of this.przeszkody) if (Math.hypot(x - px, z - pz) < pr + r) return true; return false; }
 
   heightAt(x, z) {
     let fx = (x + MW / 2) / DX, fz = (z + MD / 2) / DX;
@@ -82,60 +106,59 @@ export class Field {
   }
 
   build() {
-    const NX = this.NX, NZ = this.NZ, pos = new Float32Array(NX * NZ * 3), col = new Float32Array(NX * NZ * 3);
-    const c = new THREE.Color(), t = new THREE.Color();
-    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-      const k = j * NX + i, x = -MW / 2 + i * DX, z = -MD / 2 + j * DX, h = this.h[k];
-      pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
-      c.setRGB(0.38, 0.56, 0.24).lerp(t.setRGB(0.55, 0.62, 0.3), sm(-0.4, 0.4, fbm(this.n2, x / 60, z / 60, 3)));
-      if (this.forest(x, z)) c.lerp(t.setRGB(0.22, 0.36, 0.15), 0.8);
-      if (Math.abs(x - roadX(z)) < 5) c.lerp(t.setRGB(0.55, 0.47, 0.34), 0.85);
-      if (h < 0.5) c.setRGB(0.45, 0.42, 0.3);
-      // strefy rozstawienia (lekko zaznaczone)
-      if (z > MD / 2 - 110) c.lerp(t.setRGB(0.45, 0.55, 0.75), 0.12);
-      if (z < -MD / 2 + 110) c.lerp(t.setRGB(0.8, 0.45, 0.4), 0.12);
-      col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
+    const NX = this.NX, NZ = this.NZ, H = this.h;
+    // normalne liczone z całej siatki, a sama siatka pocięta na kawałki (poza widokiem nie są rysowane)
+    const nor = (i, j) => { const l = H[j * NX + Math.max(0, i - 1)], r = H[j * NX + Math.min(NX - 1, i + 1)], u = H[Math.max(0, j - 1) * NX + i], d = H[Math.min(NZ - 1, j + 1) * NX + i], x = l - r, y = 2 * DX, z = u - d, q = 1 / Math.hypot(x, y, z); return [x * q, y * q, z * q]; };
+    this.grunt = materialTerenu(); this.kawalki = []; const KX = 3, KZ = 4, sx = RX / KX, sz = RZ / KZ;
+    for (let kz = 0; kz < KZ; kz++) for (let kx = 0; kx < KX; kx++) {
+      const n = (sx + 1) * (sz + 1), pos = new Float32Array(n * 3), no = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = new Uint16Array(sx * sz * 6); let o = 0, q = 0;
+      for (let j = 0; j <= sz; j++) for (let i = 0; i <= sx; i++, o++) { const I = kx * sx + i, J = kz * sz + j; pos.set([-MW / 2 + I * DX, H[J * NX + I], -MD / 2 + J * DX], o * 3); no.set(nor(I, J), o * 3); uv[o * 2] = I / RX; uv[o * 2 + 1] = J / RZ; }
+      for (let j = 0; j < sz; j++) for (let i = 0; i < sx; i++) { const a = j * (sx + 1) + i, b = a + 1, c = a + sx + 1, d = c + 1; idx.set([a, c, b, b, c, d], q); q += 6; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(no, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
+      const m = new THREE.Mesh(g, this.grunt); m.receiveShadow = true; this.group.add(m); this.kawalki.push(m);
     }
-    const idx = [];
-    for (let j = 0; j < RZ; j++) for (let i = 0; i < RX; i++) { const a = j * NX + i, b = a + 1, cc = a + NX, d = cc + 1; idx.push(a, cc, b, b, cc, d); }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
-    m.receiveShadow = true; m.castShadow = true;
-    this.group.add(m); this.terrain = m;
-    const water = new THREE.Mesh(new THREE.CircleGeometry(POND.r * 1.3, 40).rotateX(-Math.PI / 2), new THREE.MeshPhongMaterial({ color: 0x2f6f99, transparent: true, opacity: 0.85, shininess: 80 }));
-    water.position.set(POND.x, 0, POND.z); this.group.add(water);
-    // bryła i świecąca krawędź
-    const side = new THREE.MeshLambertMaterial({ color: 0x5a4632 });
-    for (const [w, d, x, z] of [[MW, 1, 0, MD / 2], [MW, 1, 0, -MD / 2], [1, MD, MW / 2, 0], [1, MD, -MW / 2, 0]]) {
-      const s = new THREE.Mesh(new THREE.BoxGeometry(w, -BASE_Y, d), side); s.position.set(x, BASE_Y / 2, z); this.group.add(s);
-    }
+    // mapa pomocnicza dla karty graficznej: wysokość, las, pole, odległość od drogi
+    const D = new Uint16Array(NX * NZ * 4), hf = THREE.DataUtils.toHalfFloat;
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = -MW / 2 + i * DX, z = -MD / 2 + j * DX, k = (j * NX + i) * 4; D[k] = hf(H[j * NX + i]); D[k + 1] = hf(Math.min(1, Math.max(0, (fbm(this.n2, x / 120 + 7, z / 120 - 3, 3) - 0.34) * 9)) * (this.forest(x, z) || Math.abs(z) < 236 ? 1 : 0) * (wPolu(x, z, 3) < 0 && !this.przyZabudowie(x, z, 12) ? 1 : 0)); D[k + 2] = hf(this.przyZabudowie(x, z, 3) ? 1 : 0); D[k + 3] = hf(0); }
+    this.tDane = new THREE.DataTexture(D, NX, NZ, THREE.RGBAFormat, THREE.HalfFloatType); this.tDane.minFilter = this.tDane.magFilter = THREE.LinearFilter; this.tDane.needsUpdate = true;
+    // woda: jedna płaska siatka nad stawem i potokiem; głębokość bierze z mapy wysokości
+    this.woda = materialWody(this.tDane, MW, MD); const x0 = POND.x - POND.r * 1.35, z0 = POND.z - POND.r * 1.35, x1 = MW / 2, z1 = POND.z + POND.r * 1.35;
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), this.woda); w.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); this.woda.uniforms.srodek.value.set((x0 + x1) / 2, (z0 + z1) / 2); w.renderOrder = 1; this.group.add(w);
+    this.group.add(this.brzegi(nor));
     const slab = new THREE.Mesh(new THREE.BoxGeometry(MW + 14, 6, MD + 14), new THREE.MeshLambertMaterial({ color: 0x2b3036 }));
     slab.position.y = BASE_Y - 3; this.group.add(slab);
     this.glowMaterial = new THREE.MeshBasicMaterial({ color: 0xffc860, toneMapped: false });
     const rim = new THREE.Mesh(new THREE.BoxGeometry(MW + 16, 1.2, MD + 16), this.glowMaterial);
     rim.position.y = BASE_Y - 6.6; this.group.add(rim);
+    this.okolica = this.zrobOkolice(); this.okolica.visible = false; this.group.add(this.okolica);
   }
-
-  buildTrees() {
-    const rng = mulberry32(9);
-    const nonIdx = (g) => (g.index ? g.toNonIndexed() : g);
-    const geo = mergeGeometries([new THREE.CylinderGeometry(0.25, 0.35, 3, 5).translate(0, 1.5, 0), new THREE.ConeGeometry(2.2, 5, 7).translate(0, 4.6, 0), new THREE.ConeGeometry(1.6, 3.6, 7).translate(0, 6.6, 0)].map(nonIdx)).scale(UNIT_K, UNIT_K, UNIT_K);
-    const list = [];
-    for (let z = -MD / 2 + 4; z < MD / 2 - 4; z += 5) for (let x = -MW / 2 + 4; x < MW / 2 - 4; x += 5) {
-      const px = x + (rng() - 0.5) * 4, pz = z + (rng() - 0.5) * 4;
-      if (this.water(px, pz) || Math.abs(px - roadX(pz)) < 7) continue;
-      if (this.forest(px, pz) ? rng() < 0.2 : rng() < 0.0012) list.push([px, this.heightAt(px, pz), pz, 0.8 + rng() * 0.5]);
+  // przekrój ziemi na brzegach makiety: darń, glina, kamienie, skała
+  brzegi() {
+    const pos = [], col = [], idx = [], W = [[0, 0.2, 0.26, 0.1], [0.5, 0.2, 0.15, 0.09], [1.6, 0.3, 0.21, 0.13], [4.5, 0.42, 0.29, 0.17], [8, 0.34, 0.27, 0.2], [99, 0.2, 0.19, 0.19]], N = this.NX, n3 = this.n3;
+    const pas = (pkt, nx, nz) => { const od = pos.length / 3; pkt.forEach(([x, z, h], i) => { for (const [g, r, gg, b] of W) { const f = 1 + 0.25 * n3(i * 0.45 + nx * 9, g * 1.7 + nz * 5), y = g === 99 ? BASE_Y : Math.max(BASE_Y + 0.5, h - g * (1 + 0.25 * n3(i * 0.17, g))); pos.push(x + nx * 0.02, y, z + nz * 0.02); col.push(r * f, gg * f, b * f); } }); for (let i = 0; i < pkt.length - 1; i++) for (let k = 0; k < W.length - 1; k++) { const a = od + i * W.length + k, b = a + W.length; idx.push(a, a + 1, b, b, a + 1, b + 1); } };
+    const P = (i, j) => [-MW / 2 + i * DX, -MD / 2 + j * DX, this.h[j * N + i]], A = (n, f) => Array.from({ length: n }, (_, k) => f(k));
+    pas(A(this.NX, (i) => P(i, RZ)), 0, 1); pas(A(this.NX, (i) => P(RX - i, 0)), 0, -1); pas(A(this.NZ, (j) => P(RX, RZ - j)), 1, 0); pas(A(this.NZ, (j) => P(0, j)), -1, 0);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  }
+  // widok żołnierza: wzgórza, pola i lasy za krawędzią mapy aż po horyzont
+  zrobOkolice() {
+    const katy = []; for (let i = 0; i < 128; i++) katy.push((i / 128) * 6.28318); for (const s of [1, -1]) for (const t of [1, -1]) katy.push((Math.atan2(t * MD, s * MW) + 6.28318) % 6.28318); katy.sort((a, b) => a - b);
+    const R = [0, 7, 20, 45, 90, 160, 260, 400, 600, 850], pos = [], col = [], idx = [], c = new THREE.Color(), t = new THREE.Color(), M = katy.length;
+    for (const a of katy) {
+      const co = Math.cos(a), si = Math.sin(a), rb = Math.min(MW / 2 / Math.abs(co || 1e-9), MD / 2 / Math.abs(si || 1e-9)), bx = co * rb, bz = si * rb, h0 = this.heightAt(bx, bz);
+      for (const r of R) {
+        const x = co * (rb + r), z = si * (rb + r), k = sm(0, 110, r), las = fbm(this.n2, x / 130 + 3, z / 130 + 8, 3) > 0.12 && r > 30, wz = 6 + fbm(this.n1, x / 210, z / 210, 3) * 26 + sm(200, 850, r) * 55 * (0.6 + 0.6 * this.n1(a * 2.2 + 5, 3));
+        pos.push(x, h0 * (1 - k) + wz * k + (las ? 9 : 0) + (r > 0 ? this.n3(x / 14, z / 14) * (las ? 3 : 0.6) : 0), z);
+        if (las) c.setRGB(0.07, 0.13, 0.05); else { const p = this.n3(Math.floor(x / 70) + 0.5, Math.floor(z / 60) + 0.5); c.setRGB(0.17, 0.25, 0.075); if (p > 0.35) c.lerp(t.setRGB(0.42, 0.34, 0.13), 0.7); else if (p < -0.45) c.lerp(t.setRGB(0.2, 0.14, 0.08), 0.6); } c.multiplyScalar(1 + this.n2(x / 11, z / 11) * 0.16); col.push(c.r, c.g, c.b);
+      }
     }
-    const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ flatShading: true }), list.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-    list.forEach((t, i) => {
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rng() * 6.28);
-      m.compose(new THREE.Vector3(t[0], t[1] - 0.2, t[2]), q, new THREE.Vector3(t[3], t[3], t[3]));
-      mesh.setMatrixAt(i, m); mesh.setColorAt(i, c.setRGB(0.2, 0.38, 0.2).offsetHSL((rng() - 0.5) * 0.04, 0, (rng() - 0.5) * 0.1));
-    });
-    mesh.castShadow = true; mesh.receiveShadow = true; mesh.computeBoundingSphere();
-    this.group.add(mesh);
+    const n = R.length; for (let i = 0; i < M; i++) for (let k = 0; k < n - 1; k++) { const a = i * n + k, b = ((i + 1) % M) * n + k; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const G = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.frustumCulled = false; G.add(m); this.kopula = niebo(); G.add(this.kopula); return G;
   }
+  // malowanie ziemi na karcie graficznej (raz, przy starcie) — bez obciążania procesora gogli
+  wypiecz(renderer) { this.grunt.map = wypieczTeren(renderer, this.tDane, { MW, MD, POLA, POND }); this.grunt.needsUpdate = true; }
+  // co klatkę; oko: położenie kamery na mapie, blisko: widok 1:1 (trawa pod nogami, dokładne drzewa)
+  update(oko, blisko, dt) { this.czas = (this.czas || 0) + dt; this.woda.uniforms.t.value = this.czas; this.okolica.visible = blisko; if (blisko) this.kopula.position.copy(oko); this.przyroda.update(oko, blisko, dt, this.czas); this.budowle.update(dt); }
+  odepchnij(s) { for (const [x, z, r] of this.przeszkody) { const dx = s.x - x, dz = s.z - z; if (Math.abs(dx) > r || Math.abs(dz) > r) continue; const d = Math.hypot(dx, dz) || 1; if (d < r) { s.x = x + (dx / d) * r; s.z = z + (dz / d) * r; } } }
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MW, MD, UNIT_K } from './world.js';
-import { RUN_FRAMES, IDLE } from './knight.js';
+import { RUN_FRAMES, IDLE, KLEK, LEZY } from './knight.js';
 
 const G = 9.81;
 const K = UNIT_K;
@@ -108,7 +108,7 @@ export class Army {
     this.stoneMesh.frustumCulled = false; this.stoneMesh.count = 0; this.stoneMesh.castShadow = true;
     parent.add(this.stoneMesh);
     this.grid = new Map();
-    this.onHit = null; this.onPlayerHit = null; this.onDeath = null; this.onImpact = null; this.onLaunch = null;
+    this.onPlayerHit = null; this.onDeath = null; this.onImpact = null; this.onLaunch = null;
     this.knight = null; this.lod = 'lo';
     this.time = 0;
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._q2 = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1); this._c = new THREE.Color(); this._up = new THREE.Vector3(0, 1, 0); this._x = new THREE.Vector3(1, 0, 0); this._v = new THREE.Vector3();
@@ -202,7 +202,7 @@ export class Army {
     const T = TYPES[sq.type], alive = this.alive(sq);
     if (!alive.length) return;
     // morale: duże straty -> ucieczka
-    if (!T.siege && !sq.routed && alive.length < sq.size0 * 0.33 && this.enemyNear(sq, 25)) { sq.routed = true; sq.routT = 12; sq.order = null; }
+    if (!T.siege && !sq.routed && alive.length < sq.size0 * 0.33 && this.enemyNear(sq, 25)) { sq.routed = true; sq.routT = 12; sq.order = null; this.onUcieczka?.(sq, ...this.center(sq)); }
     if (sq.routed) {
       sq.withdraw = 0;
       sq.routT -= dt;
@@ -232,7 +232,7 @@ export class Army {
       const [ex, ez] = this.center(o.squad);
       const d = Math.hypot(ex - sq.ax, ez - sq.az);
       if (T.range) { const near = T.minRange ? T.minRange + 15 : 30; if (d > T.range * 0.85) { tx = ex; tz = ez; } else if (d < near) { tx = sq.ax - (ex - sq.ax) / d * 20; tz = sq.az - (ez - sq.az) / d * 20; } }
-      else { tx = ex; tz = ez; if (d < (T.mount ? 130 : 40) || o.run) speed = T.run; }
+      else { tx = ex; tz = ez; if (d < (T.mount ? 130 : 40) || o.run) speed = T.run; if (speed === T.run && d > 14 && d < 150 && !(this.time < sq.okrzykT)) { sq.okrzykT = this.time + 28; this.onSzarza?.(sq, sq.ax, sq.az); } }
       wantFacing = Math.atan2(ex - sq.ax, ez - sq.az);
       // jazda: po kilku sekundach zwarcia odskakuje i szarżuje ponownie
       if (T.mount) {
@@ -289,15 +289,15 @@ export class Army {
       else { gx = s.x; gz = s.z; }
       if (d <= T.reach && s.cd <= 0) {
         s.cd = T.cd * rnd(0.85, 1.2); s.anim = 1;
-        const charging = T.charge && s.momentum > 0.35;
-        if (charging || Math.random() < 0.68) {
+        const charging = T.charge && s.momentum > 0.35, trafil = charging || Math.random() < 0.68;
+        this.onCios?.(s, t, trafil, charging);
+        if (trafil) {
           let dmg = T.dmg * rnd(0.8, 1.2);
           if (T.firstStrike && t.type !== 'spear' && d > TYPES[t.type].reach) dmg *= T.firstStrike;
           if (s.type === 'spear' && TYPES[t.type].mount) dmg *= ANTI_CAV;
           if (charging) { dmg *= T.charge; s.momentum = 0; this.charges = (this.charges || 0) + 1; }
           this.damage(t, dmg, s);
         }
-        if (this.onHit && Math.random() < 0.25) this.onHit(s);
       }
     } else {
       const p = this.slotPos(sq, s);
@@ -356,19 +356,56 @@ export class Army {
     if (T.charge) s.momentum = Math.hypot(vx, vz) > T.run * 0.6 ? 1 : Math.max(0, s.momentum - dt * 1.2);
     s.x += vx * dt; s.z += vz * dt;
     s.x = Math.max(-MW / 2 + 1, Math.min(MW / 2 - 1, s.x)); s.z = Math.max(-MD / 2 + 1, Math.min(MD / 2 - 1, s.z));
+    this.field.odepchnij(s);
     s.phase += Math.hypot(vx, vz) * dt * (T.mount ? 0.9 : 2);
   }
 
-  damage(t, dmg, from) {
+  // jak ginie: zależnie od tego, skąd i czym dostał, czy biegł i czy siedział na koniu
+  smierc(t, od, rodzaj) {
+    const kon = TYPES[t.type].mount, v = Math.hypot(t.vx, t.vz) / K, dx = t.x - (od?.x ?? t.x), dz = t.z - (od?.z ?? t.z), d = Math.hypot(dx, dz) || 1, kx = d > 0.01 && od ? dx / d : Math.sin(t.yaw), kz = d > 0.01 && od ? dz / d : Math.cos(t.yaw);
+    const m = t.smierc = { klip: 'zgon_tyl', dyaw: 0, vx: 0, vz: 0, vy: 0, y: 0, dl: 0.9, rusza: Math.random() < 0.3, z: [t._k, t._t], n: null }, szarza = od && TYPES[od.type]?.charge && Math.hypot(od.vx, od.vz) > TYPES[od.type].run * 0.45;
+    // kierunek uderzenia względem postaci: przód klatki dostał → pada w tył
+    const doPrz = kx * Math.sin(t.yaw) + kz * Math.cos(t.yaw), r = Math.random(); let k;
+    if (rodzaj === 'kamien' || szarza) { k = doPrz > 0.2 ? 'przod' : 'tyl'; const s = (rodzaj === 'kamien' ? rnd(1.4, 2.8) : rnd(1.4, 2.8)) * K; m.vx = kx * s; m.vz = kz * s; m.vy = (rodzaj === 'kamien' ? rnd(1.8, 3) : rnd(1.4, 2.4)) * K; m.y = 0.01; }
+    else if (v > 2.2 && !kon && r < 0.75) { k = 'przod'; m.vx = t.vx * 0.55; m.vz = t.vz * 0.55; }
+    else if (rodzaj === 'strzala') k = r < 0.34 ? 'kolana' : r < 0.62 ? 'osun' : r < 0.85 ? 'tyl' : 'bok';
+    else k = doPrz > 0.45 ? (r < 0.6 ? 'przod' : 'kolana') : doPrz < -0.45 ? (r < 0.42 ? 'tyl' : r < 0.62 ? 'kolana' : r < 0.82 ? 'osun' : 'bok') : r < 0.75 ? 'bok' : 'kolana';
+    m.klip = 'zgon_' + k; m.dl = { tyl: 1.3, przod: 1.5, bok: 1.5, kolana: 2.1, osun: 2.4 }[k] * rnd(0.9, 1.15);
+    // ciało dokręca się tak, by padać w stronę, w którą pchnął je cios
+    if (k === 'tyl' || k === 'przod' || k === 'bok') m.dyaw = wrap(Math.atan2(kx, kz) - (k === 'tyl' ? Math.PI : k === 'bok' ? Math.PI / 2 : 0) - t.yaw) * (k === 'przod' && v > 2.2 ? 0 : 0.8);
+    if (Math.abs(m.dyaw) > 1.6) m.dyaw = Math.sign(m.dyaw) * 1.6;
+    if (kon) {
+      m.pedzi = v; m.konZyje = rodzaj !== 'kamien' && Math.random() < 0.42; m.kon = v > 3 ? 'zgon_bieg' : 'zgon_deba'; m.konDl = v > 3 ? 1.5 : 2; m.klip = 'zgon_' + (Math.random() < 0.5 ? 'tyl' : 'bok'); m.dl = 1.4; m.strona = Math.random() < 0.5 ? -1 : 1; m.dyaw = -m.strona * 0.5;
+      m.h = { x: t.x, z: t.z, yaw: t.yaw, v: Math.max(v, 1) * K, faza: t.phase, cel: t.yaw + (Math.random() - 0.5) * 2.2, dalej: 1 }; const s = Math.min(v, 6) * K * 0.55; m.vx = Math.sin(t.yaw) * s; m.vz = Math.cos(t.yaw) * s; m.vy = 1.2 * K; m.y = 0.75 * K;
+    }
+  }
+  umiera(s, dt) {
+    const m = s.smierc; if (!m || s.t > 20) return; const F = this.field;
+    if (m.y > 0) { m.vy -= G * K * 0.8 * dt; m.y += m.vy * dt; if (m.y <= 0) { m.y = 0; m.vx *= 0.35; m.vz *= 0.35; } } else { const q = Math.exp(-dt * 4); m.vx *= q; m.vz *= q; }
+    if (Math.abs(m.vx) + Math.abs(m.vz) > 0.05) { s.x = Math.max(-MW / 2 + 2, Math.min(MW / 2 - 2, s.x + m.vx * dt)); s.z = Math.max(-MD / 2 + 2, Math.min(MD / 2 - 2, s.z + m.vz * dt)); m.n = null; }
+    if (!m.upadl && s.t > m.dl * 0.62 && m.y <= 0) { m.upadl = true; this.onUpadek?.(s); for (let k = 0; k < (TYPES[s.type].mount ? 6 : 3); k++) this.fx.smoke.spawn({ p: new THREE.Vector3(s.x + rnd(-1, 1), F.heightAt(s.x, s.z) + 0.15, s.z + rnd(-1, 1)), v: new THREE.Vector3(rnd(-1.2, 1.2), rnd(0.2, 0.7), rnd(-1.2, 1.2)), life: rnd(0.6, 1.2), s0: 0.15, s1: rnd(0.4, 0.75), c0: 0x9a8a68, c1: 0xb8ac8c, a: 0.5, drag: 0.4 }); }
+    const h = m.h; if (!h || !h.dalej) return;
+    if (m.konZyje) {      // spłoszony koń bez jeźdźca ucieka z pola
+      h.v += (TYPES.cav.run * 0.95 - h.v) * Math.min(1, dt * 1.5); h.yaw += wrap(h.cel - h.yaw) * Math.min(1, dt * 1.2); if (Math.random() < dt * 0.25) h.cel += rnd(-0.7, 0.7);
+      if (F.heightAt(h.x + Math.sin(h.yaw) * 9, h.z + Math.cos(h.yaw) * 9) < 0.3) h.cel += 2 * dt * 3; h.x += Math.sin(h.yaw) * h.v * dt; h.z += Math.cos(h.yaw) * h.v * dt; h.faza += h.v * dt * 0.9; if (!F.inside(h.x, h.z)) h.dalej = 0;
+    } else { h.v *= Math.exp(-dt * 2.6); h.x = Math.max(-MW / 2 + 3, Math.min(MW / 2 - 3, h.x + Math.sin(h.yaw) * h.v * dt)); h.z = Math.max(-MD / 2 + 3, Math.min(MD / 2 - 3, h.z + Math.cos(h.yaw) * h.v * dt)); if (h.v < 0.05) h.dalej = 0; }
+  }
+  // ciało kładzie się zgodnie ze zboczem; a: 0 stoi, 1 leży
+  stok(x, z, a, q) {
+    const F = this.field, e = 1.2, n = (this._n ??= new THREE.Vector3()).set(F.heightAt(x - e, z) - F.heightAt(x + e, z), 2 * e, F.heightAt(x, z - e) - F.heightAt(x, z + e)).normalize(); this._q3 ??= new THREE.Quaternion(); this._q4 ??= new THREE.Quaternion();
+    return q.premultiply(this._q3.setFromUnitVectors(this._up, n).slerp(this._q4.identity(), 1 - a));
+  }
+
+  damage(t, dmg, from, rodzaj) {
     if (t.state !== 'alive') return;
     t.hp -= dmg;
     if (from && from.isPlayer && t.side !== from.side && this.onPlayerDealt) this.onPlayerDealt(t, dmg, t.hp <= 0);
     if (t.isPlayer && this.onPlayerHit) this.onPlayerHit(dmg, from);
     if (t.hp <= 0) {
-      t.state = 'dead'; t.t = 0;
+      t.state = 'dead'; t.t = 0; this.smierc(t, from, rodzaj);
       const dx = t.x - (from?.x ?? t.x), dz = t.z - (from?.z ?? t.z), d = Math.hypot(dx, dz) || 1;
       t.fall.set(dx / d, 0, dz / d);
-      this.fx.smoke.spawn({ p: new THREE.Vector3(t.x, this.field.heightAt(t.x, t.z) + 1.5, t.z), v: new THREE.Vector3(0, 1.5, 0), life: 0.8, s0: 0.5, s1: 1.4, c0: 0x7a1a14, c1: 0x4a2a20, drag: 0.5 });
+for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd(-0.2, 0.2), this.field.heightAt(t.x, t.z) + rnd(1.6, 2.1), t.z + rnd(-0.2, 0.2)), v: new THREE.Vector3((dx / d) * rnd(0.5, 3) + rnd(-1, 1), rnd(0.5, 2.6), (dz / d) * rnd(0.5, 3) + rnd(-1, 1)), life: rnd(0.35, 0.7), s0: rnd(0.05, 0.12), s1: rnd(0.08, 0.2), c0: 0x7a1410, c1: 0x4a1410, drag: 0.7, g: 9 });
       if (this.onDeath) this.onDeath(t);
     }
   }
@@ -426,7 +463,7 @@ export class Army {
     if (!sol) return false;
     const spread = 0.015;
     sol.v.applyAxisAngle(this._up, rnd(-spread, spread)).multiplyScalar(rnd(0.99, 1.01));
-    this.fire(from, sol.v, s.side, s);
+    this.fire(from, sol.v, s.side, s); this.onLuk?.(s);
     return true;
   }
   launchStone(s, t) {
@@ -448,7 +485,7 @@ export class Army {
       if (d > R) return;
       let dmg = TYPES.cat.stone * (1 - d / R * 0.7) * rnd(0.8, 1.2);
       if (TYPES[o.type].armor) dmg *= 0.6;
-      this.damage(o, dmg, a.shooter);
+      this.damage(o, dmg, { x: a.pos.x, z: a.pos.z, side: a.side }, 'kamien');
     });
     for (let k = 0; k < 14; k++) this.fx.smoke.spawn({ p: a.pos.clone().add(new THREE.Vector3(rnd(-1, 1), 0.3, rnd(-1, 1))), v: new THREE.Vector3(rnd(-4, 4), rnd(2, 6), rnd(-4, 4)), life: rnd(1.2, 2.4), s0: 0.6, s1: 2.4, c0: 0x6a5a44, c1: 0xa89a82, drag: 0.35, g: 2 });
     if (this.onImpact) this.onImpact(a.pos);
@@ -480,8 +517,9 @@ export class Army {
           // tarcza: strzała z przodu dużo słabsza
           if (TYPES[hit.type].barding) dmg *= TYPES[hit.type].barding;
           if (TYPES[hit.type].armor) dmg *= TYPES[hit.type].armor;
-          if (TYPES[hit.type].shield) { const f = Math.sin(hit.yaw) * -a.vel.x + Math.cos(hit.yaw) * -a.vel.z; if (f > 0.3 * a.vel.length()) dmg *= 0.25; }
-          this.damage(hit, dmg, a.shooter);
+          let wTarcze = false; if (TYPES[hit.type].shield) { const f = Math.sin(hit.yaw) * -a.vel.x + Math.cos(hit.yaw) * -a.vel.z; if (f > 0.3 * a.vel.length()) { dmg *= 0.25; wTarcze = true; } }
+          this.onStrzala?.(a.pos, wTarcze ? 'tarcza' : 'cialo', true);
+          this.damage(hit, dmg, a.shooter, 'strzala');
           this.arrows.splice(i, 1);
           done = true; break;
         }
@@ -489,7 +527,7 @@ export class Army {
         if (!F.inside(a.pos.x, a.pos.z)) { this.arrows.splice(i, 1); done = true; break; }
         if (a.pos.y <= g) {
           if (a.stone) { a.pos.y = g; this.stoneImpact(a); a.stuck = true; a.t = 0; a.pos.y = g + 0.2 * K; done = true; break; }
-          a.stuck = true; a.t = 0; a.pos.y = g; done = true;
+          a.stuck = true; a.t = 0; a.pos.y = g; done = true; this.onStrzala?.(a.pos, 'ziemia', true);
         }
       }
       if (!done && a.t > 12) this.arrows.splice(i, 1);
@@ -527,7 +565,7 @@ export class Army {
     if (running) {
       this.time += dt;
       for (const sq of this.squads) this.squadAI(sq, dt, sq.auto || sq.side === 1);
-      for (const s of this.soldiers) { if (s.state === 'alive' && !s.isPlayer) this.soldierAI(s, dt); else s.t += dt; }
+      for (const s of this.soldiers) { if (s.state === 'alive' && !s.isPlayer) this.soldierAI(s, dt); else if (s.state === 'dead') { s.t += dt; this.umiera(s, dt); } else s.t += dt; }
       this.updateArrows(dt);
     }
     this.soldiers = this.soldiers.filter((s) => !(s.state === 'dead' && s.t > 90));
@@ -545,7 +583,7 @@ export class Army {
     const shield = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.72, 0.56).scale(K, K, K), new THREE.MeshLambertMaterial({ color: 0xffffff }), CAP);
     shield.instanceMatrix.setUsage(THREE.DynamicDrawUsage); shield.setColorAt(0, new THREE.Color()); shield.castShadow = true; shield.frustumCulled = false; shield.count = 0;
     this.parent.add(shield);
-    this.knight = { sets: { hi: mk(hi), lo: mk(lo) }, hands: hi.hands, shield, buckets: new Array(RUN_FRAMES + 1).fill(0), ns: 0 };
+    this.knight = { sets: { hi: mk(hi), lo: mk(lo) }, hands: hi.hands, shield, buckets: new Array(hi.frames.length).fill(0), ns: 0 };
   }
   drawKnight(s, sel, i) {
     const F = this.field, kn = this.knight;
@@ -555,11 +593,10 @@ export class Army {
     if (sel.has(s.sq)) this._c.lerp(new THREE.Color(1, 1, 0.55), 0.4);
     let f = IDLE;
     if (s.state === 'dead') {
-      this._v.set(s.fall.z, 0, -s.fall.x);
-      this._q2.setFromAxisAngle(this._v, Math.min(1, s.t / 0.4) * Math.PI / 2);
-      this._q.premultiply(this._q2);
-      y += 0.12 * K;
-      this._c.multiplyScalar(0.45);
+      const m = s.smierc, kl = m && (m.klip === 'zgon_kolana' || m.klip === 'zgon_osun'), t0 = kl ? 0.55 : 0.05, u = Math.max(0, Math.min(1, (s.t - t0) / (kl ? 0.75 : 0.6))), a = u * u + (u >= 1 ? Math.max(0, Math.sin((s.t - t0) * 14)) * -0.05 * Math.exp(-(s.t - t0 - 0.6) * 6) : 0);
+      this._v.set(s.fall.z, 0, -s.fall.x); if (kl) this._v.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw)); this._q2.setFromAxisAngle(this._v, a * Math.PI / 2); this._q.premultiply(this._q2); this.stok(s.x, s.z, a, this._q);
+      y += 0.12 * K * a + (m?.y || 0); f = u > 0.55 ? LEZY : kl || u > 0.15 ? KLEK : IDLE;
+      this._c.multiplyScalar(1 - 0.55 * Math.min(1, s.t));
     } else if (Math.hypot(s.vx, s.vz) > 0.4 && !(s.anim > 0)) f = Math.floor((((s.phase / 8.4) % 1) + 1) % 1 * RUN_FRAMES) % RUN_FRAMES;
     this._p.set(s.x, y, s.z);
     this._m.compose(this._p, this._q, this._s);
@@ -593,16 +630,12 @@ export class Army {
     let y = this.field.heightAt(s.x, s.z);
     this._q.setFromAxisAngle(this._up, s.yaw);
     if (sel.has(s.sq)) c.lerp(this._zolty ??= new THREE.Color(1, 1, 0.55), 0.45);
-    if (dead) {
-      this._v.set(s.fall.z, 0, -s.fall.x);
-      this._q.premultiply(this._q2.setFromAxisAngle(this._v, Math.min(1, s.t / 0.4) * Math.PI / 2));
-      y += (T.mount ? 0.3 : 0.14) * K; c.multiplyScalar(0.18);
-    }
+    if (dead) return this.drawSmierc(s, i, ns, c);
     this._p.set(s.x, y, s.z); const m = this._m.compose(this._p, this._q, this._s), wm = (this._wm ??= new THREE.Matrix4()), h = (this._h ??= new THREE.Matrix4());
     const droga = s.phase / (T.mount ? 0.9 : 2) / K, idzie = !dead && v > 0.25, bieg = v > (T.mount ? 3.6 : 2.1), atak = s.anim > 0 && !dead, sw = atak ? Math.sin(s.anim * Math.PI) : 0;
     if (T.mount) {
       const klip = !idzie ? 'stoj' : bieg ? 'biegnij' : 'idz', t = droga / (bieg ? 4.6 : 1.9);
-      mo.kon.dodaj(m.elements, 0, c.r, c.g, c.b, klip, t);
+      mo.kon.dodaj(m.elements, 0, c.r, c.g, c.b, klip, t); s._k = klip; s._t = t;
       const S = mo.kon.staw('siodlo', klip, t, h).elements, B = mo.biodra;
       wm.copy(m).multiply(h.makeTranslation(S[12] - B[0] * K, S[13] - B[1] * K, S[14] - B[2] * K));
       mo.jezdziec.dodaj(wm.elements, 0, c.r, c.g, c.b, 'jazda', 0);
@@ -621,7 +654,7 @@ export class Army {
     else if (atak && !(lk && idzie)) { klip = pf + 'atak'; t = lk ? 0.35 : 1 - s.anim; }
     else if (mierzy) { klip = 'atak'; t = 0.35; }
     else if (idzie) { klip = pf + (bieg ? 'biegnij' : 'idz'); t = droga / (bieg ? 2.7 : 1.45) + (s.slot[0] + s.slot[1]) * 0.37; }
-    w.dodaj(m.elements, 0, c.r, c.g, c.b, klip, t);
+    w.dodaj(m.elements, 0, c.r, c.g, c.b, klip, t); s._k = klip; s._t = t;
     if (wl && !dead) {
       const bojowo = atak || bieg || !!s.target;      // włócznia do przodu w walce, w szyku i marszu oparta pionowo
       const D = w.staw('dlonP', klip, t, h).elements;
@@ -633,6 +666,32 @@ export class Army {
       const D = w.staw('przedramie', klip, t, h).elements;
       this._v.set(D[12] + 0.13 * K, D[13], D[14] + 0.14 * K).applyMatrix4(m);
       this.knight.shield.setMatrixAt(ns, wm.compose(this._v, this._q, this._s)); this.knight.shield.setColorAt(ns, SIDES[s.side].color); ns++;
+    }
+    return ns;
+  }
+
+  // umieranie wojska z paczki: nagrane upadki (assety-vr/lod/*.ruch), płynnie z pozy, w której postać dostała
+  drawSmierc(s, i, ns, c) {
+    const mo = this.modele, M = this.meshes[s.type], F = this.field, m = s.smierc || (s.smierc = { klip: 'zgon_tyl', dl: 1, dyaw: 0, y: 0, z: [] }), kon = TYPES[s.type].mount, wm = (this._wm ??= new THREE.Matrix4()), h = (this._h ??= new THREE.Matrix4());
+    const u = Math.min(1, s.t / m.dl), po = Math.max(0, s.t - m.dl), a = u * u * (3 - 2 * u), ciemno = 1 - 0.72 * Math.min(1, Math.max(0, s.t - 0.6) / 2.5); c.multiplyScalar(ciemno);
+    let tk = u; if (m.rusza && po > 0 && po < 9) tk = 1 - 0.035 * (0.5 - 0.5 * Math.cos(po * 2.6)) * (1 - po / 9);      // ranny jeszcze się porusza
+    this._q.setFromAxisAngle(this._up, s.yaw + m.dyaw * Math.min(1, s.t / 0.45)); this.stok(s.x, s.z, a, this._q);
+    this._p.set(s.x, F.heightAt(s.x, s.z) + (kon ? 0 : m.y), s.z); const lk = s.type === 'bow', w = kon ? mo.jezdziec : lk ? mo.luk : s.type === 'spear' ? mo.wlocz : mo.miecz;
+    if (kon) {      // jeździec zlatuje na bok, koń osobno: pada albo ucieka
+      const z = Math.min(1, s.t / 0.5); this._v.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw)).multiplyScalar(m.strona * 1.25 * K * z); this._p.add(this._v); this._p.y += m.y;
+      const H = m.h; if (H && !(m.konZyje && !H.dalej)) {
+        const q = (this._q5 ??= new THREE.Quaternion()).setFromAxisAngle(this._up, H.yaw), kt = Math.min(1, s.t / m.konDl); if (!m.konZyje) this.stok(H.x, H.z, kt, q); wm.compose(this._v.set(H.x, F.heightAt(H.x, H.z), H.z), q, this._s);
+        const e = m.konZyje ? 1 : ciemno, B = SIDES[s.side].color; if (m.konZyje) mo.kon.dodaj(wm.elements, 0, B.r, B.g, B.b, 'biegnij', H.faza / 0.9 / K / 4.6); else mo.kon.dodaj(wm.elements, 0, B.r * e, B.g * e, B.b * e, m.kon, kt, m.z[0], m.z[1], Math.min(1, s.t / 0.25));
+      }
+    }
+    const mat = this._m.compose(this._p, this._q, this._s); w.dodaj(mat.elements, 0, c.r, c.g, c.b, m.klip, tk, kon ? 'jazda' : m.z[0], m.z[1] || 0, Math.min(1, s.t / (kon ? 0.35 : 0.2)));
+    // włócznia i tarcza wypadają z rąk i zostają na ziemi
+    if (s.type === 'spear' || kon) { const g = Math.min(1, s.t / 0.7), k2 = (s.slot[0] * 7.3 + s.slot[1] * 3.1) % 1.2; this._v.set(s.x + Math.cos(s.yaw + k2) * 0.7 * K, 0, s.z - Math.sin(s.yaw + k2) * 0.7 * K); this._v.y = F.heightAt(this._v.x, this._v.z) + 0.05 * K + (1 - g * g) * 1.1 * K; const q = this._q2.setFromAxisAngle(this._up, s.yaw + k2); this.stok(this._v.x, this._v.z, g, q); if (g < 1) q.multiply(this._q3.setFromAxisAngle(this._x, -1.3 * (1 - g))); M.weap.setMatrixAt(i, wm.compose(this._v, q, this._s)); }
+    else M.weap.setMatrixAt(i, wm.makeScale(0, 0, 0));
+    M.weap.setColorAt(i, this._c2 ??= new THREE.Color(1, 1, 1));
+    if (s.type === 'sword' && this.knight && ns < 1200) {
+      const g = Math.min(1, s.t / 0.6), k2 = (s.slot[0] * 5.1 + s.slot[1] * 2.3) % 1.5; this._v.set(s.x - Math.cos(s.yaw + k2) * 0.75 * K, 0, s.z + Math.sin(s.yaw + k2) * 0.75 * K); this._v.y = F.heightAt(this._v.x, this._v.z) + 0.06 * K + (1 - g * g) * 1.0 * K;
+      const q = this._q2.setFromAxisAngle(this._up, s.yaw + k2 * 2); this.stok(this._v.x, this._v.z, g, q); q.multiply(this._q3.setFromAxisAngle(this._q4z ??= new THREE.Vector3(0, 0, 1), g * 1.5)); this.knight.shield.setMatrixAt(ns, wm.compose(this._v, q, this._s)); this.knight.shield.setColorAt(ns, SIDES[s.side].color); ns++;
     }
     return ns;
   }
@@ -658,10 +717,10 @@ export class Army {
       if (s.state === 'dead' && TYPES[s.type].siege) this._c.multiplyScalar(0.3);
       else if (s.state === 'dead') {
         this._v.set(s.fall.z, 0, -s.fall.x);
-        this._q2.setFromAxisAngle(this._v, Math.min(1, s.t / 0.4) * Math.PI / 2);
-        this._q.premultiply(this._q2);
-        y += 0.15 * K;
-        this._c.multiplyScalar(0.45);
+        const u = Math.min(1, s.t / 0.75), a = u * u; this._q2.setFromAxisAngle(this._v, a * Math.PI / 2 - (u >= 1 ? Math.max(0, Math.sin((s.t - 0.75) * 12)) * 0.08 * Math.exp(-(s.t - 0.75) * 6) : 0));
+        this._q.premultiply(this._q2); this.stok(s.x, s.z, a, this._q);
+        y += 0.15 * K * a;
+        this._c.multiplyScalar(1 - 0.55 * u);
       } else if (!TYPES[s.type].siege) y += Math.abs(Math.sin(s.phase)) * (TYPES[s.type].mount ? 0.14 : 0.06) * K;
       this._p.set(s.x, y, s.z);
       this._m.compose(this._p, this._q, this._s);

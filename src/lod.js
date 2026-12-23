@@ -178,12 +178,13 @@ class Warstwa {
 
   // ---------- co klatkę ----------
   zacznij() { this.n = 0; }
-  dodaj(mat, i16, r, g, b, clip, t) {
+  // zKlip, zT, u: płynne przejście z innej pozy (u = 0 poza stara, 1 nowa), np. z biegu w upadek
+  dodaj(mat, i16, r, g, b, clip, t, zKlip, zT = 0, u = 1) {
     if (this.n >= this.cap) { this.cap *= 2; for (const k of ['mac', 'kol', 'ani']) { const a = new Float32Array(this.cap * (k === 'mac' ? 16 : 3)); a.set(this[k]); this[k] = a; } }
     const n = this.n++;
     for (let k = 0, o = n * 16; k < 16; k++) this.mac[o + k] = mat[i16 + k];
     this.kol[n * 3] = r; this.kol[n * 3 + 1] = g; this.kol[n * 3 + 2] = b;
-    if (this.R) this.klatka(clip, t, this.ani, n * 3);
+    if (this.R) { this.klatka(clip, t, this.ani, n * 3); if (zKlip && u < 1) { const A = this.ani, o = n * 3, b = A[o + 2] > 0.5 ? A[o + 1] : A[o]; this.klatka(zKlip, zT, A, o); if (A[o + 2] > 0.5) A[o] = A[o + 1]; A[o + 1] = b; A[o + 2] = u; } }
   }
   // klip zapętlony: t = numer cyklu (część ułamkowa to faza); klip „taśma”: t od 0 do 1
   klatka(nazwa, t = 0, out = [0, 0, 0], o = 0) {

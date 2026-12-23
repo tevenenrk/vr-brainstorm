@@ -1,0 +1,13 @@
+bitwa.ogg, bitwa.json — dźwięki bitwy średniowiecznej
+
+Nagrania pochodzą z gry 0 A.D. — autor: Wildfire Games (http://www.wildfiregames.com/).
+Licencja: Creative Commons Attribution-ShareAlike 3.0 (http://creativecommons.org/licenses/by-sa/3.0/).
+
+Twórcy dźwięków wymienieni w grze: Carsten Rojahn, Mike Stanton, Nolan, Tony i Lucas (DynamiteSoundBytes), Evan Bogunia,
+Kaitlynn Hegarty, LAVS, Marcio Durón, Damian Kastbauer, Matt Sherman, Pat Mclelland, Shawn Anthony Poxleitner, Pureon,
+Ryan Davies, Sam Assoum, Sam Gossner, Ron Lacy; głosy: Kaitlynn Hegarty, Camille Tidjditi, Nicolas Auvray,
+Marine Hasselvender, Stanislas Dolcini, Bahare Abasian, Mostafa Lotfi.
+
+Zmiany: nagrania przycięto, wyrównano im głośność, przefiltrowano i połączono w jeden plik; część zmiksowano w zapętlone tła
+(zgiełk bitwy, marsz, bieg, tętent, okrzyk szarży). Skrypt: narzedzia/dzwieki-sredniowiecze.py.
+Pliki w tym katalogu są udostępnione na tej samej licencji: CC BY-SA 3.0.

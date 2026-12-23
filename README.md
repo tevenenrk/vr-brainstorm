@@ -296,7 +296,7 @@ wznoszenie chmury. Tempo można też ustawiać ręcznie (0,02–40×).
 
 ## Tryb: Bitwa średniowieczna
 
-Pole bitwy 480 × 640 m w skali 1:400 (1,2 × 1,6 m na stole) z pagórkami, lasami, stawem i drogą. Piesze oddziały liczą
+Pole bitwy 480 × 640 m w skali 1:400 (1,2 × 1,6 m na stole) z pagórkami, lasami, stawem, potokiem, polami, wioskami i drogą. Piesze oddziały liczą
 ~20 ludzi, konne 12, każdy oddział ze sztandarem w kolorze strony i literą rodzaju:
 
 | Oddział | Działanie |
@@ -333,6 +333,17 @@ bez rozkazu albo po dojściu na miejsce sam kontratakuje wroga, który podejdzie
 strony. Animacja jest „wypieczona” do 10 klatek i rysowana instancyjnie: setki żołnierzy kosztują kilkanaście
 wywołań rysowania. Model ma dwa poziomy szczegółów: ok. 700 trójkątów na makiecie i ok. 2400 z bliska oraz
 po wcieleniu. Broń i tarcza (w barwach strony) trzymają się dłoni.
+
+**Teren:** łąki z kwiatami, zaorane i zbożowe pola, skarpy, droga z koleinami, chaty, wiatrak, ruina wieży, płoty, świerki,
+dęby, brzozy, krzaki i głazy. Ziemia jest malowana raz przy starcie, a trawa, zboże i dokładne drzewa pojawiają się tylko
+wokół Ciebie w widoku żołnierza. Za krawędzią mapy widać wtedy dalsze wzgórza i niebo z chmurami. Wojsko obchodzi budynki.
+
+**Umieranie:** sposób upadku zależy od ciosu: na plecy, na twarz, na bok, na kolana i na twarz albo powolne osunięcie się.
+Broń wypada z ręki, jeździec spada z konia, a koń wali się na ziemię albo ucieka sam.
+
+**Dźwięki:** prawdziwe nagrania (zgiełk, miecze, tarcze, strzały, konie, okrzyki, katapulty) rozmieszczone w przestrzeni:
+słychać, skąd dochodzą. Pochodzą z gry 0 A.D. (Wildfire Games, licencja CC BY-SA 3.0); autorzy są
+w `assets/medieval/dzwieki/LICENCJA.txt`.
 
 **Rozstawianie:** przed startem bitwy (pauza) oddział od razu staje we wskazanym miejscu na Twojej połowie.
 Przed startem możesz rozstawić także czerwonych. W trakcie bitwy czerwoni walczą sami.
@@ -855,6 +866,8 @@ Kostucha po angielsku mówi „It is time” (`assets/reaper/its_time.mp3`, synt
 - `src/battle/army.js`, `src/battle/main.js`: symulacja dwóch armii (piechota, czołgi, artyleria) i tryb obserwatora.
 - `src/nuke/world.js`, `src/nuke/blast.js`, `src/nuke/main.js`: makieta 40 × 40 km z miastem, model i wizualizacja wybuchu jądrowego.
 - `src/medieval/knight.js`: wypiekanie animacji modelu rycerza (`assets/medieval/knight_*.glb`) do klatek.
+- `src/medieval/grunt.js`, `src/medieval/przyroda.js`: malowanie ziemi, woda, niebo; drzewa, trawa i budowle.
+- `src/medieval/dzwieki.js`: dźwięki bitwy (plik robi `narzedzia/dzwieki-sredniowiecze.py`).
 - `src/medieval/world.js`, `src/medieval/army.js`, `src/medieval/main.js`: pole bitwy, oddziały średniowieczne (szyki, walka wręcz, łucznictwo, morale), dowodzenie i wcielenie w żołnierza.
 - `src/reaper/room.js`, `src/reaper/reaper.js`, `src/reaper/fire.js`, `src/reaper/afterlife.js`, `src/reaper/audio.js`, `src/reaper/main.js`: tryb Kostucha.
   - Odczyt skanu pokoju z WebXR i siatka nawigacyjna z A*.

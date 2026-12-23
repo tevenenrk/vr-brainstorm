@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { Effects, Sound } from '../effects.js';
+import { Effects } from '../effects.js';
+import { Obloki } from '../disasters/czastki.js';
+import { Dzwieki, podepnijBitwe } from './dzwieki.js';
 import { TableManipulator } from '../table.js';
 import { CanvasPanel } from '../hud.js';
 import { Field, MW, MD, MAP_SCALE, UNIT_K } from './world.js';
@@ -138,19 +140,10 @@ mapGroup.scale.setScalar(MAP_SCALE);
 tableRoot.add(mapGroup);
 const field = new Field();
 mapGroup.add(field.group);
-const effects = new Effects(mapGroup, field, { fire: 400, smoke: 800 });
-const sound = new Sound(camera, scene);
-{
-  const ctx = sound.listener.context, sr = ctx.sampleRate, n = Math.floor(sr * 0.35), buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) { const t = i / sr; d[i] = (Math.sin(2 * Math.PI * 1250 * t) * 0.5 + Math.sin(2 * Math.PI * 1870 * t) * 0.35 + (Math.random() - 0.5) * 0.3 * Math.exp(-t * 60)) * Math.exp(-t * 12); }
-  sound.buffers.clang = buf;
-  sound.buffers.thud = sound.makeBoom(ctx, 1.1, 650, 38, 5);
-  // katapulta: trzask ramienia o poprzeczkę + świst
-  const m = Math.floor(sr * 0.5), b2 = ctx.createBuffer(1, m, sr), e = b2.getChannelData(0);
-  let lp = 0;
-  for (let i = 0; i < m; i++) { const t = i / sr; lp += 0.15 * ((Math.random() - 0.5) - lp); e[i] = (t < 0.03 ? (Math.random() - 0.5) * 1.4 * (1 - t / 0.03) : 0) + Math.sin(2 * Math.PI * 140 * t) * Math.exp(-t * 30) * 0.8 + lp * 2.5 * Math.exp(-((t - 0.2) ** 2) / 0.01); }
-  sound.buffers.launch = b2;
-}
+field.wypiecz(renderer);
+const effects = new Effects(mapGroup, field, { fire: 8, smoke: 8 });
+{ const o = effects.obloki = new Obloki(mapGroup, 900); effects.smoke = o.dym; o.uni.slonce.value.set(0.45, 1, 0.35).normalize(); o.uni.kSlonce.value.setRGB(1, 0.94, 0.84); }
+const sound = new Dzwieki(camera);
 const army = new Army(field, mapGroup, effects);
 // model rycerza dla piechoty (dwa poziomy szczegółów: makieta i widok 1:1)
 Promise.all([bakeKnight('./assets/medieval/knight_hi.glb', UNIT_K), bakeKnight('./assets/medieval/knight_lo.glb', UNIT_K)])
@@ -162,37 +155,8 @@ const hud = new MHud(), menu = new MMenu();
 document.getElementById('hud').appendChild(hud.canvas);
 document.getElementById('menu').appendChild(menu.canvas);
 const toWorld = (p) => p.clone().applyMatrix4(mapGroup.matrixWorld);
-let lastSnd = 0, clockT = 0;
-army.onImpact = (p) => sound.play('thud', toWorld(p), state.avatar ? 1 : 0.7);
-army.onLaunch = (p) => sound.play('launch', toWorld(p), 0.6);
-army.onHit = (s) => { if (clockT - lastSnd < 0.06) return; lastSnd = clockT; sound.play('clang', toWorld(new THREE.Vector3(s.x, field.heightAt(s.x, s.z) + 2, s.z)), 0.4); };
-
-// tupot oddziałów w marszu: najbliższe maszerujące oddziały
-const marchSrc = Array.from({ length: 6 }, () => { const a = new THREE.PositionalAudio(sound.listener); a.setDistanceModel('inverse'); a.setRolloffFactor(1.2); scene.add(a); return a; });
-let marchI = 0;
-function updateMarch(dt) {
-  if (sound.listener.context.state !== 'running' || !state.started || state.paused) return;
-  const cam = camera.getWorldPosition(new THREE.Vector3()), cand = [];
-  for (const sq of army.squads) {
-    const al = army.alive(sq);
-    if (!al.length) continue;
-    let v = 0; const k = Math.min(6, al.length); for (let i = 0; i < k; i++) v += Math.hypot(al[i].vx, al[i].vz); v /= k;
-    if (v < 0.8 * UNIT_K) { sq.marchT = 0; continue; }
-    sq.marchT = (sq.marchT || 0) - dt * state.speed;
-    if (sq.marchT > 0) continue;
-    const [cx, cz] = army.center(sq), w = toWorld(new THREE.Vector3(cx, field.heightAt(cx, cz) + 1, cz));
-    cand.push({ sq, w, d: w.distanceTo(cam), n: al.length, run: v > 3 * UNIT_K });
-  }
-  cand.sort((a, b) => a.d - b.d);
-  for (const c of cand.slice(0, 3)) {
-    c.sq.marchT = c.run ? 0.34 : 0.55;
-    const a = marchSrc[marchI = (marchI + 1) % marchSrc.length];
-    if (a.isPlaying) a.stop();
-    a.setBuffer(sound.buffers.march); a.setRefDistance(state.avatar ? 5 : 0.35);
-    a.setVolume(Math.min(1, c.n / 18) * (c.sq.type === 'cav' ? 1.1 : c.sq.type === 'cat' ? 1.6 : 0.75)); a.playbackRate = (c.sq.type === 'cav' ? 0.7 : c.sq.type === 'cat' ? 0.45 : 1) * (0.92 + Math.random() * 0.16);
-    a.position.copy(c.w); a.updateMatrixWorld(); a.play();
-  }
-}
+let clockT = 0;
+podepnijBitwe(sound, { army, field, swiat: (p) => p.applyMatrix4(mapGroup.matrixWorld), gracz: () => state.avatar });
 // celownik trybu żołnierza: wskazany wrogi oddział
 const aimRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff5a4a, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
 aimRing.visible = false; aimRing.frustumCulled = false;
@@ -230,7 +194,7 @@ function preset() {
 }
 function toggleMenu(v) { const show = v ?? !menu.mesh.visible; menu.mesh.visible = show; hud.mesh.visible = !show; document.getElementById('menu').style.display = show ? 'block' : 'none'; }
 function runToggle() {
-  if (!state.started) { state.started = true; state.paused = false; msg('Bitwa się zaczyna!', '#ffd08a'); }
+  if (!state.started) { state.started = true; state.paused = false; msg('Bitwa się zaczyna!', '#ffd08a'); const p = camera.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(state.avatar ? 25 : 0.4, 0, state.avatar ? 10 : -0.6)); sound.play('rog', p); }
   else state.paused = !state.paused;
 }
 function menuAction(act) {
@@ -484,7 +448,8 @@ function playerAttack(dirWorld, power = 1) {
   const d = dirWorld.clone().transformDirection(_inv.copy(mapGroup.matrixWorld).invert()); d.y = 0; d.normalize();
   const hits = army.playerStrike(player, d.x, d.z);
   player.anim = 1;
-  if (hits) { sound.play('clang', camera.getWorldPosition(new THREE.Vector3()), 0.8); for (const o of ctrls) if (o.hand === 'right') pulse(o, 0.8, 80); }
+  const przed = camera.getWorldPosition(new THREE.Vector3()).addScaledVector(dirWorld, 1); sound.play(player.type === 'sword' ? 'zamach' : 'pchniecie', przed, 0.7);
+  if (hits) { sound.play(Math.random() < 0.5 ? 'tarczaM' : 'cialo', przed); for (const o of ctrls) if (o.hand === 'right') pulse(o, 0.8, 80); }
   void power;
 }
 // trafienie ostrzem: odcinek broni (w dłoni) przecina sylwetkę wroga z odpowiednią prędkością
@@ -514,14 +479,14 @@ function meleeContact(o, dt) {
   const power = Math.min(2, tipSpeed / 3);
   for (const s of hit) { s.playerHitT = clockT; army.playerHit(player, s, power); }
   player.anim = 1;
-  sound.play('clang', now[N - 1], 0.8);
+  sound.play(['miecz', 'tarczaM', 'tarczaD', 'cialo'][(Math.random() * 4) | 0], now[N - 1], 1.1);
 }
 function playerShoot(fromWorld, dirWorld, power) {
   if (!player) return;
   _inv.copy(mapGroup.matrixWorld).invert();
   const from = fromWorld.clone().applyMatrix4(_inv), d = dirWorld.clone().transformDirection(_inv);
   army.fire(from, d.multiplyScalar(ARROW_V * (0.45 + 0.55 * power)), player.side, player);
-  sound.play('pop', fromWorld, 0.3);
+  sound.play('luk', fromWorld, 1.2);
 }
 // znacznik trafienia (X na środku widoku) i krótkie „tyk”
 const hitMark = new CanvasPanel(128, 128, 0.05);
@@ -537,27 +502,9 @@ function drawHitMark(kill) {
 hitMark.mesh.material.depthTest = false; hitMark.mesh.renderOrder = 1000; hitMark.mesh.position.set(0, 0, -0.6); hitMark.mesh.visible = false;
 camera.add(hitMark.mesh);
 let hitT = 0, hitKill = false;
-{
-  const ctx = sound.listener.context, sr = ctx.sampleRate;
-  const mk = (dur, fn) => { const n = Math.floor(sr * dur), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = fn(i / sr); return b; };
-  sound.buffers.hitmark = mk(0.09, (t) => (Math.sin(2 * Math.PI * 3100 * t) * 0.5 + Math.sin(2 * Math.PI * 4650 * t) * 0.3 + Math.sin(2 * Math.PI * 6900 * t) * 0.15) * Math.exp(-t * 70) + (t < 0.004 ? (Math.random() - 0.5) * 0.9 : 0));
-  sound.buffers.hitkill = mk(0.22, (t) => { const a = (u) => (u > 0 ? (Math.sin(2 * Math.PI * 2600 * u) * 0.5 + Math.sin(2 * Math.PI * 3900 * u) * 0.3) * Math.exp(-u * 45) : 0); return a(t) + a(t - 0.075) * 0.9; });
-  // tupot maszerującego oddziału: kilkanaście kroków + pobrzękiwanie zbroi
-  const steps = Array.from({ length: 12 }, () => [Math.random() * 0.32, 55 + Math.random() * 35, 0.5 + Math.random() * 0.5]);
-  const jingle = Array.from({ length: 10 }, () => [Math.random() * 0.4, 2800 + Math.random() * 3200]);
-  let lp = 0;
-  sound.buffers.march = mk(0.6, (t) => {
-    lp += 0.12 * ((Math.random() * 2 - 1) - lp);
-    let v = 0;
-    for (const [t0, f, a] of steps) { const u = t - t0; if (u > 0) v += (Math.sin(2 * Math.PI * f * u) * 0.8 + lp * 2.2) * a * Math.exp(-u * 28); }
-    for (const [t0, f] of jingle) { const u = t - t0; if (u > 0) v += Math.sin(2 * Math.PI * f * u) * 0.06 * Math.exp(-u * 40); }
-    return Math.tanh(v * 0.7);
-  });
-}
-const tick = new THREE.Audio(sound.listener);
 function playerHitFx(kill) {
   hitT = kill ? 0.4 : 0.22; hitKill = kill; drawHitMark(kill);
-  if (sound.listener.context.state === 'running') { if (tick.isPlaying) tick.stop(); tick.setBuffer(sound.buffers[kill ? 'hitkill' : 'hitmark']); tick.setVolume(kill ? 0.9 : 0.75); tick.play(); }
+  if (player) { const p = camera.getWorldPosition(new THREE.Vector3()); sound.play('cialo', p, kill ? 1.2 : 0.8); }
   for (const o of ctrls) if (o.source && (o.hand === 'right' || player?.type === 'bow')) pulse(o, kill ? 1 : 0.85, kill ? 140 : 60);
 }
 army.onPlayerDealt = (t, dmg, kill) => { if (state.avatar) playerHitFx(kill); };
@@ -790,7 +737,9 @@ function updateSun() {
   cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = 0.3 * s; cam.far = 6 * s;
   cam.updateProjectionMatrix(); sun.shadow.normalBias = 0.0015 * s;
 }
-function simStep(dt) { army.update(dt, state.started && !state.paused); effects.update(dt); }
+function simStep(dt) { army.update(dt, state.started && !state.paused); effects.update(dt); effects.obloki.update(dt); }
+const _oko = new THREE.Vector3();
+function rysujTeren(dt) { camera.getWorldPosition(_oko).applyMatrix4(_inv.copy(mapGroup.matrixWorld).invert()); field.update(_oko, state.avatar || tableRoot.scale.x > 12, dt); effects.obloki.rysuj(_oko, { niebo: 1, slonce: 1 }); }
 function orderText(sq) {
   const o = sq?.order;
   if (sq?.routed) return 'UCIEKA!';
@@ -865,7 +814,7 @@ renderer.setAnimationLoop(() => {
   const sdt = dt * state.speed, n = Math.ceil(sdt / 0.04);
   for (let i = 0; i < n; i++) simStep(sdt / n);
   updateAvatar(dt);
-  updateMarch(dt);
+  sound.update(dt, { army, field, kamera: camera, swiat: (p) => p.applyMatrix4(mapGroup.matrixWorld), gra: state.started && !state.paused, speed: state.speed, avatar: state.avatar, K: UNIT_K });
   // oddział gracza: po wykonaniu rozkazu wraca za dowódcą
   if (state.avatar && player && player.sq && !player.sq.routed && (!player.sq.order || (player.sq.order.type === 'move' && player.sq.order.reached && player.sq.order.auto))) army.order(player.sq, { type: 'follow', soldier: player });
   hitT = Math.max(0, hitT - dt);
@@ -885,6 +834,7 @@ renderer.setAnimationLoop(() => {
   scene.updateMatrixWorld();
   army.lod = state.avatar || tableRoot.scale.x > 12 || (!xr && camera.position.distanceTo(controls.target) < 0.12) ? 'hi' : 'lo';
   army.render(state.avatar ? null : sel, state.avatar);
+  rysujTeren(dt);
   updateMarkers();
   // łuk: naciąganie widać po strzale cofanej do twarzy
   if (state.avatar && player?.type === 'bow' && weapons.arrow.visible) weapons.arrow.position.z = drawStart !== null ? Math.min(0.5, (clockT - drawStart) * 0.6) : 0;
@@ -909,4 +859,4 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 preset();
-window.__med = { lod, renderer, tableRoot, mapGroup, simStep, army, state, camera, controls, menuAction, enterAvatar, exitAvatar, THREE, field, get selected() { return primary(); }, set selected(v) { sel = new Set(v ? [v] : []); }, get sel() { return sel; }, set sel(v) { sel = v; }, groupFormation, issueGroup, pointerDown, pointerUp, aimFacing, meleeContact, mapGroup, scene, updateAvatar, get player() { return player; } };
+window.__med = { rysujTeren, effects, sound, lod, renderer, tableRoot, mapGroup, simStep, army, state, camera, controls, menuAction, enterAvatar, exitAvatar, THREE, field, get selected() { return primary(); }, set selected(v) { sel = new Set(v ? [v] : []); }, get sel() { return sel; }, set sel(v) { sel = v; }, groupFormation, issueGroup, pointerDown, pointerUp, aimFacing, meleeContact, mapGroup, scene, updateAvatar, get player() { return player; } };
