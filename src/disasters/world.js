@@ -43,6 +43,7 @@ const fbm = (n, x, y, o) => { let a = 1, f = 1, s = 0, t = 0; for (let i = 0; i 
 export const smoothstep = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 export const lerp = (a, b, t) => a + (b - a) * t;
 const UP = new THREE.Vector3(0, 1, 0);
+const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bq2 = new THREE.Quaternion(), _bv = new THREE.Vector3(), _bs = new THREE.Vector3(), _bc = new THREE.Color(), _bc2 = new THREE.Color();
 
 // odległość punktu od łamanej + parametr długości
 function polyDist(pts, x, z) {
@@ -91,6 +92,7 @@ export class World {
     this.buildTrees();
     this.buildProps();
     this.active = new Set();     // budynki w trakcie animacji
+    this.pada = new Set();       // przewracające się drzewa
     this.onCollapse = null;
     this.waterSurface = null;    // (x,z) => poziom wody albo null — ustawiane przez symulację wody
   }
@@ -556,21 +558,30 @@ export class World {
     body.computeBoundingSphere(); roof.computeBoundingSphere();
   }
 
-  placeBuilding(b) {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    let sy = 1, tilt = 0, col = b.color;
-    if (b.state === 'collapsing') { const k = Math.min(1, b.t / 2.2); sy = lerp(1, 0.16, k * k); tilt = 0.25 * k * (b.tiltDir || 1); }
-    else if (b.state === 'ruin') { sy = 0.16; tilt = 0.25 * (b.tiltDir || 1); }
-    else if (b.state === 'gone') sy = 0.04;
-    e.set(tilt * 0.4, b.rot, tilt);
-    q.setFromEuler(e);
-    const h = Math.max(1.2, b.h * sy);
-    m.compose(new THREE.Vector3(b.x, b.y, b.z), q, new THREE.Vector3(b.w, h, b.d));
+  // zawalenie: 'pad' — wieżowiec przewraca się w kierunku dir, 'siad' — dom osiada w chmurze pyłu; prz: [kąt, ox, oz] — chwilowe kołysanie
+  placeBuilding(b, prz = null) {
+    const m = _bm, q = _bq.setFromAxisAngle(UP, b.rot); let sy = 1, y = b.y, x = b.x, z = b.z;
+    const Z = b.zaw, wali = b.state === 'collapsing' || b.state === 'ruin';
+    if (wali && Z) {
+      const k = b.state === 'ruin' ? 1 : Math.min(1, b.t / Z.T);
+      if (Z.typ === 'pad') {
+        const kp = Math.min(1, k / 0.72), po = Math.max(0, (k - 0.72) / 0.28);
+        q.premultiply(_bq2.setFromAxisAngle(_bv.set(Z.dz, 0, -Z.dx), 1.52 * Math.pow(kp, 2.6) - 0.03 * Math.sin(po * Math.PI)));
+        y -= Math.min(b.w, b.d) * 0.22 * po * po; sy = 1 - 0.12 * po;
+      } else {
+        const e = k * k * (1.6 - 0.6 * k), dr = b.state === 'ruin' ? 0 : (1 - k) * 0.6;
+        q.premultiply(_bq2.setFromAxisAngle(_bv.set(Z.dz, 0, -Z.dx), Z.kat * e));
+        y -= (b.h * Z.ile) * e; x += Math.sin(b.t * 41 + b.x) * dr; z += Math.cos(b.t * 37 + b.z) * dr;
+      }
+    } else if (b.state === 'gone') sy = 0.0001;
+    else if (prz) q.premultiply(_bq2.setFromAxisAngle(_bv.set(prz[1], 0, prz[2]), prz[0]));
+    const h = b.h * sy, zn = b.state === 'gone' ? 0.0001 : 1;
+    m.compose(_bv.set(x, y, z), q, _bs.set(b.w * zn, h, b.d * zn));
     this.bodyMesh.setMatrixAt(b.i, m);
-    this.bodyMesh.setColorAt(b.i, col);
+    this.bodyMesh.setColorAt(b.i, b.color);
     if (b.roof) {
-      const rh = b.state === 'ok' || b.state === 'burning' ? Math.min(b.w, b.d) * 0.55 : 0.01;
-      m.compose(new THREE.Vector3(b.x, b.y + h, b.z), q, new THREE.Vector3(b.w, rh, b.d));
+      _bv.set(0, h, 0).applyQuaternion(q); _bv.x += x; _bv.y += y; _bv.z += z;
+      m.compose(_bv, q, _bs.set(b.w * zn, Math.min(b.w, b.d) * 0.55 * zn, b.d * zn));
       this.roofMesh.setMatrixAt(b.ri, m);
       this.roofMesh.setColorAt(b.ri, b.roofColor);
     }
@@ -578,10 +589,37 @@ export class World {
     if (b.roof) { this.roofMesh.instanceMatrix.needsUpdate = true; this.roofMesh.instanceColor.needsUpdate = true; }
   }
 
-  // przyczyna: 'quake' | 'blast' | 'water' | 'fire' | 'snow' | 'lava' | 'pyro'
-  collapse(b, cause = 'blast') {
+  // hałda gruzu po zawalonym budynku (dokładana w trakcie walenia)
+  dodajGruz(b) {
+    if (!this.gruzy) {
+      const g = new THREE.BoxGeometry(1, 1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * (p.getY(i) > 0 ? 0.72 : 1.1), p.getY(i), p.getZ(i) * (p.getX(i) > 0 ? 0.8 : 1)); g.computeVertexNormals();
+      this.gruzy = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ flatShading: true }), 1200); this.gruzy.setColorAt(0, new THREE.Color()); this.gruzy.count = 0; this.gruzy.frustumCulled = false; this.gruzy.castShadow = this.gruzy.receiveShadow = true; this.group.add(this.gruzy);
+    }
+    const Z = b.zaw, G = this.gruzy, pad = Z.typ === 'pad', ile = Math.min(14, 5 + ((b.w * b.d) / 130 | 0) + (pad ? 4 : 0));
+    for (let k = 0; k < ile && G.count < 1200; k++) {
+      const l = pad ? Math.random() * b.h * 0.95 : 0, x = b.x + Z.dx * l + (Math.random() - 0.5) * b.w * 1.25, z = b.z + Z.dz * l + (Math.random() - 0.5) * b.d * 1.25, s = 2 + Math.random() * Math.min(7, b.w * 0.3);
+      _bq.setFromEuler(new THREE.Euler((Math.random() - 0.5) * 1.1, Math.random() * 6, (Math.random() - 0.5) * 1.1));
+      _bm.compose(_bv.set(x, this.heightAt(x, z) + s * 0.12, z), _bq, _bs.set(s * (0.8 + Math.random()), s * (0.35 + Math.random() * 0.5), s * (0.8 + Math.random())));
+      G.setMatrixAt(G.count, _bm); G.setColorAt(G.count, _bc.copy(b.color).lerp(_bc2.setRGB(0.42, 0.39, 0.35), 0.35 + Math.random() * 0.4)); G.count++;
+    }
+    G.instanceMatrix.needsUpdate = true; G.instanceColor.needsUpdate = true;
+  }
+
+  // budynek znika całkowicie (wnętrze krateru)
+  usun(b) {
+    if (b.state === 'gone') return;
+    if (b.state === 'ok' || b.state === 'burning') this.stats.buildings++;
+    b.state = 'gone'; this.active.delete(b); if (b.mesh) b.mesh.visible = false; if (b.i >= 0) this.placeBuilding(b);
+  }
+
+  // przyczyna: 'quake' | 'blast' | 'water' | 'fire' | 'snow' | 'lava' | 'pyro' | 'gigant'; dir {x,z} — skąd idzie siła (kierunek upadku)
+  collapse(b, cause = 'blast', dir = null) {
     if (b.state === 'collapsing' || b.state === 'ruin' || b.state === 'gone') return false;
-    b.state = 'collapsing'; b.t = 0; b.cause = cause; b.tiltDir = Math.random() < 0.5 ? -1 : 1;
+    b.state = 'collapsing'; b.t = 0; b.cause = cause;
+    let dx = dir ? dir.x : 0, dz = dir ? dir.z : 0; const dl = Math.hypot(dx, dz); if (dl < 1e-3) { const a = Math.random() * 6.283; dx = Math.cos(a); dz = Math.sin(a); } else { dx /= dl; dz /= dl; }
+    const wys = b.h > 26 && b.kind !== 'lighthouse', szansa = { blast: 0.6, gigant: 0.75, water: 0.45, quake: 0.3, snow: 0.4 }[cause] || 0;
+    b.zaw = wys && Math.random() < szansa ? { typ: 'pad', dx, dz, T: 1.9 + b.h / 55 } : { typ: 'siad', dx, dz, T: 1.3 + b.h / 45, ile: b.h > 20 ? 0.88 : 0.76, kat: (0.06 + Math.random() * 0.16) * (b.h > 40 ? 0.8 : 1.4) };
+    b.gruz = false; b.upadl = false;
     const dark = cause === 'fire' || cause === 'lava' || cause === 'pyro' ? 0.18 : cause === 'snow' ? 0.85 : 0.42;
     b.color = b.base.color.clone().lerp(new THREE.Color(dark, dark * 0.95, dark * 0.9), cause === 'snow' ? 0.7 : 0.75);
     if (cause === 'water') b.color = new THREE.Color(0.45, 0.4, 0.32);
@@ -666,13 +704,13 @@ export class World {
   }
 
   placeTree(t) {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
-    let s = new THREE.Vector3(t.s, t.s, t.s), y = t.y, col = t.color;
+    const m = _bm, q = _bq;
+    let s = _bs.set(t.s, t.s, t.s), y = t.y, col = t.color;
     if (t.state === 'burning') col = new THREE.Color(1, 0.35 + 0.25 * Math.sin(t.t * 9 + t.i), 0.08);
     else if (t.state === 'burnt') { col = new THREE.Color(0.12, 0.1, 0.09); s.set(t.s * 0.55, t.s * 0.5, t.s * 0.55); }
     else if (t.state === 'buried') { s.setScalar(0.001); }
     if (t.state === 'down') {
-      q.setFromAxisAngle(new THREE.Vector3(t.fz || 0, 0, -(t.fx || 1)).normalize(), Math.PI / 2 * 0.95);
+      q.setFromAxisAngle(new THREE.Vector3(t.fz || 0, 0, -(t.fx || 1)).normalize(), 1.49 * (t.pad ?? 1) ** 2);
       col = t.burnt ? new THREE.Color(0.12, 0.1, 0.09) : col.clone().multiplyScalar(0.7);
     } else q.setFromAxisAngle(UP, t.r);
     y = Math.min(y, this.heightAt(t.x, t.z) - 0.5);
@@ -686,7 +724,7 @@ export class World {
   setTree(t, state, fx = 0, fz = 0) {
     if (t.state === state || t.state === 'buried') return false;
     if (state === 'burning' && t.state !== 'ok') return false;
-    if (state === 'down') { t.fx = fx; t.fz = fz; t.burnt = t.state === 'burnt' || t.state === 'burning'; }
+    if (state === 'down') { if (!fx && !fz) { fx = Math.random() - 0.5; fz = Math.random() - 0.5; } if (this.pada.size < 700) { t.pad = 0; this.pada.add(t); } else t.pad = 1; t.fx = fx; t.fz = fz; t.burnt = t.state === 'burnt' || t.state === 'burning'; }
     if (t.state === 'ok' && state !== 'burning') this.stats.trees++;
     t.state = state; t.t = 0;
     this.placeTree(t);
@@ -789,18 +827,35 @@ export class World {
     this.markDirty(0, RES);
   }
 
+  // krater: misa z wałem na krawędzi i smugami wyrzuconej ziemi
+  krater(x, z, R, gl, opts = {}) {
+    const col = this.mesh.geometry.attributes.color.array, f0 = Math.random() * 9, dno = BASE_Y + 9;
+    const ext = this.forVerts(x, z, R * 2.4, (k, dd, i, j) => {
+      const d = dd * 2.4, px = -W / 2 + i * DX - x, pz = -W / 2 + j * DX - z, a = Math.atan2(pz, px), sz = 1 + 0.1 * Math.sin(a * 5 + f0) + 0.06 * Math.sin(a * 11 + f0 * 2), q = d / sz;
+      let h = 0; if (q < 1) h = -gl * (1 - q * q) + gl * 0.2 * q ** 6; const wal = gl * 0.24 * Math.exp(-(((q - 1.06) / 0.2) ** 2)); h += q < 1 ? wal * 0.6 : wal;
+      this.heights[k] = Math.max(dno, this.heights[k] + h);
+      const sm = q < 1.15 ? 0.92 : Math.max(0, (2.4 - q) / 1.25) * (0.35 + 0.5 * Math.max(0, Math.sin(a * 9 + f0 * 3 + q))), c = q < 0.45 ? [0.13, 0.08, 0.06] : q < 1.15 ? [0.25, 0.19, 0.14] : [0.32, 0.26, 0.2];
+      for (let n = 0; n < 3; n++) col[k * 3 + n] = lerp(col[k * 3 + n], c[n], Math.min(1, sm) * (opts.sila ?? 1));
+    });
+    this.refreshGeometry(...ext);
+  }
+
   breakDam() {
     this.applyDam(false);
     this.refreshGeometry(0, RES, Math.max(0, Math.floor((DAM.z - 200 + W / 2) / DX)), Math.min(RES, Math.ceil((DAM.z + 200 + W / 2) / DX)));
-    for (const p of this.damPieces) if (p.center) { p.falling = true; p.t = 0; }
+    for (const p of this.damPieces) if (p.center) { p.falling = true; p.t = -Math.abs(p.off) / 90; }
   }
 
   update(dt) {
     for (const b of this.active) {
       b.t += dt;
       if (b.state === 'collapsing') {
-        if (b.t >= 2.2) { b.state = 'ruin'; this.active.delete(b); }
+        const Z = b.zaw;
+        if (!b.gruz && b.t > Z.T * (Z.typ === 'pad' ? 0.72 : 0.45)) { b.gruz = true; this.dodajGruz(b); }
+        if (!b.upadl && Z.typ === 'pad' && b.t > Z.T * 0.72) { b.upadl = true; if (this.onUpadek) this.onUpadek(b, Z); }
+        if (b.t >= Z.T) { b.state = 'ruin'; this.active.delete(b); }
         if (b.i >= 0) this.placeBuilding(b);
+        if (this.onWali) this.onWali(b, Z, dt);
       } else if (b.state === 'burning') {
         const k = Math.min(1, b.t / b.burnTime);
         b.color = b.base.color.clone().lerp(new THREE.Color(0.12, 0.1, 0.09), k);
@@ -812,15 +867,16 @@ export class World {
     for (const p of this.damPieces) {
       if (!p.falling) continue;
       p.t += dt;
-      const k = Math.min(1, p.t / 2.5);
-      p.mesh.position.set(p.base.x + k * 40 * Math.sign(p.off || 1) * 0.2 + k * 60, p.base.y - k * k * 50, p.base.z);
-      p.mesh.rotation.z = -k * 1.1;
+      const k = Math.max(0, Math.min(1, p.t / 3));
+      p.mesh.position.set(p.base.x + k * k * 78, p.base.y - k * k * k * 58, p.base.z + Math.sign(p.off) * k * 9);
+      p.mesh.rotation.set(Math.sign(p.off || 1) * k * 0.35, k * 0.25 * Math.sign(p.off || -1), -k * k * 1.45);
       if (k >= 1) { p.falling = false; p.mesh.visible = false; }
     }
+    for (const t of this.pada) { t.pad += dt * (0.55 + t.pad * 1.6); if (t.pad >= 1 || t.state !== 'down') { t.pad = 1; this.pada.delete(t); } this.placeTree(t); }
     if (this.dirty[1] >= 0) {
       const N = this.N, start = this.dirty[0] * N * 3, count = (this.dirty[1] - this.dirty[0] + 1) * N * 3;
       const g = this.mesh.geometry.attributes;
-      for (const a of [g.position, g.normal, g.color]) { a.clearUpdateRanges(); a.addUpdateRange(start, count); a.needsUpdate = true; }
+      for (const a of [g.position, g.normal, g.color]) { a.addUpdateRange(start, count); a.needsUpdate = true; }
       this.dirty = [Infinity, -1];
     }
   }
@@ -837,7 +893,7 @@ export class World {
       if (b.mesh) b.mesh.visible = true;
       if (b.i >= 0) this.placeBuilding(b);
     }
-    this.active.clear();
+    this.active.clear(); this.pada.clear(); if (this.gruzy) this.gruzy.count = 0;
     for (const p of this.damPieces) { p.falling = false; p.mesh.visible = true; p.mesh.position.copy(p.base); p.mesh.rotation.set(0, 0, 0); }
     this.stats = { buildings: 0, trees: 0 };
   }

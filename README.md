@@ -113,9 +113,16 @@ a lawa spływa zboczem.
 | 🎯 **Pożar lasu** | Ogień przenosi się z drzewa na drzewo z wiatrem z zachodu i zapala domy. |
 | **Urwanie tamy** | Tama pęka, a fala ze zbiornika rusza doliną przez miasto do morza. |
 | **Superwulkan** | Wstrząsy i puchnięcie stożka, potem erupcja. Jest kolumna popiołu z błyskawicami, bomby wulkaniczne, spływy piroklastyczne, lawa, opad popiołu i ciemne niebo. |
+| 🎯 **Godzilla** | Płynie od morza, wstaje na płyciźnie i idzie w miejsce, które wskażesz. Depcze i przewraca domy, zieje promieniem, zmiata wszystko ogonem. Wojsko wysyła czołgi i samoloty. Kolejne wskazanie zmienia jej kierunek, a po kilku minutach wraca do morza. Silny wybuch obok niej ją rozwściecza albo przepędza. |
+| 🎯 **Meteoryt: mały, średni, wielki, zagłada** | Leci z ognistym warkoczem i wybija krater (im większy, tym głębszy). Fala uderzeniowa wali domy, wybuchają pożary, na dnie krateru świeci stopiona skała. Uderzenie w morze wywołuje tsunami, a obok tamy ją urywa. |
+| 🎯 **Deszcz meteorytów** | Przez pół minuty spadają dziesiątki mniejszych kamieni wokół wskazanego miejsca. |
 
 🎯 oznacza, że wybierasz katastrofę w menu, potem wskazujesz miejsce promieniem i naciskasz spust.
 Pozostałe startują od razu. Katastrofy mogą trwać jednocześnie.
+
+Dym, ogień, pył i piana to miękkie obłoki rysowane jednym poleceniem (`src/disasters/czastki.js`), więc wyglądają lepiej,
+a kosztują mniej niż dawne kule. Gdy gogle nie nadążają, nowych obłoków powstaje automatycznie mniej.
+Domy osiadają albo przewracają się w kierunku siły i zostawiają gruz, drzewa padają, a auta i ludzi wyrzuca w powietrze.
 
 Sterowanie w VR:
 - spust: uruchom (albo kliknij w menu);
@@ -127,7 +134,8 @@ Sterowanie w VR:
 - grip: chwyć i skaluj makietę, tak jak w artylerii.
 
 Na komputerze:
-- `1`–`8`: wybór katastrofy;
+- `1`–`8`: wybór katastrofy, `9`: Godzilla;
+- `Z`, `X`, `C`, `N`: meteoryt mały, średni, wielki, zagłada; `M`: deszcz meteorytów;
 - klik: uruchom w miejscu kursora;
 - `Spacja`: pauza;
 - `+`/`-`: tempo;
@@ -792,7 +800,7 @@ powiększysz makietę, i znika z pamięci 25 s po odejściu. Gdy robi się gęst
 | Flak | bombowce, myśliwce, wioski |
 | Bitwa średniowieczna | miecznicy, włócznicy, łucznicy, konie z jeźdźcami |
 | Obrona okopów | żołnierze obu stron (broń gracza bez zmian — ma działające magazynki i celownik) |
-| Katastrofy | budynki, kościół, auta, ludzie |
+| Katastrofy | budynki, kościół, auta, ludzie, meteoryty, czołgi i samoloty przeciw Godzilli |
 | Godzilla | auta i przechodnie (budynki bez zmian — rozpadają się na kawałki) |
 
 **Powrót do starego wyglądu:** `U`, przycisk w rogu strony albo „Modele z paczki” w menu VR; każdy tryb pamięta wybór osobno

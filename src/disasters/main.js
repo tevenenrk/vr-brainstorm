@@ -1,14 +1,20 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { Effects, Sound } from '../effects.js';
+import { Sound } from '../effects.js';
+import { EfektyKatastrof } from './czastki.js';
 import { TableManipulator } from '../table.js';
 import { World, MAP_SCALE, W, BASE_Y, RESERVOIR_LEVEL, RIVER, DAM, coastX } from './world.js';
 import { Fluid } from './fluid.js';
 import { Agents } from './agents.js';
-import { FireSystem, DISASTERS } from './scenarios.js';
+import { FireSystem } from './scenarios.js';
+import { DISASTERS, KLAWISZE } from './lista.js';
+import { MeteorytyRys } from './meteoryt.js';
+import { WojskoRys } from './potwor.js';
+import { tankGeometry } from '../enemies.js';
+import { dodajDzwieki } from './dzwieki.js';
 import { DisasterHud, DisasterMenu } from './ui.js';
-import { nowyLod, przyciskModeli, modeleKatastrofy } from '../modele.js';
+import { nowyLod, przyciskModeli, modeleKatastrofy, dopasuj } from '../modele.js';
 
 const params = new URLSearchParams(location.search);
 const SHADOWS = params.get('shadows') !== '0';
@@ -83,12 +89,13 @@ function initWater() {
 }
 initWater();
 world.waterSurface = (x, z) => water.levelAt(x, z);
-const effects = new Effects(world.group, world, { fire: 1600, smoke: 2600 });
+const effects = new EfektyKatastrof(world.group, world, 2400);
 const sound = new Sound(camera, scene);
-sound.buffers.rumble = sound.makeBoom(sound.listener.context, 5, 160, 18, 0.45);
+dodajDzwieki(sound);
 const agents = new Agents(world, world.group);
 const lod = nowyLod('katastrofy', { budzet: 130000 });
 modeleKatastrofy(lod, { world, agents });
+const meteory = new MeteorytyRys(lod, world.group, dopasuj(0.95)), wojskoRys = new WojskoRys(lod, world.group, dopasuj, tankGeometry());
 const table = new TableManipulator(tableRoot);
 const hud = new DisasterHud();
 const menu = new DisasterMenu();
@@ -101,6 +108,7 @@ let armed = null;          // indeks wybranej katastrofy
 let timeScale = 1, paused = false;
 let shakeAmp = 0, flashLight = 0, darkTarget = 0, dark = 0;
 let flash = { text: '', until: 0, color: '#ffe9a0' };
+let sredni = 1 / 72;
 let clockT = 0, aim = null, menuHover = false, hazardT = 0, bedT = 0;
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
 
@@ -113,18 +121,36 @@ const ctx = {
   darken: (v) => { darkTarget = v; },
   haptic: (i, ms) => { for (const o of ctrls) pulse(o, i, ms); },
   msg: (text, color = '#ffe9a0') => { flash = { text, until: clockT + 3, color }; },
-  start: (s) => { if (!s.done) scenarios.push(s); },
+  start: (s) => { if (!s.done && !scenarios.includes(s)) scenarios.push(s); },
+  meteory, wojskoRys, potwor: null,
+  wybuch: (p, R, moc) => { ctx.potwor?.wybuch(p, R, moc); },      // silny wybuch: reaguje na niego Godzilla
   resyncBed: () => { water.syncBed(); lava.syncBed(); world.bedDirty = false; },
 };
 const fire = new FireSystem(ctx);
 ctx.fire = fire;
 
+// pył z walącego się domu; kolor zależy od przyczyny
+const PYL = { snow: [0xffffff, 0xe8eef8], water: [0xe8f0f4, 0xcfdce4], fire: [0x4a423c, 0x9a928a], lava: [0x4a423c, 0x9a928a], pyro: [0x5a524c, 0xa09890] };
+const pyl = (x, y, z, vx, vy, vz, s0, s1, life, cause, a = 0.66) => { const [c0, c1] = PYL[cause] || [0x9a8f80, 0xcbc2b4]; effects.smoke.spawn({ p: tmpP.set(x, y, z), v: tmpW.set(vx, vy, vz), life, s0, s1, c0, c1, a, drag: 0.35 }); };
+const tmpP = new THREE.Vector3(), tmpW = new THREE.Vector3(), los = (a) => (Math.random() * 2 - 1) * a;
 world.onCollapse = (b, cause) => {
   agents.hitRadius(b.x, b.z, Math.max(b.w, b.d) / 2 + 5, cause === 'fire' || cause === 'lava' ? 'burnt' : 'dead', 0.8);
-  const p = new THREE.Vector3(b.x, b.y + 4, b.z);
-  const n = Math.min(14, 4 + b.h / 8);
-  for (let i = 0; i < n; i++) effects.smoke.spawn({ p: p.clone().add(new THREE.Vector3((Math.random() - 0.5) * b.w, Math.random() * b.h * 0.5, (Math.random() - 0.5) * b.d)), v: new THREE.Vector3((Math.random() - 0.5) * 12, 6 + Math.random() * 10, (Math.random() - 0.5) * 12), life: 3 + Math.random() * 2, s0: 6, s1: 14 + b.h / 4, c0: cause === 'snow' ? 0xffffff : 0x9a8f80, c1: cause === 'snow' ? 0xe8eef8 : 0xc8beb0, drag: 0.5 });
-  if (b.h > 30 && Math.random() < 0.5) sound.play('boom', toWorld(p), 0.35);
+  const n = Math.min(9, 3 + b.h / 12);
+  for (let i = 0; i < n; i++) pyl(b.x + los(b.w * 0.55), b.y + Math.random() * b.h * 0.8, b.z + los(b.d * 0.55), los(9), 3 + Math.random() * 6, los(9), 4, 10 + b.h / 8, 2 + Math.random() * 2, cause, 0.55);
+  if (b.h > 30 && Math.random() < 0.5) sound.play('zawal', toWorld(tmpP.set(b.x, b.y, b.z)), 0.7);
+};
+// w trakcie walenia: pierścień pyłu u podstawy i odpadające kawałki
+world.onWali = (b, Z, dt) => {
+  if (Math.random() < dt * 16) { const a = Math.random() * 6.283, r = Math.max(b.w, b.d) * 0.6; pyl(b.x + Math.cos(a) * r, b.y + 3, b.z + Math.sin(a) * r, Math.cos(a) * (10 + b.h * 0.16), 4 + Math.random() * 7, Math.sin(a) * (10 + b.h * 0.16), 5, 13 + b.h / 6, 2.6 + Math.random() * 2, b.cause); }
+  if (b.i >= 0 && Math.random() < dt * 5) effects.gruz.wybuch({ x: b.x, y: b.y + b.h * 0.35, z: b.z }, 1, 11, 1.8, { kol: b.base.color, life: 4, r: b.w * 0.55, wys: b.h * 0.3 });
+};
+// przewrócony wieżowiec uderza o ziemię: pył na całej długości, może pociągnąć sąsiada
+world.onUpadek = (b, Z) => {
+  sound.play('zawal', toWorld(tmpP.set(b.x, b.y, b.z)), 1);
+  for (let i = 0; i < 16; i++) { const l = Math.random() * b.h, sd = Math.random() < 0.5 ? 1 : -1, x = b.x + Z.dx * l - Z.dz * sd * b.w * 0.5, z = b.z + Z.dz * l + Z.dx * sd * b.w * 0.5; pyl(x, world.surfaceAt(x, z) + 3, z, -Z.dz * sd * 17 + los(4), 5 + Math.random() * 9, Z.dx * sd * 17 + los(4), 6, 19, 2.6 + Math.random() * 2, b.cause, 0.7); }
+  effects.gruz.wybuch({ x: b.x + Z.dx * b.h * 0.6, y: b.y + 4, z: b.z + Z.dz * b.h * 0.6 }, 8, 20, 2.6, { kol: b.base.color, life: 6, r: b.h * 0.3 });
+  for (const o of world.buildings) { if (o === b || (o.state !== 'ok' && o.state !== 'burning')) continue; const dx = o.x - b.x, dz = o.z - b.z, l = dx * Z.dx + dz * Z.dz; if (l > 0 && l < b.h + 4 && Math.abs(dx * Z.dz - dz * Z.dx) < (b.w + o.w) * 0.42 && (o.h < 40 || Math.random() < 0.5)) world.collapse(o, 'blast', { x: Z.dx, z: Z.dz }); }
+  for (let l = 6; l < b.h; l += 14) agents.hitRadius(b.x + Z.dx * l, b.z + Z.dz * l, b.w * 0.6, 'buried', 0.9);
 };
 
 function startDisaster(k, point) {
@@ -138,7 +164,7 @@ function startDisaster(k, point) {
 
 function resetWorld() {
   for (const s of scenarios) s.dispose();
-  scenarios = [];
+  scenarios = []; ctx.potwor = null; meteory.lista.clear();
   fire.reset();
   effects.clear();
   world.reset();
@@ -276,7 +302,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 });
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
-  if (k >= '1' && k <= '8') startDisaster(Number(k) - 1, null);
+  if (k in KLAWISZE && !e.ctrlKey && !e.metaKey) startDisaster(KLAWISZE[k], null);
   if (k === ' ') { paused = !paused; e.preventDefault(); }
   if (k === 'r' || k === 'y') resetWorld();
   if (k === 'o' || k === 'b') toggleMenu();
@@ -388,8 +414,8 @@ function hazards() {
     if (b.state !== 'ok' && b.state !== 'burning') continue;
     const v = water.velAt(b.x, b.z);
     const sp = Math.hypot(v.u, v.v);
-    if ((v.d > 3.5 && sp > 2.5) || v.d > 7) world.collapse(b, 'water');
-    else if (lava.depthAt(b.x, b.z) > 0.6) { if (b.h > 25) world.collapse(b, 'lava'); else world.ignite(b); }
+    if ((v.d > 3.5 && sp > 2.5) || v.d > 7) world.collapse(b, 'water', { x: v.u, z: v.v });
+    else if (b.state !== 'gone' && lava.depthAt(b.x, b.z) > 0.6) { if (b.h > 25) world.collapse(b, 'lava'); else world.ignite(b); }
   }
   for (const t of world.trees) {
     if (t.state === 'buried' || t.state === 'burnt') continue;
@@ -413,6 +439,17 @@ function hudState() {
   };
 }
 
+// piana i bryzgi tam, gdzie woda pędzi: czoło tsunami, fala po pęknięciu tamy, rzeka w czasie powodzi
+function spienionaWoda(sdt) {
+  const { N, D, U, V, B } = water, n = Math.min(500, sdt * 9000); let ile = 0;
+  for (let q = 0; q < n && ile < 9; q++) {
+    const k = (Math.random() * N * N) | 0, d = D[k]; if (d < 0.8) continue; const v = Math.hypot(U[k], V[k]); if (v < 6.5) continue;
+    const i = k % N, j = (k / N) | 0, dx = U[k] / v, dz = V[k] / v, kk = Math.max(0, Math.min(N - 1, j + Math.round(dz * 1.4))) * N + Math.max(0, Math.min(N - 1, i + Math.round(dx * 1.4)));
+    const spad = B[k] + d - Math.max(B[kk], B[kk] + D[kk]); if (spad < 2.2 && Math.random() > 0.05) continue; ile++;
+    const s = Math.min(3, 0.7 + spad * 0.12); effects.smoke.spawn({ p: tmpP.set(water.cx(i) + los(8), B[k] + d + 1, water.cx(j) + los(8)), v: tmpW.set(U[k] * 0.9 + los(4), (5 + Math.random() * 9) * s, V[k] * 0.9 + los(4)), life: 1 + Math.random() * 1.1, s0: 3 * s, s1: 9 * s, c0: 0xffffff, c1: 0xdcebf4, g: 20, drag: 0.6, a: 0.75 });
+  }
+}
+
 function simulate(sdt) {
   for (const s of scenarios) s.update(sdt);
   for (const s of scenarios.filter((x) => x.done)) s.dispose();
@@ -424,7 +461,8 @@ function simulate(sdt) {
   const wt = sdt * fs;
   const steps = Math.min(6, Math.ceil(wt / 0.12));
   for (let i = 0; i < steps; i++) water.step(wt / steps);
-  if (lava.sources.length || scenarios.some((s) => s.name === 'Superwulkan')) { const ls = Math.ceil((sdt * 2) / 0.12); for (let i = 0; i < ls; i++) lava.step((sdt * 2) / ls); }
+  water.czas.value += sdt; lava.czas.value += sdt; spienionaWoda(sdt);
+  if (lava.sources.length || scenarios.some((s) => s.name === 'Superwulkan' || s.lawa)) { const ls = Math.ceil((sdt * 2) / 0.12); for (let i = 0; i < ls; i++) lava.step((sdt * 2) / ls); }
   const dangers = scenarios.flatMap((s) => s.dangers());
   if (fire.extent) dangers.push(fire.extent);
   agents.update(sdt, dangers, water, lava);
@@ -432,6 +470,7 @@ function simulate(sdt) {
   if (hazardT > 0.25) { hazardT = 0; hazards(); }
   world.update(sdt);
   effects.update(sdt);
+  meteory.update(); wojskoRys.update();
 }
 
 renderer.setAnimationLoop(() => {
@@ -464,6 +503,11 @@ renderer.setAnimationLoop(() => {
   if (scene.fog) scene.fog.color.copy(SKY).lerp(SKY_DARK, dark);
   env.userData.sky.uniforms.dark.value = dark;
 
+  // obłoki: gdy gogle nie nadążają, nowych powstaje mniej (co najmniej 45%)
+  if (xr) { sredni += (dt - sredni) * 0.03; const g = effects.obloki; if (sredni > 1 / 62) g.gestosc = Math.max(0.45, g.gestosc - dt * 0.25); else if (sredni < 1 / 68) g.gestosc = Math.min(1, g.gestosc + dt * 0.08); }
+  camera.getWorldPosition(tmpP); world.group.worldToLocal(tmpP); effects.obloki.uni.slonce.value.copy(SUN_DIR);
+  effects.obloki.rysuj(tmpP, { niebo: hemi.intensity / 1.6, slonce: sun.intensity / 2.6 });
+
   // znacznik celu
   marker.visible = !!(aim && armed !== null && DISASTERS[armed].target);
   if (marker.visible) { marker.position.copy(aim.local).add(new THREE.Vector3(0, 3, 0)); marker.rotation.y += dt; }
@@ -477,4 +521,4 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
-window.__dis = { lod, renderer, simulate, THREE, world, water, lava, agents, scenarios: () => scenarios, startDisaster, resetWorld, camera, controls, ctx, effects, fire, coastX, BASE_Y };
+window.__dis = { lod, renderer, simulate, THREE, world, water, lava, agents, scenarios: () => scenarios, startDisaster, resetWorld, camera, controls, ctx, effects, fire, coastX, BASE_Y, menu, hud, menuAction, nr: (k) => DISASTERS.findIndex((d) => d.key === k), uspokoj: () => { flashLight = 0; dark = darkTarget; } };

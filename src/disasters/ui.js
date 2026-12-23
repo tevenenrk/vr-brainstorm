@@ -1,5 +1,5 @@
 import { CanvasPanel } from '../hud.js';
-import { DISASTERS } from './scenarios.js';
+import { DISASTERS } from './lista.js';
 
 export class DisasterHud extends CanvasPanel {
   constructor() { super(640, 470, 0.17); }
@@ -35,7 +35,7 @@ export class DisasterHud extends CanvasPanel {
 }
 
 export class DisasterMenu extends CanvasPanel {
-  constructor() { super(720, 976, 0.2); this.buttons = []; this.hover = -1; this.mesh.visible = false; }
+  constructor() { super(720, 1150, 0.21); this.buttons = []; this.hover = -1; this.mesh.visible = false; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]);
@@ -55,16 +55,24 @@ export class DisasterMenu extends CanvasPanel {
       c.fillStyle = this.hover === i ? '#2a1606' : '#f2f2ee';
       c.textAlign = 'center';
       c.font = `bold ${sub ? 30 : 28}px system-ui, sans-serif`;
-      c.fillText(label, x + w / 2, y + (sub ? 36 : h / 2 + 10));
+      c.fillText(label, x + w / 2, y + (sub ? 36 : h / 2 + 10), w - 12);
       if (sub) { c.font = '20px system-ui, sans-serif'; c.fillStyle = this.hover === i ? '#4a2a10' : '#b9c4bc'; c.fillText(sub, x + w / 2, y + 64); }
       c.textAlign = 'left';
     };
     let y = 92;
     DISASTERS.forEach((d, k) => {
+      if (d.grupa) return;
       const x = 34 + (k % 2) * 336, yy = y + Math.floor(k / 2) * 92;
       btn(x, yy, 316, 80, `${d.target ? '🎯 ' : ''}${d.name}`, 'd:' + k, o.armed === k ? '#7a3a1a' : '#33403a', d.hint);
     });
-    y += 4 * 92 + 14;
+    y += 4 * 92;
+    const kP = DISASTERS.findIndex((d) => d.grupa === 'potwor');
+    btn(34, y, 652, 80, `🎯 ${DISASTERS[kP].name}`, 'd:' + kP, o.armed === kP ? '#7a3a1a' : '#1f5a40', DISASTERS[kP].hint);
+    y += 98;
+    c.fillStyle = '#ffd08a'; c.font = 'bold 27px system-ui, sans-serif'; c.fillText('🎯 Meteoryt — wybierz wielkość', 34, y + 20);
+    y += 34; let mx = 34;
+    DISASTERS.forEach((d, k) => { if (d.grupa === 'meteor') { btn(mx, y, 124, 62, d.krotko, 'd:' + k, o.armed === k ? '#7a3a1a' : '#5a3826'); mx += 132; } });
+    y += 80;
     c.fillStyle = '#d8e6da'; c.font = '30px system-ui, sans-serif';
     c.fillText('Tempo czasu', 34, y + 40);
     btn(250, y, 70, 58, '−', 'speed-');

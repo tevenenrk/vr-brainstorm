@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { W } from './world.js';
 
 const G = 9.81;
+const SZUM = `varying vec3 vPw; uniform float czas;
+float los(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 43.7); }
+float szum(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(los(i), los(i + vec2(1.0, 0.0)), f.x), mix(los(i + vec2(0.0, 1.0)), los(i + vec2(1.0, 1.0)), f.x), f.y); }
+`;
 
 // Symulacja płytkiej wody metodą "wirtualnych rur" na siatce N×N.
 // kind: 'water' (woda) lub 'lava' (lepka, stygnąca lawa).
@@ -12,7 +16,7 @@ export class Fluid {
     this.N = N;
     this.L = W / N;
     const n = N * N;
-    this.B = new Float32Array(n);
+    this.B = new Float32Array(n); this.Bmin = new Float32Array(n);   // Bmin: najniższy punkt komórki — tam chowa się sucha siatka wody
     this.D = new Float32Array(n);
     this.FL = new Float32Array(n); this.FR = new Float32Array(n); this.FT = new Float32Array(n); this.FB = new Float32Array(n);
     this.U = new Float32Array(n); this.V = new Float32Array(n);
@@ -35,11 +39,11 @@ export class Fluid {
   syncBed() {
     const { N, L, world } = this;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      let m = -Infinity;
+      let m = -Infinity, mn = Infinity;
       for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
-        m = Math.max(m, world.heightAt(-W / 2 + (i + 0.17 + a * 0.33) * L, -W / 2 + (j + 0.17 + b * 0.33) * L));
+        const h = world.heightAt(-W / 2 + (i + 0.17 + a * 0.33) * L, -W / 2 + (j + 0.17 + b * 0.33) * L); if (h > m) m = h; if (h < mn) mn = h;
       }
-      this.B[j * N + i] = m;
+      this.B[j * N + i] = m; this.Bmin[j * N + i] = mn;
     }
   }
 
@@ -132,6 +136,13 @@ export class Fluid {
   levelAt(x, z) { const k = this.cell(x, z); return this.D[k] > 0.15 ? this.B[k] + this.D[k] : null; }
   velAt(x, z) { const k = this.cell(x, z); return { u: this.U[k], v: this.V[k], d: this.D[k], t: this.T[k] }; }
 
+  // wypchnięcie wody z koła o promieniu r (uderzenie w morze, krok olbrzyma): dziura w środku, wał dookoła
+  wypchnij(x, z, r, ile) {
+    const { N, L, D, B } = this, R = r * 2, i0 = Math.max(0, Math.floor((x - R + W / 2) / L)), i1 = Math.min(N - 1, Math.ceil((x + R + W / 2) / L)), j0 = Math.max(0, Math.floor((z - R + W / 2) / L)), j1 = Math.min(N - 1, Math.ceil((z + R + W / 2) / L));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * N + i, d = Math.hypot(this.cx(i) - x, this.cx(j) - z) / r; if (D[k] <= 0.3 || d > 2) continue; D[k] = d < 1 ? Math.max(0.1, D[k] - ile * (1 - d * d)) : D[k] + ile * 0.55 * Math.sin((d - 1) * Math.PI); }
+    void B;
+  }
+
   // ---------- wygląd ----------
   buildMesh(parent) {
     const N = this.N;
@@ -148,6 +159,23 @@ export class Fluid {
     const mat = this.kind === 'lava'
       ? new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
       : new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: 0.82, shininess: 70, specular: 0x9fc8e8, depthWrite: false });
+    this.czas = { value: 0 };
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.czas = this.czas;
+      sh.vertexShader = 'varying vec3 vPw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPw = position;');
+      sh.fragmentShader = SZUM + sh.fragmentShader;
+      if (this.kind === 'lava') sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `
+        float g = clamp((vColor.r - 0.12) / 0.95, 0.0, 1.0); vec2 q = vPw.xz * 0.045 + vec2(0.0, -czas * 0.05);
+        float n = szum(q + szum(q * 0.6 + czas * 0.04) * 1.6) * 0.65 + szum(q * 2.7 - czas * 0.03) * 0.35;
+        float sk = smoothstep(0.42, 0.62, n), zyla = smoothstep(0.09, 0.0, abs(n - 0.42));
+        diffuseColor.rgb = mix(vColor.rgb * 1.25 + vec3(0.12, 0.1, 0.02) * g, vec3(0.1, 0.05, 0.04) + vColor.rgb * 0.22, sk * (1.15 - g * 0.75)) + vec3(1.0, 0.42, 0.06) * zyla * g;`);
+      else sh.fragmentShader = 'uniform mat3 normalMatrix;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float pian = clamp((vColor.r - 0.5) * 2.6, 0.0, 1.0), pn = szum(vPw.xz * 0.11 + czas * 0.5) * 0.6 + szum(vPw.xz * 0.31 - czas * 0.7) * 0.4;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), pian * smoothstep(0.45, 0.75, pn) * 0.7) * (1.0 - pian * 0.22 * smoothstep(0.5, 0.25, pn)); diffuseColor.a = mix(diffuseColor.a, 0.96, pian);`)
+        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
+        { vec2 q = vPw.xz; float t = czas; vec2 g = vec2(0.8, 0.6) * cos(dot(q, vec2(0.8, 0.6)) * 0.13 + t * 1.5) + vec2(-0.5, 0.86) * cos(dot(q, vec2(-0.5, 0.86)) * 0.19 + t * 1.9) + vec2(0.95, -0.3) * cos(dot(q, vec2(0.95, -0.3)) * 0.31 - t * 2.4) + (vec2(szum(q * 0.16 + t * 0.4), szum(q * 0.16 - t * 0.35 + 7.0)) - 0.5) * 2.4;
+          normal = normalize(normal + normalMatrix * vec3(g.x, 0.0, g.y) * (0.055 / length(normalMatrix[0]))); }`);
+    };
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.renderOrder = 2;
     this.mesh.receiveShadow = this.kind !== 'lava';
@@ -164,7 +192,7 @@ export class Fluid {
       const d = D[k];
       const wet = d > wetMin;
       if (wet) any = true;
-      pos[k * 3 + 1] = wet ? B[k] + d - (lava ? 0.2 : 0.4) : B[k] - 4;
+      pos[k * 3 + 1] = wet ? B[k] + d - (lava ? 0.2 : 0.4) : this.Bmin[k] - 5;
       if (lava) {
         const t = T[k];
         const r = 0.12 + 0.95 * Math.min(1, t * 1.6), gg = 0.08 + 0.75 * Math.max(0, t - 0.45) * 1.6, b = 0.06 + 0.2 * Math.max(0, t - 0.8) * 4;

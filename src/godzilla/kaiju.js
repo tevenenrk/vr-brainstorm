@@ -153,7 +153,7 @@ export class Kaiju {
     }
     // ogon (świat): węzeł 0 przyczepiony z tyłu bioder, dalej łańcuch z bezwładnością i kołysaniem
     const rootL = new THREE.Vector3(0, 0.64, 0.34).applyMatrix4(B.matrix), root = this.rig.localToWorld(rootL.clone());
-    const back = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw + this.rig.rotation.y);
+    const back = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw + (this.rigYaw ?? this.rig.rotation.y));
     const segW = this.segLen * S;
     if (!this.inited) { for (let k = 0; k < this.TN; k++) { this.tailW[k].copy(root).addScaledVector(back, segW * k); this.tailW[k].y = Math.max(0.5 * S * 0.1, root.y - k * segW * 0.12); this.tailP[k].copy(this.tailW[k]); } this.inited = true; }
     const sway = Math.sin(performance.now() * 0.0012) * 0.25 + (this.swing || 0);

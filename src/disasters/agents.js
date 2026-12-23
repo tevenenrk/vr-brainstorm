@@ -106,30 +106,42 @@ export class Agents {
     return true;
   }
 
+  // wybuch/kopniak wyrzuca ciało lub auto w powietrze
+  wyrzuc(o, x, z, sila) {
+    if (!sila || o.state === 'buried') return;
+    const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz) || 1, v = sila * (0.5 + Math.random() * 0.7);
+    o.lot = { vx: (dx / d) * v, vz: (dz / d) * v, vy: v * (0.55 + Math.random() * 0.6), h: 0.1, w: (Math.random() - 0.5) * 9, kat: 0 };
+  }
+  krokLotu(o, dt) {
+    const l = o.lot; l.vy -= 30 * dt; l.h += l.vy * dt; o.x += l.vx * dt; o.z += l.vz * dt; l.kat += l.w * dt;
+    if (Math.abs(o.x) > W / 2 - 3 || Math.abs(o.z) > W / 2 - 3) { o.x = Math.max(-W / 2 + 3, Math.min(W / 2 - 3, o.x)); o.z = Math.max(-W / 2 + 3, Math.min(W / 2 - 3, o.z)); l.vx = l.vz = 0; }
+    if (l.h <= 0) { if (l.vy < -16) { l.h = 0.1; l.vy *= -0.3; l.vx *= 0.5; l.vz *= 0.5; l.w *= 0.5; } else { o.kat = l.kat; o.lot = null; } }
+  }
+
   // zabija/niszczy w promieniu; how: 'dead' | 'burnt' | 'buried' | 'flip'
-  hitRadius(x, z, r, how = 'dead', chance = 1) {
+  hitRadius(x, z, r, how = 'dead', chance = 1, rzut = 0) {
     let n = 0;
     for (const p of this.people) {
       if (p.state === 'alive' && Math.hypot(p.x - x, p.z - z) < r && Math.random() < chance) {
-        if (this.killPerson(p, how === 'flip' ? 'dead' : how)) n++;
+        if (this.killPerson(p, how === 'flip' ? 'dead' : how)) { n++; this.wyrzuc(p, x, z, rzut); }
       }
     }
     for (const c of this.cars) {
-      if ((c.state === 'drive' || c.state === 'swept') && Math.hypot(c.x - x, c.z - z) < r && Math.random() < chance) this.wreckCar(c, how === 'buried' ? 'buried' : how === 'burnt' ? 'burnt' : 'flip');
+      if ((c.state === 'drive' || c.state === 'swept') && Math.hypot(c.x - x, c.z - z) < r && Math.random() < chance) { this.wreckCar(c, how === 'buried' ? 'buried' : how === 'burnt' ? 'burnt' : 'flip'); this.wyrzuc(c, x, z, rzut * 0.8); }
     }
     return n;
   }
 
-  hitRing(x, z, r0, r1, how = 'dead') {
+  hitRing(x, z, r0, r1, how = 'dead', rzut = 0) {
     let n = 0;
     for (const p of this.people) {
       if (p.state !== 'alive' && p.state !== 'swept') continue;
       const d = Math.hypot(p.x - x, p.z - z);
-      if (d >= r0 && d < r1 && this.killPerson(p, how)) n++;
+      if (d >= r0 && d < r1 && this.killPerson(p, how)) { n++; this.wyrzuc(p, x, z, rzut); }
     }
     for (const c of this.cars) {
       const d = Math.hypot(c.x - x, c.z - z);
-      if (d >= r0 && d < r1) this.wreckCar(c, how === 'burnt' ? 'burnt' : 'flip');
+      if (d >= r0 && d < r1 && this.wreckCar(c, how === 'burnt' ? 'burnt' : 'flip')) this.wyrzuc(c, x, z, rzut * 0.8);
     }
     return n;
   }
@@ -141,7 +153,7 @@ export class Agents {
     this.water = water;
     const { xs, zs } = TOWN;
     for (const p of this.people) {
-      p.t += dt;
+      p.t += dt; if (p.lot) { this.krokLotu(p, dt); continue; }
       if (p.state === 'swept') {
         const v = water.velAt(p.x, p.z);
         p.x += (v.u * 0.9 + (Math.random() - 0.5) * 2) * dt; p.z += (v.v * 0.9 + (Math.random() - 0.5) * 2) * dt;
@@ -224,7 +236,7 @@ export class Agents {
 
     const panicAll = dangers.length > 0;
     for (const c of this.cars) {
-      c.t += dt;
+      c.t += dt; if (c.lot) { this.krokLotu(c, dt); continue; }
       if (c.state === 'swept') {
         const v = water.velAt(c.x, c.z);
         c.x += v.u * 0.7 * dt; c.z += v.v * 0.7 * dt; c.yaw += dt * 0.8;
@@ -273,7 +285,7 @@ export class Agents {
         this._ax.set(Math.cos(p.fall || 0), 0, Math.sin(p.fall || 0));
         this._q2.setFromAxisAngle(this._ax, p.state === 'swept' ? Math.sin(p.t * 3) * 1.2 : Math.PI / 2);
         this._q.premultiply(this._q2);
-        y += 1;
+        y += 1; if (p.lot) { y += p.lot.h; this._q2.setFromAxisAngle(this._ax, p.lot.kat); this._q.premultiply(this._q2); }
         this._c.copy(p.color).lerp(p.state === 'burnt' ? BURNT : DEAD, p.state === 'swept' ? 0.2 : 0.65);
       }
       this._p.set(rx, y, rz);
@@ -295,6 +307,7 @@ export class Agents {
       this._q.setFromAxisAngle(UP, c.yaw);
       let y = c.state === 'swept' ? c.y : c.state === 'drive' ? c.y : Math.max(w.heightAt(c.x, c.z), c.y - 3);
       if (c.flip) { this._ax.set(Math.cos(c.yaw), 0, -Math.sin(c.yaw)); this._q2.setFromAxisAngle(this._ax, Math.PI * c.flip * 0.9); this._q.premultiply(this._q2); y += 4; }
+      if (c.lot || c.kat) { y = Math.max(w.heightAt(c.x, c.z), c.y - 30) + (c.lot ? c.lot.h + 3 : c.flip ? 4 : 1); this._ax.set(0.8, 0.2, 0.55).normalize(); this._q2.setFromAxisAngle(this._ax, c.lot ? c.lot.kat : 0); this._q.premultiply(this._q2); }
       if (c.state === 'swept') { this._ax.set(1, 0, 0); this._q2.setFromAxisAngle(this._ax, Math.sin(c.t * 2) * 0.4); this._q.multiply(this._q2); }
       this._c.copy(c.color);
       if (c.state === 'burnt') this._c.copy(BURNT); else if (c.state !== 'drive' && c.state !== 'swept') this._c.multiplyScalar(0.45);
