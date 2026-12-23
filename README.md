@@ -546,6 +546,12 @@ albo uzupełnij w arsenale / zabierz poległemu / podnieś, `F` — przyciągnij
 Strona zaczyna się od **menu głównego z ośmioma trybami** (wybór trybu, potem „Wejdź w VR” albo „Graj na
 komputerze”). Przycisk „⌂ Menu główne” w menu gry przeładowuje stronę, co czyści pamięć; tryby można też
 przełączać w trakcie gry (w VR z menu Y/B) — wtedy miasto, gruz, pożary i mieszkańcy są czyszczeni na miejscu.
+Olbrzymy poruszają się ciężko i naturalnie. Stopy stoją w miejscu, dopóki ciało nie wymusi kroku (chód, cofanie, obrót,
+zataczanie się po ciosie), ciężar przechodzi z nogi na nogę, barki i ogon pracują przeciwnie do bioder.
+- **Potwory:** pazury, zamach, podbródek, młot oburącz, pchnięcie, ugryzienie, kopniak, szarża barkiem, dwa ciosy ogonem, cztery ryki,
+  węszenie, rozglądanie się, tupanie, walenie ogonem w ziemię, garda, uniki, reakcje zależne od miejsca trafienia, nokaut i wstawanie.
+- **Robot:** ciosy proste, krzyżowe, sierpowe, na korpus, podbródkowy, młot, kopniak, kolano, zryw na dyszach, uniki, gesty przed walką i po wygranej.
+
 Tryb można podać w adresie: `godzilla.html?mode=free|robot|rival|watch|rampage|resident|residentFight|hero`.
 
 | Tryb | Kim jesteś | Co się dzieje |
@@ -857,7 +863,7 @@ Kostucha po angielsku mówi „It is time” (`assets/reaper/its_time.mp3`, synt
   - Tunel ze światłem.
   - Miejsce sądu z wagą, niebo i piekło (`judgement.js`).
   - Dźwięki proceduralne i przebieg sceny.
-- `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/kaiju.js` (ciało, głowa, ogon, oddech), `src/godzilla/ai.js` (potwór sterowany przez SI), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/fire.js` (pożary i dym), `src/godzilla/people.js` (mieszkańcy), `src/godzilla/traffic.js` (ruch uliczny), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
+- `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/ruch.js` (siatka z kośćmi, sprężyny, stopy), `src/godzilla/ruchy.js` (biblioteka ruchów potwora), `src/godzilla/kaiju.js` (ciało, głowa, ogon, oddech), `src/godzilla/ai.js` (potwór sterowany przez SI), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/fire.js` (pożary i dym), `src/godzilla/people.js` (mieszkańcy), `src/godzilla/traffic.js` (ruch uliczny), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
 - `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, sieć korytarzy i pomieszczeń z siatki 1 m, centrum dowodzenia, miejsca wbicia łodzi, nawigacja po grafie), `src/space/pods.js` (łódź desantowa: kadłub z odnóżami, kabina, siedzący żołnierze), `src/space/troops.js` (żołnierze, oddział, desant, miecze świetlne, posiłki, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/saber.js` (miecz świetlny), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/packAssets.js` (modele z paczki ASSETY_VR: flota w tle, meteory, pistolet, pełne postacie najbliższych żołnierzy z samoograniczaniem), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
 - `src/clay/clay.js` (pole gęstości, wgniatanie, wyciąganie z szyjką, wygładzanie, malowanie, siatka „surface nets”), `src/clay/main.js`: tryb Plastelina.
 - `src/character/skin.js` (postać GLB z takielunkiem sterowana szkieletem `Rig` przez `retarget.js` z paczki, ruchy ProcAnim przeniesione na `Rig`), `assety-vr/` (z paczki ASSETY_VR, skopiowane `pobierz.mjs`: 9 postaci, miniatury, `katalog.json`, biblioteka `procanim/` bez zmian), `src/character/rig.js` (szkielet humanoida i manekin), `src/character/motion.js` (chód i postawa proceduralna, BVH/JSON/CSV, przenoszenie ruchu, klipy), `src/character/main.js`: tryb Postać.

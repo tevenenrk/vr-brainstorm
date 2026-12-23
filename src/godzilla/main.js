@@ -65,7 +65,7 @@ const carGeo = (() => { const a = new THREE.BoxGeometry(1, 0.5, 1).translate(0, 
 const cars = new Bodies(scene, city, carGeo, 1000);
 const dust = new Dust(scene, 520);
 const clusters = new Clusters(city);
-const kaiju = new Kaiju(rig, scene); kaiju.cadence = 0.72;      // ciężki, wolny krok
+const kaiju = new Kaiju(rig, scene);
 const audio = new KaijuAudio(camera, scene);
 const robot = new Robot(scene);
 const fire = new Fire(scene, city, dust);
@@ -408,7 +408,7 @@ function aiF(ai) {
     head: () => ai.head(), chest: () => ai.chest(), pos: () => ai.pos(),
     handsW: () => ai.handsW, blockers: () => ai.blockers(), spheres: () => ai.spheres(),
     hurt: (d, dir, part) => ai.hit(d, dir, part),
-    burn: (dt, f) => { ai.hit(16 * dt, f, 'chest'); ai.hitFlash = 0.1; },
+    burn: (dt, f) => { ai.hit(16 * dt, f, 'chest', true); ai.hitFlash = 0.1; },
     alive: () => ai.isAlive(),
   });
 }
@@ -418,6 +418,8 @@ function getAI(key) {
   if (AIS[key]) return AIS[key];
   const ai = AIS[key] = new KaijuAI(scene, city, key === 'rival' ? KAIJU_COLORS.red : KAIJU_COLORS.green, key === 'rival' ? 'RYWAL' : 'POTWÓR');
   ai.onStep = (p, sd) => stomp(p, sd, 'ai');
+  // ogon trzaska o ziemię: pył i wstrząs
+  ai.onTail = (p) => { audio.play('thud', p, 1.6, 0.6, 140, 0.1); audio.play('rumble', p, 0.8, 1.1, 120); for (let k = 0; k < 6; k++) dust.spawn(p.clone().add(V().set(rnd(-9, 9), 1.5, rnd(-9, 9))), V().set(rnd(-9, 9), 3, rnd(-9, 9)), 4, 14, 3, 0.66, 0.5); hazard(p.clone().setY(0), 0.16 * S, 200, 'ogon'); cars.push(p, 0.3 * S, V().set(0, 6, 0), 0.5); state.shake = Math.max(state.shake, Math.max(0, 1 - camPos().distanceTo(p) / (view() === 'kaiju' ? 6 * S : 400)) * 0.5); };
   ai.onSwing = (a) => audio.play('woosh', a.head(), 1, 0.55, 90, 0.1);
   ai.onRoar = (a) => {
     const h = a.head(); audio.play('roar', h, 1.6, key === 'rival' ? 1.15 : 0.92, 260, 0.2);
@@ -874,7 +876,7 @@ function playerHurt(d, dir, knock = true) {
   if (knock && dir) { const k = Math.min(0.25, 0.04 + d / 80) * S, h = dir.clone().setY(0).normalize(); rig.position.x += h.x * k; rig.position.z += h.z * k; }
   for (const h of hands) pulse(h, knock ? 1 : 0.4, knock ? 120 + d * 6 : 30);
   if (knock) state.shake = Math.max(state.shake, 0.5);
-  if (state.php <= 0) { msg('Znokautowano cię! Rewanż za chwilę…', 4); state.koT = 4; robot.punch = null; for (const a of ais) { a.punch = null; a.endBreath(); } }
+  if (state.php <= 0) { msg('Znokautowano cię! Rewanż za chwilę…', 4); state.koT = 4; robot.przerwij(); for (const a of ais) a.przerwij(); }
 }
 function playerFightTick(dt) {
   if (view() !== 'kaiju') return;
@@ -902,11 +904,9 @@ function robotUpdate(dt) {
   const rp = robot.root.position, rv = rp.clone().sub(robotPrev).divideScalar(Math.max(dt * GIANT_T, 1e-3)); robotPrev.copy(rp);
   if (rv.length() < 300) robot.colliders(S).forEach((c, k) => { hitCity('rb' + k, c.p, c.r, rv, 'body', 1, false); if (rv.length() > 3) hazard(c.p.clone().setY(0), c.r, 200, 'robot'); });
   robot.fists().forEach((f, k) => { if (f.striking) hitCity('rf' + k, f.p, 0.08 * S, f.v, 'hand', 1, false); });
-  const P = robot.punch;
-  if (P && P.phase === 'strike' && !P.done && T && live) {
-    const fp = P.arm.fist.getWorldPosition(V()), dmg = { jab: 8, hook: 12, upper: 14 }[P.type];
-    const res = strike(fp, P.arm.vel, T, dmg, rp);
-    if (res) { P.done = true; if (res === 'block') { P.phase = 'back'; P.t = 0; robot.stun = 0.25; } }
+  if (T && live) for (const o of robot.ostrza()) {
+    const res = strike(o.p, o.v, T, o.dmg, rp, o.r); if (!res) continue;
+    o.ruch.trafil = true; if (res === 'block') robot.zablokowany(); else if (o.ruch.d.odrzut && T.ref && T.ref.vel) T.ref.vel.addScaledVector(T.pos().clone().sub(rp).setY(0).normalize(), o.ruch.d.odrzut * S); break;
   }
   if (!robot.alive && robot.landed && !state.wonT) state.wonT = 7;
   if (state.wonT > 0) {
@@ -934,6 +934,7 @@ robot.onStep = (p) => {
   if (view() !== 'kaiju') { const d = camPos().distanceTo(p); state.shake = Math.max(state.shake, Math.max(0, 1 - d / 350) * 0.5); }
 };
 robot.onSwing = () => audio.play('woosh', robot.root.position.clone().setY(1.3 * S), 0.9, 0.6, 80);
+robot.onStuk = (p) => { audio.play('metal', p, 1.2, 0.7, 120); sparks(p, 6, 0xffd070); };
 robot.onLand = () => {
   fallCrush(robot.root.position.clone(), robot.fallDir, 'upadający robot');
   msg(robot.foe === PLAYER_F ? 'K.O.! Wygrałeś — następny robot za chwilę' : 'Potwór znokautował robota!', 4);
@@ -955,19 +956,20 @@ function aiWorld(ai, dt) {
   // walka
   const T = ai.foe;
   if (T && T.alive() && ai.alive) {
-    const P = ai.punch;
-    if (P && P.phase === 'strike' && !P.done) {
-      const h = ai.handsW[P.i], res = strike(h.p, h.v, T, P.dmg, ai.pos(), 0.1);     // pazury sięgają dalej niż pięść
-      if (res) { P.done = true; if (res === 'block') { P.phase = 'back'; P.t = 0; ai.stun = 0.2; } }
-    }
-    if (ai.spin && !ai.spin.hit) {
-      for (const c of ai.k.tailColliders(S)) {
-        if (c.v.length() < 0.8 * S) continue;
-        const sp = T.spheres().find((s) => s.p.distanceTo(c.p) < s.r + c.r);
-        if (sp) { ai.spin.hit = true; T.hurt(16, c.v, sp.part); audio.play('thud', c.p, 1.4, 0.8, 80); audio.play('crash', c.p, 1, 0.7, 60); sparks(c.p, 4, 0xd8d0b0); break; }
-      }
+    // ręka, paszcza, stopa, bark albo ogon — zależnie od wykonywanego ruchu
+    for (const o of ai.ostrza()) {
+      let res = null;
+      if (o.ogon) { const sp = T.spheres().find((q) => q.p.distanceTo(o.p) < q.r + o.r * S); if (sp) { res = 'hit'; T.hurt(o.dmg, o.v, sp.part); audio.play('thud', o.p, 1.4, 0.8, 80); audio.play('crash', o.p, 1, 0.7, 60); sparks(o.p, 4, 0xd8d0b0); } }
+      else res = strike(o.p, o.v, T, o.dmg, ai.pos(), o.r);     // pazury sięgają dalej niż pięść
+      if (!res) continue;
+      o.ruch.trafil = true; if (res === 'block') ai.zablokowany();
+      else if (o.ruch.d.odrzut && T.ref && T.ref.vel) T.ref.vel.addScaledVector(T.pos().clone().sub(ai.pos()).setY(0).normalize(), o.ruch.d.odrzut * S);
+      break;
     }
   }
+  // kopniak i paszcza niszczą też budynki
+  const mv = ai.alive && ai.r.bije() ? ai.r.a : null;
+  if (mv && (mv.d.czym === 'stopa' || mv.d.czym === 'glowa')) { const p = mv.d.czym === 'stopa' ? ai.k.stopaW(mv.sd) : ai.k.usta(); hitCity(key + 'x', p, 0.12 * S, ai.fwd().multiplyScalar(2.6 * S), 'hand', 2.5, false); hazard(p, 0.14 * S, 200, 'kopniak'); }
   // mieszkańcy: dłonie, ogon i cielsko przy ziemi
   for (const h of ai.handsW) if (h.p.y < 12 && h.v.length() > 10) hazard(h.p, 0.09 * S, 200, 'pazury');
   for (const c of ai.k.tailColliders(S)) if (c.v.length() > 6 && c.p.y < c.r + 4) hazard(c.p, c.r + 1, 200, 'ogon');

@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { Kaiju, KAIJU_COLORS } from '../godzilla/kaiju.js';
+import { Kaiju, KAIJU_COLORS, POZA0 } from '../godzilla/kaiju.js';
+import { Odtwarzacz } from '../godzilla/ruch.js';
+import { RUCHY, STOI, BOJOWA, PLYWA, ZIEJE1, ZIEJE2 } from '../godzilla/ruchy.js';
 import { Scenario, SCORCH } from './scenarios.js';
 import { W, coastX, lerp, smoothstep } from './world.js';
 
 // Godzilla: płynie od morza (nad wodą widać tylko płyty na grzbiecie), wstaje na płyciźnie, idzie do wskazanego miejsca,
 // depcze i przewraca domy, zieje promieniem. Wojsko próbuje go zatrzymać czołgami i samolotami. Po kilku minutach wraca do morza.
-// Ciało jest to samo co w trybie Godzilla (src/godzilla/kaiju.js), tu tylko z własnym, powolnym „mózgiem”.
+// Ciało i ruchy są te same co w trybie Godzilla (src/godzilla/kaiju.js, ruchy.js), tu tylko z własnym, powolnym „mózgiem”.
 const V3 = THREE.Vector3, Y = new V3(0, 1, 0);
 const rnd = (a = 1) => (Math.random() * 2 - 1) * a;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -25,11 +27,11 @@ export class Godzilla extends Scenario {
     this.M = new THREE.Matrix4(); this.Mi = new THREE.Matrix4();
     this.rig.localToWorld = (v) => v.applyMatrix4(this.M); this.rig.worldToLocal = (v) => v.applyMatrix4(this.Mi);
     g.add(this.rig);
-    this.k = new Kaiju(this.rig, g, { colors: KAIJU_COLORS.green, head: true, light: false }); this.k.rigYaw = 0;
+    this.k = new Kaiju(this.rig, g, { colors: { ...KAIJU_COLORS.green, skin: 0x617868, skin2: 0x4a5e50, belly: 0x8a8468 }, head: true, light: false }); this.k.rigYaw = 0;
     this.k.onStep = (b, sd) => this.krokStopy(b, sd);
     this.rig.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     const z = Math.max(-120, Math.min(700, p.z)); this.pos = new V3(930, 0, z); this.gy = 0; this.yaw = Math.PI / 2; this.lean = 1.45; this.spd = 0;
-    this.faza = 'plynie'; this.q = new THREE.Quaternion(); this.rece = [-1, 1].map((sd) => ({ sd, pos: new V3(sd * 0.2, 1.1, -0.2), q: new THREE.Quaternion() }));
+    this.faza = 'plynie'; this.q = new THREE.Quaternion(); this.r = new Odtwarzacz(RUCHY); this.e = new Odtwarzacz(RUCHY); this.poza = { ...PLYWA }; this.pR = {}; this.pE = {}; this.k.celR = [null, null]; this.k.celW = [0, 0]; this.k.spr.ustaw(PLYWA); this.gestT = 16;
     this.lad = 0; this.ryk = 0; this.rykT = 1; this.oddechT = 9; this.oddech = null; this.cios = null; this.ogonT = 0; this.bladT = 0; this.zachw = 0; this.blysk = 0; this.wybuchy = [];
     this.skieruj(p, true); this.wojsko = new Wojsko(ctx, this);
     ctx.msg('Coś wielkiego płynie od morza…', '#9fe8c0'); ctx.sound('rumble', this.pos, 1.4);
@@ -44,7 +46,7 @@ export class Godzilla extends Scenario {
   // punkt ciała (metry gracza, przód = −z) → makieta
   pkt(x, y, z) { const v = new V3(x, y, z).applyAxisAngle(Y, this.yaw).applyMatrix4(this.M); v.y += this.gy; return v; }
   macierz() {
-    const f = this.przod(); this.q.setFromAxisAngle(new V3(f.z, 0, -f.x), this.lean + this.zachw * 0.32);
+    const f = this.przod(); this.q.setFromAxisAngle(new V3(f.z, 0, -f.x), this.lean + this.zachw * 0.12);
     this.M.compose(new V3(this.pos.x, this.pos.y, this.pos.z), this.q, new V3(S, S, S)); this.Mi.copy(this.M).invert();
     this.rig.matrix.copy(this.M); this.rig.matrix.elements[13] += this.gy; this.rig.matrixWorldNeedsUpdate = true;
   }
@@ -66,10 +68,11 @@ export class Godzilla extends Scenario {
   // wybuch bomby lub meteorytu w pobliżu: zatacza się i wpada w szał; bardzo blisko — ucieka do morza
   wybuch(p, R, moc) {
     const d = Math.hypot(p.x - this.pos.x, p.z - this.pos.z); if (d > R || this.done) return;
-    const k = moc * (1 - d / R); if (k < 0.3) return; this.zachw = Math.min(1.5, 0.4 + k * 0.5) * -1; this.blysk = 1; this.cios = null; this.oddech = null; this.k.setBeam(false); this.zaryczy(); this.oddechT = 3;
+    const k = moc * (1 - d / R); if (k < 0.3) return; this.zachw = Math.min(1.5, 0.4 + k * 0.5) * -1; this.blysk = 1; this.stopRuch(); this.oddech = null; this.k.setBeam(false); if (this.lean < 0.3) this.e.zacznij('zatacza', 1); this.rykT = 1.6; this.oddechT = 5;
     if (k > 1.6 && this.faza !== 'plynie') { this.lad = POBYT; this.ctx.msg('Godzilla ranna — ucieka do morza', '#9fe8c0'); } else if (k > 0.6) this.ctx.msg('Godzilla jest wściekła!', '#ff9a6a');
   }
-  zaryczy() { this.ryk = 3.2; this.rykT = 24 + Math.random() * 16; this.ctx.sound('ryk', this.pos, 2.2); this.ctx.haptic(0.6, 700); }
+  stopRuch() { this.r.stop(); this.cios = null; this.k.kopie = 0; }
+  zaryczy() { this.stopRuch(); this.r.zacznij(Math.random() < 0.65 ? 'ryk' : 'rykNiski'); this.ryk = 3.2; this.rykT = 24 + Math.random() * 16; this.ctx.sound('ryk', this.pos, 2.2); this.ctx.haptic(0.6, 700); }
 
   // ---------- co robić ----------
   mysl(dt) {
@@ -98,10 +101,10 @@ export class Godzilla extends Scenario {
     this.ryk = Math.max(0, this.ryk - dt); this.rykT -= dt; this.zachw *= Math.exp(-dt * 0.9); this.blysk = Math.max(0, this.blysk - dt * 2.2); K.setFlash(this.blysk);
     if (this.wstrzas > 0.05) { ctx.shake(this.wstrzas); this.wstrzas *= Math.exp(-dt * 6); }
     const { cel, stop } = this.mysl(dt); if (this.done) return;
-    const plywa = this.faza === 'plynie' || this.faza === 'nurkuje', zajety = this.oddech || this.cios || this.ryk > 0.6 || this.faza === 'wstaje' || Math.abs(this.zachw) > 0.35;
+    const plywa = this.faza === 'plynie' || this.faza === 'nurkuje', zajety = this.oddech || this.r.jest() || this.e.jest() || this.faza === 'wstaje' || Math.abs(this.zachw) > 0.35;
     const f = this.przod(); let chce = 0, face = this.oddech ? this.oddech.pt : this.cios ? this.cios.b : cel;
     if (face) {
-      const r = wrap(Math.atan2(-(face.x - pos.x), -(face.z - pos.z)) - this.yaw), mx = (plywa ? 0.25 : 0.42) * dt; if (Math.hypot(face.x - pos.x, face.z - pos.z) > 14) this.yaw += Math.max(-mx, Math.min(mx, r));
+      const r = wrap(Math.atan2(-(face.x - pos.x), -(face.z - pos.z)) - this.yaw), mx = (plywa ? 0.25 : this.r.jest() ? 0.12 : 0.34) * dt; if (Math.hypot(face.x - pos.x, face.z - pos.z) > 14) this.yaw += Math.max(-mx, Math.min(mx, r));
       if (cel && Math.hypot(cel.x - pos.x, cel.z - pos.z) > stop) chce = (plywa ? 30 : CHOD) * Math.max(0.25, 1 - Math.abs(r) * 0.8);
     }
     if (zajety) chce = 0;
@@ -112,10 +115,7 @@ export class Godzilla extends Scenario {
     const gr = Math.min(w.heightAt(pos.x + f.z * 14, pos.z - f.x * 14), w.heightAt(pos.x - f.z * 14, pos.z + f.x * 14)), pl = Math.min(1, this.lean / 1.2), mo = ctx.water.boundary || 0;
     const cy = lerp(gr, mo - 23 + Math.sin(this.t * 0.9) * 2 - (this.zanurz || 0) * 16, pl); this.gy = this.t < 0.1 ? cy : this.gy + (cy - this.gy) * Math.min(1, dt * 2.6);
     this.macierz();
-    // stopy nie ślizgają się: rytm kroku wynika z prędkości
-    const tempo = this.spd / (0.4 * S) / (1.6 + (this.spd / S) * 3); K.cadence = Math.max(0.02, tempo);
-    this.rekaIglowa(dt, face); K.swing = Math.sin(this.t * 0.7) * 0.12 + (this.obrot || 0);
-    K.update(dt, new V3(0, 1.6, 0), this.yaw, plywa ? 0 : this.spd, this.rece, S);
+    this.ruszaj(dt, face, plywa);
     for (const m of [K.beamOuter, K.beamCore]) m.matrixAutoUpdate = true;
     // woda: kilwater i piana wokół nóg
     const wGl = w.surfaceAt(pos.x, pos.z) - w.heightAt(pos.x, pos.z);
@@ -127,7 +127,7 @@ export class Godzilla extends Scenario {
         if (d > S * 0.62) continue;
         if (d < S * 0.17 || (b.h < 30 && d < S * 0.24)) { this.burz(b, { x: dx + f.x * 30, z: dz + f.z * 30 }); continue; }
         // wysoki budynek w zasięgu rąk: zamach i uderzenie
-        if (b.h > 30 && !zajety && (dx * f.x + dz * f.z) / (Math.hypot(dx, dz) + 1) > 0.4) { const pr = dx * -f.z + dz * f.x; this.cios = { b, t: 0, sd: pr > 0 ? 1 : -1, bylo: false }; }
+        if (b.h > 30 && !zajety && (dx * f.x + dz * f.z) / (Math.hypot(dx, dz) + 1) > 0.4) { const pr = dx * -f.z + dz * f.x; this.uderz(b, pr > 0 ? 1 : -1); }
       }
       this.ogonT -= dt; if (this.ogonT <= 0) {
         this.ogonT = 0.15;
@@ -138,37 +138,43 @@ export class Godzilla extends Scenario {
     }
     this.promien(dt);
     for (let i = this.wybuchy.length - 1; i >= 0; i--) { const e = this.wybuchy[i]; e.t -= dt; if (e.t > 0) continue; this.wybuchy.splice(i, 1); this.wybuchLinii(e.p); }
-    if (!zajety && this.faza === 'idzie' && this.rykT <= 0) this.zaryczy();
+    this.gestT -= dt; if (!zajety && this.faza === 'idzie') { if (this.rykT <= 0) this.zaryczy(); else if (this.gestT <= 0) { this.gestT = 22 + Math.random() * 16; this.r.zacznij(['rozglada', 'weszy', 'ogonZiemia', 'otrzasa'][(Math.random() * 4) | 0]); } }
     this.wojsko.update(dt);
   }
 
-  // ---------- ręce, głowa, cios ----------
-  rekaIglowa(dt, face) {
-    const K = this.k, P = this.cios, bp = (x, y, z) => new V3(x, y, z).applyAxisAngle(Y, this.yaw), plywa = this.lean > 0.8, sw = Math.sin(K.walkT * Math.PI) * Math.min(1, this.spd / 8) * 0.07;
-    if (P) {
-      P.t += dt; if (P.t > 1.15 && !P.bylo) {
-        P.bylo = true; const b = P.b, dir = this.przod().multiplyScalar(0.6).addScaledVector(new V3(-this.przod().z, 0, this.przod().x), -P.sd * 0.9);
-        if (b.state === 'ok' || b.state === 'burning') { this.burz(b, dir); this.ctx.sound('boom', this.pos, 0.9); this.ctx.haptic(0.5, 160); this.wstrzas = 2.5; }
-      }
-      if (P.t > 2.3) this.cios = null;
-    }
-    for (const H of this.rece) {
-      const sd = H.sd; let t = plywa ? bp(sd * 0.24, 0.92, -0.02) : this.ryk > 0.4 ? bp(sd * 0.42, 1.28, -0.26) : this.oddech ? bp(sd * 0.3, 1.02, -0.2) : bp(sd * 0.21, 1.16 + sd * sw * 0.4 + Math.sin(this.t * 1.1 + sd) * 0.012, -0.29 - sd * sw), pr = 3.2;
-      if (P && P.sd === sd) { const u = P.t; if (u < 0.85) t = bp(sd * 0.5, 1.5, 0.1); else if (u < 1.35) { t = bp(-sd * 0.12, 1.02, -0.56); pr = 11; } else t = bp(-sd * 0.05, 1.05, -0.4); }
-      H.pos.lerp(t, Math.min(1, dt * pr)); H.q.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(this.ryk > 0.4 ? 0.3 : -0.45, this.yaw + sd * 0.15, 0, 'YXZ')), Math.min(1, dt * 5));
-    }
-    let pit = plywa ? 1.0 : 0; if (this.oddech) { const m = this.usta(), a = this.oddech.pt; pit = Math.atan2(a.y - m.y, Math.hypot(a.x - m.x, a.z - m.z)); } else if (this.ryk > 0.4) pit = 0.5 + Math.sin(this.ryk * 21) * 0.035; else if (face && !plywa) pit = -0.12 + Math.sin(this.t * 0.6) * 0.05;
-    K.headPitch += (Math.max(-0.85, Math.min(1.05, pit)) - K.headPitch) * Math.min(1, dt * 2.6);
-    K.jawOpen += ((this.ryk > 0.4 || (this.oddech && this.oddech.t > 1.2) ? 1 : 0.06) - K.jawOpen) * Math.min(1, dt * 5);
+  // ---------- ruchy ciała ----------
+  // cios w wysoki budynek: za każdym razem inny ruch z biblioteki
+  uderz(b, sd) {
+    const n = this.r.losuj([['szpon', 2], ['sierp', 3], ['mlot', 2.5], ['pchniecie', 2], ['kopniak', 1.5], ['ogonBok', 1.5], ['ugryzienie', 1]]), y = Math.min(b.y + b.h * 0.7 - this.gy, S * 1.35);
+    this.cios = { b, sd, bylo: false }; const a = this.r.zacznij(n, sd, { cel: new V3(b.x, Math.max(S * 0.4, y), b.z) }); this.k.kopie = a.d.czym === 'stopa' ? sd : 0;
   }
-  usta() { const p = this.k.headPitch, z = -0.27, y = 0.05; return this.pkt(0, 1.5 + y * Math.cos(p) - z * Math.sin(p), 0.08 + z * Math.cos(p) + y * Math.sin(p)); }
+  ruszaj(dt, face, plywa) {
+    const K = this.k, P = this.poza, r = this.r, L = Math.min(1, this.lean / 1.2), T = 0.62;      // T: 145 m wzrostu — ruchy jeszcze cięższe niż w walce
+    const baza = plywa || L > 0.6 ? PLYWA : this.oddech ? (this.oddech.t < 2.1 ? ZIEJE1 : ZIEJE2) : this.faza === 'wstaje' ? BOJOWA : STOI; for (const k in POZA0) P[k] = baza[k]; let w = 5.5, ac = 0, bc = 0; const c = K.czas;
+    P.mx += Math.sin(c * 0.4) * 0.03; P.ty += Math.sin(c * 0.33 + 1) * 0.05; P.ly += Math.sin(c * 0.6) * 0.02; P.ry += Math.sin(c * 0.5 + 2) * 0.02; P.chl += Math.sin(c * 0.7) * 0.12; P.chr += Math.sin(c * 0.6 + 1) * 0.12;
+    if (r.jest()) {
+      const a = r.a; if (a.d.obrot) { const O = a.d.obrot, t = r.t; let i = 0; while (i < O.length - 2 && O[i + 1][0] <= t) i++; const A = O[i], B = O[i + 1], q = lerp(A[1], B[1], smoothstep(0, 1, (t - A[0]) / (B[0] - A[0]))) * a.sd; this.yaw += q - (a.obr || 0); a.obr = q; K.swing = -a.sd * a.d.macha * Math.sin(Math.max(0, Math.min(1, (t - 0.2) / 1.1)) * Math.PI); }
+      const b = { ...P }; r.poza(b, this.pR); for (const k in POZA0) P[k] = this.pR[k]; w = Math.max(5.5, Math.max(a.d.w || 0, this.pR.w) * 0.7); ac = this.pR.ac; bc = this.pR.bc; const D = a.d.drz; if (D && r.t > D[0] && r.t < D[1]) { P.gp += Math.sin(r.t * 30) * 0.03; P.gy += Math.sin(r.t * 4) * 0.12; }
+      const t0 = r.t, kon = r.krok(dt * T), C = this.cios; if (a.d.ogonBum && t0 < a.d.ogonBum && r.t >= a.d.ogonBum) this.trzasnij(K.tailW[8]);
+      if (C && !C.bylo && a.d.hit && r.t >= a.d.hit[0] + 0.12) { C.bylo = true; const f = this.przod(), s = a.d.czym === 'reka' || a.d.czym === 'ogon' ? 0.9 : 0; if (C.b.state === 'ok' || C.b.state === 'burning') { this.burz(C.b, f.clone().multiplyScalar(0.6).addScaledVector(new V3(-f.z, 0, f.x), -C.sd * s)); this.ctx.sound('boom', this.pos, 0.9); this.ctx.haptic(0.5, 160); this.wstrzas = 2.5; } }
+      for (let i = 0; i < 2; i++) { const W = a.cel ? ((i ? 1 : -1) === a.sd ? ac : bc) : 0; K.celW[i] = W; K.celR[i] = W > 0.01 ? this.rig.worldToLocal(a.cel.clone()).applyMatrix4(new THREE.Matrix4().copy(K.MB).invert()) : null; }
+      if (kon) { this.cios = null; K.kopie = 0; }
+    } else { K.celR[0] = K.celR[1] = null; K.swing *= Math.exp(-dt * 3); }
+    if (this.e.jest()) { this.e.poza(POZA0, this.pE); for (const k in POZA0) P[k] += this.pE[k] - POZA0[k]; w = Math.max(w, 9); this.e.krok(dt * T); }
+    // głowa: patrzy na cel, a przy zianiu dokładnie celuje paszczą
+    if (!plywa && L < 0.6 && !(r.jest() && !r.a.d.hit)) { const m = K.glowaW(), a = this.oddech ? this.oddech.pt : face; if (a) { const ay = this.oddech ? a.y - this.gy : m.y - Math.hypot(a.x - m.x, a.z - m.z) * 0.12; P.gp += Math.max(-0.95, Math.min(0.5, Math.atan2(ay - m.y, Math.hypot(a.x - m.x, a.z - m.z) + 20))); P.gy += Math.max(-1.1, Math.min(1.1, wrap(Math.atan2(-(a.x - m.x), -(a.z - m.z)) - this.yaw))); } }
+    K.wolneNogi = L > 0.35 ? Math.min(1, (L - 0.35) * 2.5) : 0; K.machanie = plywa ? 1 : 0; const f = this.przod(); K.ogonOs = L > 0.5 ? f.clone().negate() : null; K.nogiZ = 0.05; K.nogiY = 0.05; K.dysz = this.oddech || r.jest() ? 0.4 : 0;
+    K.update(dt, new V3(0, 1.6, 0), this.yaw, this.spd, null, S, 1, P, w);
+  }
+  trzasnij(p) { const { ctx } = this, x = p.x, z = p.z; if (!ctx.world.inside(x, z)) return; const y = ctx.world.surfaceAt(x, z); ctx.sound('boom', this.pos, 0.8); ctx.haptic(0.5, 200); this.wstrzas = 3; for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.283; ctx.fx.smoke.spawn({ p: new V3(x + Math.cos(a) * 10, y + 3, z + Math.sin(a) * 10), v: new V3(Math.cos(a) * 22, 7 + Math.random() * 6, Math.sin(a) * 22), life: 2 + Math.random(), s0: 5, s1: 18, c0: 0x9a8b74, c1: 0xc8beac, a: 0.6, drag: 0.25 }); } ctx.agents.hitRadius(x, z, 28, 'dead', 0.9, 18); for (const b of ctx.world.buildings) if (b.state === 'ok' && Math.hypot(b.x - x, b.z - z) < 20 + b.w / 2) this.burz(b, { x: b.x - x, z: b.z - z }); }
+  usta() { const v = this.k.usta(); v.y += this.gy; return v; }
 
   // ---------- promień ----------
   promien(dt) {
     const { ctx, k: K, pos } = this, w = ctx.world;
     if (!this.oddech) {
-      K.glow = Math.max(0, K.glow - dt * 0.8); if (this.faza === 'idzie' && !this.cios && this.ryk <= 0) this.oddechT -= dt;
-      if (this.oddechT > 0 || this.faza !== 'idzie' || this.cios || this.ryk > 0) return;
+      K.glow = Math.max(0, K.glow - dt * 0.8); if (this.faza === 'idzie' && !this.r.jest() && this.ryk <= 0) this.oddechT -= dt;
+      if (this.oddechT > 0 || this.faza !== 'idzie' || this.r.jest() || this.ryk > 0) return;
       // cel: czołgi albo skupisko domów 110–480 m przed nim
       const f = this.przod(); let best = null, bs = -1e9; const cz = this.wojsko.najblizszy(pos, 480);
       if (cz && Math.random() < 0.45) best = cz; else for (const b of w.buildings) { if (b.state !== 'ok') continue; const dx = b.x - pos.x, dz = b.z - pos.z, d = Math.hypot(dx, dz); if (d < 110 || d > 480) continue; const q = ((dx * f.x + dz * f.z) / d) * 2 + b.h / 60 + Math.random(); if (q > bs) { bs = q; best = b; } }
@@ -202,8 +208,7 @@ export class Godzilla extends Scenario {
   wybuchLinii(p) { const { ctx } = this; ctx.fx.kulaOgnia(p, 17, 7); ctx.fx.iskry(p, 7, 48); ctx.fx.gruz.wybuch(p, 3, 38, 2, { kol: 0x4a4038, life: 4 }); if (Math.random() < 0.5) ctx.sound('boom', p, 0.6); for (const b of ctx.world.buildings) if (b.state !== 'gone' && Math.hypot(b.x - p.x, b.z - p.z) < 18 + b.w / 2) ctx.world.collapse(b, 'fire'); }
 
   dispose() {
-    this.done = true; this.k.setBeam(false); if (this.ctx.potwor === this) this.ctx.potwor = null; this.wojsko.dispose();
-    for (const o of [this.rig, this.k.beamOuter, this.k.beamCore]) { o.parent?.remove(o); o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose?.(); }); }
+    this.done = true; this.k.setBeam(false); if (this.ctx.potwor === this) this.ctx.potwor = null; this.wojsko.dispose(); this.k.dispose(); this.rig.parent?.remove(this.rig);
   }
 }
 
