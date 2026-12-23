@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FLOOR, EYE, SPAWN_Z } from './world.js';
+import { FLOOR, EYE } from './world.js';
 
 export const TRACER_V = 320;          // widoczna prędkość smugi (m/s) — wolniej niż kula, żeby było ją widać
 
@@ -83,20 +83,21 @@ export class Troops {
     this.soldiers.push(s);
     return s;
   }
-  spawnWave(n, wave) {
-    const bays = this.map.bays;
-    for (let k = 0; k < n; k++) {
-      const x = rnd(-60, 60), z = rnd(SPAWN_Z[0], SPAWN_Z[1]);
-      const b = bays[(Math.random() * bays.length) | 0];
-      const s = this.add(1, x, z, { delay: k * rnd(0.3, 0.8), goal: new THREE.Vector2(rnd(b.x0 + 0.8, b.x1 - 0.8), -2.7), rush: wave > 3 && Math.random() < 0.25 });
+  spawnWave(n, wave) { const Z = this.map.spawnZ; for (let k = 0; k < n; k++) this.atakujacy(rnd(-60, 60), rnd(Z[0], Z[1]), wave, k * rnd(0.3, 0.8)); }
+  // jeden atakujący: cel w najbliższych (zwykle) stanowiskach, broń losowana zależnie od fali
+  atakujacy(x, z, wave, delay = 0) {
+      const bays = this.map.cele(), bl = [...bays].sort((a, b) => Math.abs(a.x0 + 3.5 - x) - Math.abs(b.x0 + 3.5 - x)), b = Math.random() < 0.6 ? bl[(Math.random() * Math.min(3, bl.length)) | 0] : bays[(Math.random() * bays.length) | 0];
+      const s = this.add(1, x, z, { delay, goal: new THREE.Vector2(rnd(b.x0 + 0.8, b.x1 - 0.8), this.map.front - 0.7), rush: wave > 3 && Math.random() < 0.25 });
       if (Math.random() < Math.min(0.3, 0.1 + wave * 0.03)) s.smokes = 1;
       // strzelcy wyborowi i grenadierzy
       const r = Math.random();
       if (r < Math.min(0.16, 0.05 + wave * 0.025)) this.arm(s, 'sniper');
       else if (wave >= 2 && r < Math.min(0.3, 0.16 + wave * 0.02)) this.arm(s, 'launcher');
       s.yaw = 0;
-    }
+      return s;
   }
+  // strzelec ciężkiej broni maszynowej na stanowisku g (Minigun)
+  strzelecMG(g, x, z) { const post = new THREE.Vector2(g.pivot.x, g.pivot.z + 0.85), s = this.add(0, x ?? post.x, z ?? post.y, { post, gun: g }); g.ai = s; return s; }
   spawnAlly(post, x, z, weapon) { const s = this.add(0, x ?? post.x, z ?? post.y, { post }); if (weapon) this.arm(s, weapon); return s; }
   arm(s, weapon) { s.weapon = weapon; s.mag = KIT[weapon].mag; s.spare = KIT[weapon].spare[s.side ? 0 : 1]; if (weapon === 'sniper') s.holdD = rnd(85, 135); }
 
@@ -142,10 +143,27 @@ export class Troops {
       // łup: magazynki i granaty zostają przy ciele
       const K = KIT[s.weapon];
       s.loot = { mags: Math.min(4, Math.max(s.side ? 1 : 0, s.spare + (s.mag > K.mag * 0.4 ? 1 : 0))), type: K.ammo, grenades: s.grenades, weapon: s.weapon };
+      this.smierc(s, dx / d, dz / d, part); if (s.gun) this.zejdz(s);
       if (this.onDeath) this.onDeath(s, from, part);
       return true;
     }
     return false;
+  }
+  zejdz(s) { const g = s.gun; if (g && g.ai === s) { g.ai = null; g.aiTrig = false; } s.gun = null; }
+  // rodzaj upadku zależnie od tego, skąd i czym dostał i czy biegł (nagrane ruchy zgon_*)
+  smierc(s, kx, kz, part) {
+    const przod = kx * Math.sin(s.yaw) + kz * Math.cos(s.yaw), q = Math.random(), m = s.smierc = { klip: '', dyaw: 0, vx: 0, vz: 0, dl: 1, rusza: part !== 'head' && Math.random() < 0.35, k: s._k, t: s._t }; let k;
+    if (part === 'blast') { k = przod > 0.2 ? 'przod' : 'tyl'; const v = rnd(1.6, 3.2); m.vx = kx * v; m.vz = kz * v; }
+    else if (s.speed > 2.2 && q < 0.72) { k = 'przod'; m.vx = Math.sin(s.yaw) * s.speed * 0.5; m.vz = Math.cos(s.yaw) * s.speed * 0.5; m.bieg = true; }
+    else if (part === 'head') k = q < 0.5 ? 'osun' : przod > 0 ? 'przod' : 'tyl';
+    else k = przod > 0.45 ? (q < 0.6 ? 'przod' : 'kolana') : q < 0.36 ? 'tyl' : q < 0.58 ? 'kolana' : q < 0.78 ? 'osun' : 'bok';
+    m.klip = 'zgon_' + k; m.dl = { tyl: 1.3, przod: 1.5, bok: 1.5, kolana: 2.1, osun: 2.2 }[k] * rnd(0.88, 1.12);
+    if (!m.bieg && k !== 'kolana' && k !== 'osun') m.dyaw = Math.max(-1.5, Math.min(1.5, wrap(Math.atan2(kx, kz) - (k === 'tyl' ? Math.PI : k === 'bok' ? Math.PI / 2 : 0) - s.yaw) * 0.8));
+  }
+  cialo(s, dt) {
+    const m = s.smierc, M = this.map; if (s.t > 90 && !(M.lodzie.length && s.z < -120)) return;
+    if (m && Math.abs(m.vx) + Math.abs(m.vz) > 0.06) { const q = Math.exp(-dt * 4), nx = s.x + m.vx * dt, nz = s.z + m.vz * dt; m.vx *= q; m.vz *= q; if (M.inTrench(s.x, s.z) ? M.walkable(nx, nz) : !M.przeszkoda(nx, nz)) { s.x = nx; s.z = nz; } else m.vx = m.vz = 0; }
+    let y = M.floorAt(s.x, s.z); if (M.woda !== undefined) y = Math.max(y, M.woda - 0.2 + Math.sin(s.t * 1.3 + s.x) * 0.03); s.y += (y - s.y) * Math.min(1, dt * 5);
   }
   explode(p, R, from) {
     const hits = [];
@@ -164,12 +182,13 @@ export class Troops {
   update(dt, player, running) {
     for (const s of this.soldiers) {
       s.t += dt;
-      if (s.state !== 'alive') continue;
+      if (s.state !== 'alive') { this.cialo(s, dt); continue; }
       if (s.hurtT) s.hurtT = Math.max(0, s.hurtT - dt);
       if (!running) continue;
       if (s.delay > 0) { s.delay -= dt; continue; }
+      if (s.lodz) { s.speed = 0; s.look = 0.6; continue; }
       if (s.side === 1) this.enemyAI(s, dt, player); else this.allyAI(s, dt, player);
-      s.y = this.map.floorAt(s.x, s.z) + (s.side === 0 && s.mode === 'post' && s.speed < 0.1 ? 0.16 : 0);   // obrońca na skrzynce (stopień strzelecki)
+      s.y = this.map.floorAt(s.x, s.z) + (s.side === 0 && s.mode === 'post' && s.speed < 0.1 && !s.gun ? 0.16 : 0);   // obrońca na skrzynce (stopień strzelecki)
       s.phase += s.speed * dt * 2.4;
     }
     this.separate(dt);
@@ -180,7 +199,7 @@ export class Troops {
     if (dead.length > 90) { const old = dead.sort((a, b) => b.t - a.t).slice(0, dead.length - 90); this.soldiers = this.soldiers.filter((s) => !old.includes(s)); }
   }
   separate(dt) {
-    const a = this.soldiers.filter((s) => s.state === 'alive' && !(s.delay > 0));
+    const a = this.soldiers.filter((s) => s.state === 'alive' && !(s.delay > 0) && !s.lodz && !s.gun);
     for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) {
       const p = a[i], q = a[j], dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
       if (d < 0.55 && d > 1e-4) {
@@ -194,8 +213,8 @@ export class Troops {
   // cele dla strony: wrogowie (dla sojuszników) albo obrońcy + gracz (dla wroga)
   candidates(side, player) {
     const out = [];
-    for (const o of this.soldiers) if (o.state === 'alive' && o.side !== side && !(o.delay > 0)) out.push(o);
-    if (side === 1 && player && player.alive) out.push(player);
+    for (const o of this.soldiers) if (o.state === 'alive' && o.side !== side && !(o.delay > 0) && !(o.lodz && o.lodz.stan !== 'stoi')) out.push(o);
+    if (player && player.side !== side && player.alive) out.push(player);
     return out;
   }
   visible(s, o) {
@@ -232,10 +251,15 @@ export class Troops {
     if (d < 0.05) { s.speed = 0; return d; }
     let sp = speed;
     if (this.map.wireAt(s.x, s.z)) sp *= 0.32;
+    if (this.map.glebia(s.x, s.z) > 0.25) sp *= 0.62;
     const st = Math.min(d, sp * dt);
     const nx = s.x + (dx / d) * st, nz = s.z + (dz / d) * st;
     if (this.map.inTrench(s.x, s.z) && !this.map.walkable(nx, nz)) {
       if (this.map.walkable(nx, s.z)) s.x = nx; else if (this.map.walkable(s.x, nz)) s.z = nz;
+    } else if (this.map.przeszkoda(nx, nz) && !this.map.przeszkoda(s.x, s.z)) {
+      // omijanie zapór i wraków: skręt w stałą stronę, aż droga będzie wolna
+      s.bok ??= Math.random() < 0.5 ? -1 : 1; let ok = false; const a0 = Math.atan2(dx, dz);
+      for (const k of [0.6, 1.1, 1.6, 2.2]) { for (const q of [s.bok, -s.bok]) { const a = a0 + k * q, x2 = s.x + Math.sin(a) * st, z2 = s.z + Math.cos(a) * st; if (!this.map.przeszkoda(x2 + Math.sin(a) * 0.3, z2 + Math.cos(a) * 0.3)) { s.x = x2; s.z = z2; if (k > 1) s.bok = q; ok = true; break; } } if (ok) break; }
     } else { s.x = nx; s.z = nz; }
     s.speed = sp;
     this.faceTo(s, x, z, dt, 8);
@@ -255,9 +279,9 @@ export class Troops {
   }
   // strzał AI: trafienie wg odległości, osłony i ruchu
   shoot(s, o, player) {
-    if (s.mag <= 0) return;
-    s.mag--; s.aim = 1; s.shotT = 0;
-    const muzzle = this.eyePos(s, new THREE.Vector3()).add(new THREE.Vector3(Math.sin(s.yaw) * 0.7 + Math.cos(s.yaw) * 0.08, -0.08, Math.cos(s.yaw) * 0.7 - Math.sin(s.yaw) * 0.08));
+    const mg = s.gun; if (!mg) { if (s.mag <= 0) return; s.mag--; }
+    s.aim = 1; s.shotT = 0;
+    const muzzle = mg ? mg.muzzleWorld() : this.eyePos(s, new THREE.Vector3()).add(new THREE.Vector3(Math.sin(s.yaw) * 0.7 + Math.cos(s.yaw) * 0.08, -0.08, Math.cos(s.yaw) * 0.7 - Math.sin(s.yaw) * 0.08));
     const tgt = o.isPlayer ? (o.chestVisible ? o.chest.clone() : o.head.clone()) : (s.targetVis === 2 ? this.chestPos(o, new THREE.Vector3()) : this.headPos(o, new THREE.Vector3()));
     const d = muzzle.distanceTo(tgt);
     const sn = s.weapon === 'sniper';
@@ -266,11 +290,13 @@ export class Troops {
     if (s.speed > 0.5) p *= 0.5;
     if ((o.speed || 0) > 2) p *= 0.6;
     if (o.isPlayer) p *= 0.65;
-    p = Math.min(0.85, Math.max(0.03, p));
+    if (mg) p *= 0.42;
+    if (this.natarcie && s.side === 1 && d > 34) p *= 0.3;      // w natarciu okopów nie da się wystrzelać z daleka — trzeba podejść
+    p = Math.min(0.85, Math.max(mg ? 0.012 : 0.03, p));
     const hit = Math.random() < p;
     let end = tgt.clone();
     if (!hit) {
-      const off = new THREE.Vector3(rnd(-1, 1), rnd(-0.6, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(0.3, 1.4));
+      const off = new THREE.Vector3(rnd(-1, 1), rnd(-0.6, 1), rnd(-1, 1)).normalize().multiplyScalar(mg ? rnd(0.3, 1.2 + d * 0.02) : rnd(0.3, 1.4));
       const dir = tgt.clone().add(off).sub(muzzle).normalize();
       const tt = this.map.rayTerrain(muzzle, dir, 300);
       end = muzzle.clone().addScaledVector(dir, Math.min(tt, 300));
@@ -316,6 +342,10 @@ export class Troops {
   enemyAI(s, dt, player) {
     s.cd -= dt; s.reload = Math.max(0, s.reload - dt); s.aim = Math.max(0, s.aim - dt * 0.6);
     if (s.mode === 'advance') {
+      // prosto z rampy w głąb plaży, dopiero potem do celu
+      if (s.wyjscie !== undefined) { s.stance += (0.2 - s.stance) * Math.min(1, dt * 4); this.moveTo(s, s.x, s.wyjscie + 1, 3.4, dt); if (s.z > s.wyjscie) s.wyjscie = undefined; return; }
+      const plaza = this.map.nazwa === 'plaza';
+      if (plaza && !s.byl && s.z > -51.5 && s.z < -48) { s.byl = true; s.phaseMove = false; s.moveT = rnd(1.5, 6); }      // chwila za wałem z kamieni
       const g = s.goal, d = Math.hypot(g.x - s.x, g.y - s.z);
       s.moveT -= dt;
       if (d < 1.0) {
@@ -338,7 +368,7 @@ export class Troops {
       const assault = d < 24 || s.rush;
       if (assault || s.phaseMove) {
         s.stance += (0.25 - s.stance) * Math.min(1, dt * 4);
-        this.moveTo(s, g.x, g.y, assault ? 3.6 : 3.2, dt);
+        this.moveTo(s, g.x, g.y, assault ? 3.6 : plaza && s.z < -56 ? 3.9 : 3.2, dt);
         // granat z bliska
         if (s.grenades > 0 && d < 17 && d > 7 && Math.random() < dt * 0.6) {
           const t = this.pickTarget(s, player, 30);
@@ -368,6 +398,7 @@ export class Troops {
 
   allyAI(s, dt, player) {
     s.cd -= dt; s.reload = Math.max(0, s.reload - dt); s.aim = Math.max(0, s.aim - dt * 0.4);
+    if (s.gun) return this.obslugaMG(s, dt, player);
     const ars = this.arsenal;
     if (s.mode === 'resupply') {
       const a = this.map.arsenal.cell;
@@ -404,18 +435,37 @@ export class Troops {
     if (s.mag <= 0 && s.spare <= 0 && s.reload <= 0 && !s.dry) s.mode = ars && ars[KIT[s.weapon].ammo] > 0 ? 'resupply' : 'loot';
   }
 
+  // serie z ciężkiej broni maszynowej; gdy broń przejmie gracz albo wróg podejdzie, strzelec bierze karabin
+  obslugaMG(s, dt, player) {
+    const g = s.gun; g.aiTrig = false;
+    if (g.zajety) { this.zejdz(s); s.post = new THREE.Vector2(s.post.x + (this.map.walkable(s.post.x + 1.4, s.post.y) ? 1.4 : -1.4), s.post.y); return; }
+    if (Math.hypot(s.post.x - s.x, s.post.y - s.z) > 0.35) { this.followPath(s, s.post.x, s.post.y, 2.8, dt); s.stance = 0; return; }
+    s.speed = 0; s.stance += (0.1 - s.stance) * Math.min(1, dt * 5); s.look -= dt; if (s.look <= 0 || s.target?.state === 'dead') { s.look = rnd(0.5, 0.9); s.target = this.pickTarget(s, player, 240); if (s.target && this.map.inTrench(s.target.x, s.target.z) && Math.hypot(s.target.x - s.x, s.target.z - s.z) < 12) { this.zejdz(s); return; } }
+    const o = s.target; if (!o || (o.isPlayer ? !o.alive : o.state !== 'alive')) { s.target = null; s.seria = 0; return; }
+    const t = o.isPlayer ? o.chest : this.chestPos(o, this._p), dx = t.x - g.pivot.x, dz = t.z - g.pivot.z, yaw = Math.atan2(-dx, -dz), pit = Math.atan2(t.y - g.pivot.y, Math.hypot(dx, dz)); s.aim = 1;
+    g.aim(yaw + Math.sin(s.t * 2.3) * 0.012, pit, dt * 0.3); s.yaw = g.yaw + Math.PI;
+    if (Math.abs(wrap(g.yaw - yaw)) > 0.09) return;
+    if (!(s.seria > 0)) { if (s.cd > 0) return; s.seria = 8 + ((Math.random() * 9) | 0); s.cd = 0; }
+    g.aiTrig = true; while (s.cd <= 0 && s.seria > 0) { this.shoot(s, o, player); s.seria--; s.cd += 0.075; } if (s.seria <= 0) s.cd = rnd(1.1, 2.6);
+  }
+
   // ---------- rysowanie ----------
   // żołnierz z paczki (src/modele.js → modeleOkopy): poza i ruch z nagranych klipów, luneta / granatnik doczepione do karabinu
   drawModel(s, M, kc) {
-    const w = this.modele.w[s.side], dead = s.state === 'dead', c = dead ? 0 : s.stance, col = this._c.copy(w.o.strona);
+    const w = this.modele.w[this.odwroc ? 1 - s.side : s.side], dead = s.state === 'dead', c = dead ? 0 : s.stance, col = this._c.copy(w.o.strona);
     if (s.hurtT) col.lerp(this._ran ??= new THREE.Color(1, 0.3, 0.25), Math.min(1, s.hurtT * 1.5));
     if (dead) col.multiplyScalar(0.18);
     let klip = 'stoj', t = 0;
+    if (dead && s.smierc) {
+      const m = s.smierc, u = Math.min(1, s.t / m.dl), po = Math.max(0, s.t - m.dl); let tk = u; if (m.rusza && po > 0 && po < 7) tk = 1 - 0.035 * (0.5 - 0.5 * Math.cos(po * 2.6)) * (1 - po / 7);
+      col.copy(w.o.strona).multiplyScalar(1 - 0.72 * Math.min(1, Math.max(0, s.t - 0.6) / 2.5)); if (s.hurtT) col.lerp(this._ran ??= new THREE.Color(1, 0.3, 0.25), Math.min(1, s.hurtT * 1.5));
+      w.dodaj(M.elements, 0, col.r, col.g, col.b, m.klip, tk, m.k || 'stoj', m.t || 0, Math.min(1, s.t / 0.2)); return;
+    }
     if (dead) klip = 'lezy';
     else if (s.speed > 0.35) { const b = s.speed > 2.3; klip = b ? 'biegnij' : 'idz'; t = s.phase / (Math.PI * 2); if (c > 0.05) M.multiply(this._m2.makeScale(1, 1 - 0.22 * c, 1)); }
     else if (c > 0.15) { klip = 'klek'; t = c; }
     else if (s.aim > 0.05 || s.target) { klip = 'celuj'; t = 0.5 - (s.aimPitch || 0); }
-    w.dodaj(M.elements, 0, col.r, col.g, col.b, klip, t);
+    w.dodaj(M.elements, 0, col.r, col.g, col.b, klip, t); s._k = klip; s._t = t;
     const kit = dead ? null : s.weapon === 'sniper' ? 'snA' : s.weapon === 'launcher' ? 'glA' : null;
     if (kit) { const m = this.parts[kit], A = w.staw('bron', klip, t, this._mk ??= new THREE.Matrix4()).premultiply(M).multiply(this._m2.makeTranslation(-0.08, 0.11, -0.5)); m.setMatrixAt(kc[kit], A); m.setColorAt(kc[kit]++, this._bialy ??= new THREE.Color(1, 1, 1)); }
   }
@@ -430,10 +480,15 @@ export class Troops {
     for (const s of this.soldiers) {
       if (n >= CAP || s.delay > 0) continue;
       const pose = this.pose(s), c = s.stance, dead = s.state === 'dead';
-      col.copy(COLORS[s.side]);
+      const kol = this.odwroc ? 1 - s.side : s.side; col.copy(COLORS[kol]);
       if (s.hurtT) col.lerp(new THREE.Color(1, 0.3, 0.25), s.hurtT * 1.5);
       if (dead) col.multiplyScalar(0.7);
       // korzeń
+      if (mod && dead && s.smierc) {      // nagrany upadek; ciało układa się zgodnie ze zboczem
+        q.setFromAxisAngle(this._up, s.yaw + s.smierc.dyaw * Math.min(1, s.t / 0.45)); const F = this.map, e = 0.8, gx = F.floorAt(s.x - e, s.z) - F.floorAt(s.x + e, s.z), gz = F.floorAt(s.x, s.z - e) - F.floorAt(s.x, s.z + e);
+        if (Math.abs(gx) < 1 && Math.abs(gz) < 1) { const u = Math.min(1, s.t / s.smierc.dl); q.premultiply((this._q3 ??= new THREE.Quaternion()).setFromUnitVectors(this._up, this._v.set(gx, 2 * e, gz).normalize()).slerp(this._q4 ??= new THREE.Quaternion(), 1 - u)); }
+        this.drawModel(s, M.compose(this._p.set(s.x, s.y, s.z), q, this._s), kc); n++; continue;
+      }
       q.setFromAxisAngle(this._up, s.yaw);
       M.compose(this._p.set(s.x, s.y + (dead ? 0.12 : 0), s.z), q, this._s);
       if (dead) {
@@ -455,8 +510,8 @@ export class Troops {
       P.torso.setMatrixAt(n, T); P.torso.setColorAt(n, col);
       const H = new THREE.Matrix4().copy(T).multiply(tmp.makeTranslation(0, 0.8, 0.02));
       P.head.setMatrixAt(n, H); P.head.setColorAt(n, skin);
-      const helm = s.side ? P.helm1 : P.helm0, hi = s.side ? h1++ : h0++;
-      helm.setMatrixAt(hi, Mt.copy(H).multiply(tmp.makeTranslation(0, 0.06, 0))); helm.setColorAt(hi, s.side ? col.clone().multiplyScalar(0.8) : new THREE.Color(0.42, 0.42, 0.3));
+      const helm = kol ? P.helm1 : P.helm0, hi = kol ? h1++ : h0++;
+      helm.setMatrixAt(hi, Mt.copy(H).multiply(tmp.makeTranslation(0, 0.06, 0))); helm.setColorAt(hi, kol ? col.clone().multiplyScalar(0.8) : new THREE.Color(0.42, 0.42, 0.3));
       // ręce z karabinem
       const A = new THREE.Matrix4().copy(T).multiply(tmp.makeTranslation(0, 0.56, 0));
       const kit = s.weapon === 'sniper' ? 'sn' : s.weapon === 'launcher' ? 'gl' : null;

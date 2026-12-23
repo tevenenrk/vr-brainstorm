@@ -7,12 +7,13 @@
   <style>
     html, body { margin: 0; height: 100%; background: #2a2a26; overflow: hidden; font-family: system-ui, sans-serif; color: #ece6d6; }
     #app canvas { display: block; }
-    #panel { position: fixed; left: 16px; top: 16px; max-width: 400px; background: rgba(24, 22, 16, 0.88); border: 1px solid rgba(210, 190, 130, 0.4); border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.35); }
+    #panel { position: fixed; left: 16px; top: 16px; max-width: 400px; max-height: calc(100vh - 70px); overflow-y: auto; background: rgba(24, 22, 16, 0.88); border: 1px solid rgba(210, 190, 130, 0.4); border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.35); }
     #panel h1 { margin: 0 0 6px; font-size: 20px; color: #f2e8cc; }
     #panel p { margin: 6px 0; font-size: 13px; line-height: 1.45; color: #d0c8b0; }
     .btns { display: flex; gap: 8px; margin: 12px 0 6px; flex-wrap: wrap; }
     button, a.btn { font: 600 15px system-ui, sans-serif; padding: 10px 14px; border-radius: 10px; border: 0; background: #d8c48a; color: #22180a; cursor: pointer; text-decoration: none; }
     button.alt, a.btn.alt { background: #cfe0e8; color: #102233; }
+    button.wyb { background: #5a6a48; color: #f4f0dc; }
     button:disabled { background: #3e3c34; color: #8a8676; cursor: not-allowed; }
     #xr-note { color: #ffcf8a; min-height: 1em; }
     kbd { background: #3a362c; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
@@ -42,6 +43,11 @@
     <h1>Obrona okopów</h1>
     <p>Bronisz linii okopów ze swoją drużyną. Kolejne fale wroga nadciągają przez ziemię niczyją; jeśli przełamią linię, walka przenosi się do labiryntu okopów. Amunicja się kończy — magazynki i granaty uzupełnisz w arsenale w ziemiance albo zabierzesz poległym. Na stanowiskach stoją miniguny: bez końca amunicji, ale się przegrzewają.</p>
     <div class="btns">
+      <button class="wyb" data-act="mapa" data-wybor="mapa">Mapa: Okopy</button>
+      <button class="wyb" data-act="strona" data-wybor="strona">Strona: obrońcy</button>
+      <button class="wyb" data-act="niesm" data-wybor="niesm">Nieśmiertelność: wyłączona</button>
+    </div>
+    <div class="btns">
       <button id="btn-vr">Wejdź w VR</button>
       <button id="btn-start" class="alt">Graj na komputerze</button>
       <a class="btn alt" href="index.html">Artyleria</a>
@@ -54,6 +60,7 @@
       <a class="btn alt" href="character.html">Postać</a>
     </div>
     <p id="xr-note"></p>
+    <p><b>Dwie mapy, dwie strony:</b> na „Okopach” walczysz o ziemię niczyją, na „Plaży” — o skarpę nad morzem, pod którą podpływają łodzie desantowe. Jako obrońca odpierasz fale. Jako atakujący biegniesz z oddziałem (na plaży płyniesz w łodzi i wybiegasz po opuszczeniu rampy) i masz zdobyć okopy; po śmierci wracasz z następną grupą, dopóki starcza posiłków. Nieśmiertelność możesz włączyć i wyłączyć w każdej chwili.</p>
     <p><b>VR:</b> broń puszczona przy kaburze/plecach chowa się, w innym miejscu upada (podnieś chwytem albo przyciągnij spustem pustej ręki); drugą dłonią możesz ją przełożyć. Broń główna do wyboru w menu (karabin / snajperka z lunetą / granatnik), pozostałe leżą na stole w ziemiance. Chwyt (grip) przy biodrze/plecach/klatce — weź pistolet/broń główną/nóż; przy pasie z przodu — magazynek (lewa ładownica) albo granat (prawa); spust — strzał, z granatem spust wyciąga zawleczkę, puszczenie chwytu = rzut; <kbd>A</kbd>/<kbd>X</kbd> — wyrzuć magazynek, nowy włóż, przykładając go do gniazda broni; puszczony przy ładownicy magazynek trafia do kieszeni. Lewą dłonią złap łoże karabinu — stabilniej. Minigun: chwyć oba uchwyty z tyłu. Pusta ręka + spust — wskazany przedmiot (magazynek, granat, łup z poległego, zapas z arsenału) przylatuje do dłoni. Drabinki (4 przy stanowiskach, 2 z tyłu) — idź w ich stronę albo chwyć szczebel, by wyjść z okopu; z przedpola wracasz po drabince albo wskakując do okopu. Wciśnięcie gałki — artyleria: wskaż cel na przedpolu, spust = salwa (raz na minutę). Kucnij, by się schować. Lewa gałka — chód, prawa — obrót, <kbd>Y</kbd>/<kbd>B</kbd> — menu (tam też „Wezwij falę” i fale automatyczne / na żądanie).</p>
     <p><b>Komputer:</b> klik — przechwyć mysz, <kbd>WASD</kbd> (<kbd>Shift</kbd> bieg), <kbd>C</kbd> kucnij, LPM strzał, PPM celowanie, <kbd>1</kbd>–<kbd>4</kbd> karabin/pistolet/granat/nóż, <kbd>R</kbd> przeładuj z kieszeni, <kbd>G</kbd> granat, <kbd>E</kbd> minigun / arsenał / zabierz poległemu / podnieś, <kbd>F</kbd> przyciągnij wskazany przedmiot, <kbd>T</kbd> artyleria (cel celownikiem, LPM = ogień), <kbd>Q</kbd> upuść broń, PPM ze snajperką — luneta, <kbd>N</kbd> wezwij falę, <kbd>Spacja</kbd> drabinka (lub idź w jej stronę), <kbd>Enter</kbd> start/pauza, <kbd>O</kbd> menu.</p>
   </div>
@@ -64,6 +71,9 @@
   <div id="menu">
     <button data-act="run">Start / pauza</button>
     <button data-act="restart">Od nowa</button>
+    <button class="wyb" data-act="mapa" data-wybor="mapa">Mapa: Okopy</button>
+    <button class="wyb" data-act="strona" data-wybor="strona">Strona: obrońcy</button>
+    <button class="wyb" data-act="niesm" data-wybor="niesm">Nieśmiertelność: wyłączona</button>
     <button data-act="wave">Wezwij falę (N)</button>
     <button data-act="auto">Fale: auto / na żądanie</button>
     <button data-act="mode:index.html" class="alt">Artyleria</button>

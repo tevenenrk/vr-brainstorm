@@ -73,7 +73,8 @@ export function materialTerenu() {
   return m;
 }
 
-export function materialWody(dane, MW, MD) {
+// kol: kolory odbitego nieba (przy horyzoncie, wysoko) i wody (płytka, głęboka)
+export function materialWody(dane, MW, MD, kol = ['0.3, 0.42, 0.53', '0.05, 0.13, 0.28', '0.13, 0.15, 0.08', '0.018, 0.055, 0.06'], piana = '0.35') {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), D: { value: dane }, M: { value: new THREE.Vector2(MW, MD) }, t: { value: 0 }, srodek: { value: new THREE.Vector2() } },
     vertexShader: '#include <fog_pars_vertex>\nvarying vec3 vW; varying vec2 vP; uniform vec2 M; varying vec3 vO; void main(){ vec4 q = modelMatrix * vec4(position, 1.0); vW = q.xyz; vP = (position + vec3(0.0)).xz; vec4 mvPosition = viewMatrix * q; vO = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - position; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
     fragmentShader: `#include <common>
@@ -81,8 +82,8 @@ export function materialWody(dane, MW, MD) {
 varying vec2 vP; varying vec3 vO; uniform sampler2D D; uniform vec2 M; uniform float t; uniform vec2 srodek;${SZUM}
     void main(){ vec2 p = vP + srodek; float h = texture2D(D, p / M + 0.5).r, g = -h; if (g < 0.0) discard;
       float od = length(vO); vec2 f = vec2(ns(p * 0.9 + t * 0.5) - ns(p * 0.9 + 9.0 - t * 0.4), ns(p.yx * 1.1 - t * 0.45) - ns(p * 1.3 + 4.0 + t * 0.35)) * 0.1 / (1.0 + od * 0.02); vec3 N = normalize(vec3(f.x, 1.0, f.y)), O = vO / od;
-      float fr = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(N, O)), 4.0); vec3 gl = mix(vec3(0.13, 0.15, 0.08), vec3(0.018, 0.055, 0.06), smoothstep(0.0, 1.8, g)); vec3 R = reflect(-O, N); vec3 nb = mix(vec3(0.3, 0.42, 0.53), vec3(0.05, 0.13, 0.28), clamp(R.y * 1.6, 0.0, 1.0));
-      vec3 k = mix(gl, nb, fr); k += vec3(1.0, 0.93, 0.78) * pow(max(0.0, dot(R, normalize(vec3(0.45, 1.0, 0.35)))), 180.0) * 1.6; float pi = smoothstep(0.16, 0.02, g + (ns(p * 1.6 + t * 0.2) - 0.5) * 0.12); k = mix(k, vec3(0.6, 0.62, 0.58), pi * 0.35);
+      float fr = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(N, O)), 4.0); vec3 gl = mix(vec3(${kol[2]}), vec3(${kol[3]}), smoothstep(0.0, 1.8, g)); vec3 R = reflect(-O, N); vec3 nb = mix(vec3(${kol[0]}), vec3(${kol[1]}), clamp(R.y * 1.6, 0.0, 1.0));
+      vec3 k = mix(gl, nb, fr); k += vec3(1.0, 0.93, 0.78) * pow(max(0.0, dot(R, normalize(vec3(0.45, 1.0, 0.35)))), 180.0) * 1.6; float pi = smoothstep(0.16, 0.02, g + (ns(p * 1.6 + t * 0.2) - 0.5) * 0.12); k = mix(k, vec3(0.6, 0.62, 0.58), pi * ${piana});
       gl_FragColor = vec4(k, clamp(0.35 + g * 0.75 + fr * 0.5, 0.0, 0.96)); 
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

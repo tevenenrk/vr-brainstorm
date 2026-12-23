@@ -19,7 +19,7 @@ export const SPAWN_Z = [-150, -128];
 export const WIRE_Z = [-13, -27];
 const T_GROUND = 0, T_TRENCH = 1, T_DUG = 2, T_STAIRS = 3;
 
-function noise(seed) {
+export function noise(seed) {
   const rng = mulberry32(seed), v = new Float32Array(65536);
   for (let i = 0; i < v.length; i++) v[i] = rng() * 2 - 1;
   const at = (i, j) => v[((j & 255) << 8) | (i & 255)];
@@ -29,20 +29,33 @@ function noise(seed) {
     return a + (b - a) * u + (c - a) * w + (a - b - c + d) * u * w;
   };
 }
-const fbm = (n, x, y, o) => { let a = 1, f = 1, s = 0, t = 0; for (let k = 0; k < o; k++) { s += a * n(x * f, y * f); t += a; a *= 0.5; f *= 2.1; } return s / t; };
-const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const fbm = (n, x, y, o) => { let a = 1, f = 1, s = 0, t = 0; for (let k = 0; k < o; k++) { s += a * n(x * f, y * f); t += a; a *= 0.5; f *= 2.1; } return s / t; };
+export const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-function canvasTex(w, h, draw, rep) {
+export function canvasTex(w, h, draw, rep) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   draw(cv.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   if (rep) t.repeat.set(rep[0], rep[1]);
   return t;
 }
-function speckle(c, w, h, n, cols, rng, size = 3) { for (let i = 0; i < n; i++) { c.fillStyle = cols[(rng() * cols.length) | 0]; c.fillRect(rng() * w, rng() * h, 1 + rng() * size, 1 + rng() * size); } }
+export function speckle(c, w, h, n, cols, rng, size = 3) { for (let i = 0; i < n; i++) { c.fillStyle = cols[(rng() * cols.length) | 0]; c.fillRect(rng() * w, rng() * h, 1 + rng() * size, 1 + rng() * size); } }
 
 export class TrenchMap {
+  // ustawienia mapy; plaża (plaza.js) podmienia je i kształt terenu, a układ okopów jest wspólny
+  ustaw() {
+    this.nazwa = 'okopy'; this.front = -2; this.bayFloor = FLOOR; this.parapet = PARAPET; this.wireZ = WIRE_Z; this.spawnZ = SPAWN_Z; this.gesto = -80; this.stylMG = 'minigun';
+    this.klimat = { mgla: 0x6a6a66, gestosc: 0.0085, dym: { niebo: 0.85, slonce: 0.8 }, gora: 0x3c434c, srodek: 0x716a62, niebo: 0xc8ccd0, ziemia: 0x4a3c2c, sila: 1.5, slonce: 0xffd8b0, silaS: 1.6 };
+  }
+  leje() {
+    for (let k = 0; k < 70; k++) {
+      const z = -10 - this.rng() * 175, x = -80 + this.rng() * 160, r = 1.6 + this.rng() * 3.2;
+      if (z > -9 - r) continue;
+      this.craters.push({ x, z, r, d: r * (0.28 + this.rng() * 0.15) });
+    }
+  }
   constructor(seed = 11) {
+    this.ustaw(); this.bloki = []; this.siatkaB = new Map(); this.lodzie = [];
     this.rng = mulberry32(seed);
     this.n1 = noise(seed); this.n2 = noise(seed + 5);
     this.cells = new Uint8Array(GW * GD);
@@ -50,11 +63,7 @@ export class TrenchMap {
     this.extra = new Float32Array(GW * GD);   // worki na przedpiersiu (osłona)
     this.layout();
     this.craters = [];
-    for (let k = 0; k < 70; k++) {
-      const z = -10 - this.rng() * 175, x = -80 + this.rng() * 160, r = 1.6 + this.rng() * 3.2;
-      if (z > -9 - r) continue;
-      this.craters.push({ x, z, r, d: r * (0.28 + this.rng() * 0.15) });
-    }
+    this.leje();
     // wysokości terenu poza strefą: siatka 1 m
     this.HX = TX1 - TX0 + 1; this.HZ = TZ1 - TZ0 + 1;
     this.hg = new Float32Array(this.HX * this.HZ);
@@ -77,19 +86,20 @@ export class TrenchMap {
   }
   layout() {
     // linia ognia: stanowiska (z −2..0) i przejścia za trawersami (z 0..2)
+    const F = this.front, BF = this.bayFloor;
     this.bays = [];
     for (let i = -4; i <= 3; i++) {
       const x = i * 10;
-      this.paint(x, -2, 7, 2, T_TRENCH, FLOOR);
+      this.paint(x, F, 7, 2, T_TRENCH, BF);
       this.bays.push({ x0: x, x1: x + 7 });
-      if (i < 3) this.paint(x + 5, 0, 7, 2);
+      if (i < 3) this.paint(x + 5, F + 2, 7, 2);
     }
-    this.paint(-42, -2, 2, 2, T_TRENCH, FLOOR); this.paint(-42, 0, 2, 2);      // skrajne zamknięcie
+    this.paint(-42, F, 2, 2, T_TRENCH, BF); this.paint(-42, F + 2, 2, 2);      // skrajne zamknięcie
     // łączniki do okopu wspierającego
-    for (const x of [-25, 5, 26]) this.paint(x, 2, 2, 12);
+    for (const x of [-25, 5, 26]) this.paint(x, F + 4, 2, 10 - F);
     this.paint(-36, 14, 72, 2);    // okop wspierający
     // labirynt: poprzeczne łączniki i ślepe zaułki
-    this.paint(-15, 2, 2, 6); this.paint(-15, 7, 22, 2);
+    this.paint(-15, F + 4, 2, 4 - F); this.paint(-15, 7, 22, 2);
     this.paint(13, 6, 2, 8); this.paint(13, 6, 9, 2);
     this.paint(-34, 8, 11, 2); this.paint(-34, 8, 2, 6);
     this.paint(30, 9, 8, 2); this.paint(36, 9, 2, 5);
@@ -100,16 +110,16 @@ export class TrenchMap {
     // przedpiersie: worki na gruncie tuż przed stanowiskami
     for (let i = 0; i < GW; i++) for (let j = 1; j < GD; j++) {
       const k = j * GW + i, kn = (j - 1) * GW + i, z = ZZ0 + j - 1;
-      if (this.cells[k] === T_TRENCH && this.cells[kn] === T_GROUND && z < -1) this.extra[kn] = PARAPET;
+      if (this.cells[k] === T_TRENCH && this.cells[kn] === T_GROUND && z < F + 1) this.extra[kn] = this.parapet;
     }
     // stanowiska minigunów (w trzech stanowiskach): niższy przepust w workach, broń na wysokości piersi
-    this.mgPos = [-26.5, 3.5, 23.5].map((x) => new THREE.Vector3(x, 0.3, -2.45));
-    for (const p of this.mgPos) for (let x = Math.floor(p.x - 1); x <= Math.floor(p.x + 1); x++) { const k = this.idx(x + 0.5, -2.5); if (this.extra[k]) this.extra[k] = 0.14; }
+    this.mgPos = [-26.5, 3.5, 23.5].map((x) => new THREE.Vector3(x, this.bayFloor + 1.55, F - 0.45));
+    for (const p of this.mgPos) for (let x = Math.floor(p.x - 1); x <= Math.floor(p.x + 1); x++) { const k = this.idx(x + 0.5, F - 0.5); if (this.extra[k]) this.extra[k] = 0.14; }
     // posterunki obrońców (środek każdego stanowiska + zapas)
     this.posts = [];
-    for (const b of this.bays) for (const f of [0.25, 0.75]) this.posts.push(new THREE.Vector2(b.x0 + (b.x1 - b.x0) * f, -1.25));
+    for (const b of this.bays) for (const f of [0.25, 0.75]) this.posts.push(new THREE.Vector2(b.x0 + (b.x1 - b.x0) * f, F + 0.75));
     this.arsenal = { pos: new THREE.Vector3(0, DUG_FLOOR, 23.6), cell: [0, 22] };
-    this.spawnPoint = new THREE.Vector2(4.5, -1.1);
+    this.spawnPoint = new THREE.Vector2(4.5, F + 0.9);
     // drabinki: przy przedniej ścianie stanowisk (wyjście na przedpole) i przy tylnej ścianie okopu wspierającego
     // side: kierunek wyjścia (−1 = w stronę wroga, +1 = do tyłu)
     this.ladders = [];
@@ -117,7 +127,7 @@ export class TrenchMap {
       const fl = this.floorAt(x, wallZ - side * 0.5), top = Math.max(0, this.heightAt(x, wallZ + side * 0.5));
       this.ladders.push({ x, wallZ, side, floor: fl, top, bottom: new THREE.Vector2(x, wallZ - side * 0.6), exit: new THREE.Vector2(x, wallZ + side * 1.6) });
     };
-    for (const x of [-36.5, -16.5, 13.5, 33.5]) lad(x, -2, -1);
+    for (const x of [-36.5, -16.5, 13.5, 33.5]) lad(x, F, -1);
     for (const x of [-20.5, 19.5]) lad(x, 16, 1);
   }
   // nawierzchnia dla gracza poza okopem (dach ziemianki to grunt, worki można przejść)
@@ -126,6 +136,16 @@ export class TrenchMap {
     if (k >= 0 && this.cells[k] !== T_GROUND) return this.covered(x, z) ? 0.05 : this.floorH[k];
     return this.heightAt(x, z);
   }
+  cele() { return this.bays; }      // stanowiska, do których biegną atakujący
+  // twarde bryły (beton, zapory, wraki): osłona przed kulami i przeszkoda dla idących
+  blok(x0, x1, y0, y1, z0, z1) { const b = [x0, x1, y0, y1, z0, z1]; this.bloki.push(b); for (let j = Math.floor(z0 / 4); j <= Math.floor(z1 / 4); j++) for (let i = Math.floor(x0 / 4); i <= Math.floor(x1 / 4); i++) { const k = i * 1000 + j; let l = this.siatkaB.get(k); if (!l) this.siatkaB.set(k, l = []); l.push(b); } }
+  wBloku(x, y, z) {
+    if (this.siatkaB.size) { const l = this.siatkaB.get(Math.floor(x / 4) * 1000 + Math.floor(z / 4)); if (l) for (const b of l) if (x > b[0] && x < b[1] && y > b[2] && y < b[3] && z > b[4] && z < b[5]) return true; }
+    for (const l of this.lodzie) if (l.solid(x, y, z)) return true;
+    return false;
+  }
+  przeszkoda(x, z) { return (this.siatkaB.size > 0 || this.lodzie.length > 0) && this.wBloku(x, this.surfaceAt(x, z) + 0.45, z); }
+  glebia() { return 0; }      // głębokość wody
   inBounds(x, z) { return x > TX0 + 4 && x < TX1 - 4 && z > TZ0 + 6 && z < TZ1 - 4; }
   idx(x, z) {
     const i = Math.floor(x - ZX0), j = Math.floor(z - ZZ0);
@@ -172,6 +192,7 @@ export class TrenchMap {
   }
   // czy punkt jest w ziemi (uwzględnia strop ziemianki)
   solid(x, y, z) {
+    if (this.wBloku(x, y, z)) return true;
     const k = this.idx(x, z);
     if (k >= 0 && this.cells[k] !== T_GROUND) return y < this.floorH[k] || (this.covered(x, z) && y > DUG_CEIL && y < 0.05);
     return y < this.heightAt(x, z);
@@ -201,7 +222,7 @@ export class TrenchMap {
     }
     return Infinity;
   }
-  wireAt(x, z) { return WIRE_Z.some((wz) => Math.abs(z - wz) < 1.6) && !this.wireGaps.some((g) => Math.abs(x - g) < 2.2); }
+  wireAt(x, z) { return this.wireZ.some((wz) => Math.abs(z - wz) < 1.6) && !this.wireGaps.some((g) => Math.abs(x - g) < 2.2); }
 
   // ---------- nawigacja po okopach (A*) ----------
   path(fx, fz, tx, tz) {
@@ -264,27 +285,31 @@ export class TrenchMap {
   }
 
   // ---------- geometria ----------
-  buildTerrain() {
+  tekstura() {
     const rng = this.rng;
-    const mud = canvasTex(256, 256, (c, w, h) => {
+    return canvasTex(256, 256, (c, w, h) => {
       c.fillStyle = '#6a5a44'; c.fillRect(0, 0, w, h);
       speckle(c, w, h, 2600, ['#5a4a36', '#7a684e', '#4a3d2c', '#81714f', '#5f5a3c'], rng, 5);
     }, [1, 1]);
-    this.mudTex = mud;
+  }
+  kolor(x, z, h) {
+    const g = sm(-60, -200, z) * 0.25, crater = Math.min(1, Math.max(0, -h * 0.6)), v = 0.88 + fbm(this.n2, x / 5, z / 5, 2) * 0.25 - crater * 0.25;
+    return [v * (1 - g * 0.1), v * (1 + g * 0.25), v * (1 - g * 0.3)];
+  }
+  buildTerrain() {
+    const mud = this.mudTex = this.tekstura();
     const xs = [], zs = [];
     for (let x = TX0; x < -60; x += 2) xs.push(x);
     for (let x = -60; x < 60; x++) xs.push(x);
     for (let x = 60; x <= TX1; x += 2) xs.push(x);
-    for (let z = TZ0; z < -80; z += 2) zs.push(z);
-    for (let z = -80; z <= TZ1; z++) zs.push(z);
+    for (let z = TZ0; z < this.gesto; z += 2) zs.push(z);
+    for (let z = this.gesto; z <= TZ1; z++) zs.push(z);
     const pos = [], col = [], uv = [], idx = [];
     const NXs = xs.length;
     for (const z of zs) for (const x of xs) {
       const h = this.gen(x, z);
       pos.push(x, h, z); uv.push(x / 4, z / 4);
-      const g = sm(-60, -200, z) * 0.25, crater = Math.min(1, Math.max(0, -h * 0.6));
-      const v = 0.88 + fbm(this.n2, x / 5, z / 5, 2) * 0.25 - crater * 0.25;
-      col.push(v * (1 - g * 0.1), v * (1 + g * 0.25), v * (1 - g * 0.3));
+      col.push(...this.kolor(x, z, h));
     }
     const inZone = (x, z) => x >= ZX0 && x < ZX1 && z >= ZZ0 && z < ZZ1;
     for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < NXs - 1; i++) {
@@ -320,12 +345,12 @@ export class TrenchMap {
     const quad = (o, a, b, c, d, ua, shade = 1) => {
       for (const v of [a, b, c, a, c, d]) o.p.push(...v);
       for (const v of [ua[0], ua[1], ua[2], ua[0], ua[2], ua[3]]) o.u.push(...v);
-      for (let k = 0; k < 6; k++) o.c.push(shade, shade, shade);
+      for (let k = 0; k < 6; k++) if (shade.length) o.c.push(...shade); else o.c.push(shade, shade, shade);
     };
     for (let j = 0; j < GD; j++) for (let i = 0; i < GW; i++) {
       const k = j * GW + i, x0 = ZX0 + i, z0 = ZZ0 + j, x1 = x0 + 1, z1 = z0 + 1, t = this.cells[k];
       if (t === T_GROUND || this.covered(x0 + 0.5, z0 + 0.5)) {
-        const v = 0.85 + rng() * 0.2;
+        const v = this.kolorStrefy ? this.kolorStrefy(x0, z0) : 0.85 + rng() * 0.2;
         quad(top, [x0, 0, z0], [x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [[x0 / 4, z0 / 4], [x0 / 4, z1 / 4], [x1 / 4, z1 / 4], [x1 / 4, z0 / 4]], v);
       }
       if (t === T_GROUND) continue;
@@ -399,7 +424,7 @@ export class TrenchMap {
     // drut kolczasty: pale + zygzaki, z przejściami
     this.wireGaps = [-38 + rng() * 6, -8 + rng() * 6, 22 + rng() * 6];
     const posts = [], wire = [];
-    for (const wz of WIRE_Z) {
+    for (const wz of this.wireZ) {
       for (let x = TX0 + 12; x < TX1 - 12; x += 3) {
         if (this.wireGaps.some((g) => Math.abs(x - g) < 2.2)) continue;
         const y0 = this.groundAt(x, wz);
@@ -422,12 +447,18 @@ export class TrenchMap {
     this.group.add(pm);
     const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
     this.group.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x5a5650 })));
+    if (this.nazwa === 'okopy') this.pnie(m, q, rng);
+    this.belki(m, rng);
+  }
+  pnie(m, q, rng) {
     // pnie spalonych drzew i kikuty na ziemi niczyjej
     const stumps = [];
     for (let k = 0; k < 26; k++) { const x = -85 + rng() * 170, z = -30 - rng() * 170; stumps.push([x, this.groundAt(x, z), z, 0.6 + rng() * 3.5]); }
     const sm2 = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.22, 1, 6).translate(0, 0.5, 0), new THREE.MeshLambertMaterial({ color: 0x2a221c }), stumps.length);
     stumps.forEach(([x, y, z, h], n) => { m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(new THREE.Euler((rng() - 0.5) * 0.3, 0, (rng() - 0.5) * 0.3)), new THREE.Vector3(1, h, 1)); sm2.setMatrixAt(n, m); });
     this.group.add(sm2);
+  }
+  belki(m, rng) {
     // stemple w okopach (pionowe belki co kilka metrów przy ścianach)
     const beams = [];
     for (let j = 0; j < GD; j++) for (let i = 0; i < GW; i++) {
@@ -464,3 +495,5 @@ export class TrenchMap {
     }
   }
 }
+
+export function zwolnij(o) { o.traverse((m) => { if (!m.geometry) return; m.geometry.dispose(); for (const t of [].concat(m.material)) { t.map?.dispose(); t.dispose(); } m.dispose?.(); }); }

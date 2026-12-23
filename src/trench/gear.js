@@ -1,15 +1,12 @@
 import * as THREE from 'three';
-import { ParticlePool } from '../effects.js';
+import { Obloki } from '../disasters/czastki.js';
+import { grenadeMesh, magMesh, modelMaszynowy, lufaGeo, MAT } from './bron.js';
+export { magMesh, grenadeMesh, rifleMesh, sniperMesh, launcherMesh, pistolMesh, knifeMesh, ruchBroni, zDaleka, Luski } from './bron.js';
 
 // Broń, przedmioty (magazynki, granaty), granaty z fizyką, miniguny i efekty.
 // Modele: uchwyt w początku układu, lufa wzdłuż −Z, góra +Y.
-const STEEL = new THREE.MeshLambertMaterial({ color: 0x2a2c30 });
 const DARK = new THREE.MeshLambertMaterial({ color: 0x1a1b1e });
-const WOODM = new THREE.MeshLambertMaterial({ color: 0x5a3a22 });
-const OLIVE = new THREE.MeshLambertMaterial({ color: 0x4a5236 });
-const BRASS = new THREE.MeshLambertMaterial({ color: 0xb08a3a });
-const bx = (w, h, d, x, y, z, m = STEEL) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
-const cyl = (r, l, x, y, z, m = STEEL, seg = 10) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, seg).rotateX(Math.PI / 2), m); o.position.set(x, y, z); return o; };
+const bx = (w, h, d, x, y, z, m = DARK) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
 
 export const GUNS = {
   rifle: { name: 'Karabin', ammo: 'rifle', mag: 30, auto: true, rate: 11, dmg: [36, 48], head: 100, spread: 0.0012, recoil: 0.012, muzzle: new THREE.Vector3(0, 0.045, -0.66), well: new THREE.Vector3(0, -0.03, -0.12), fore: new THREE.Vector3(0, 0.0, -0.34), sound: 'rifle' },
@@ -19,95 +16,6 @@ export const GUNS = {
 };
 export const POUCH_CAP = { primary: 4, pistol: 3, grenade: 3 };
 export const AMMO_NAME = { rifle: 'karabin', sniper: 'snajperka', gl: 'granatnik', pistol: 'pistolet' };
-
-export function magMesh(type) {
-  const g = new THREE.Group();
-  if (type === 'rifle') {
-    const a = bx(0.026, 0.1, 0.06, 0, -0.05, 0, DARK), b = bx(0.026, 0.09, 0.058, 0, -0.135, -0.012, DARK);
-    b.rotation.x = 0.25; g.add(a, b);
-    g.add(bx(0.018, 0.012, 0.045, 0, 0.004, 0, BRASS));
-  } else if (type === 'sniper') { g.add(bx(0.024, 0.075, 0.075, 0, -0.037, 0, DARK), bx(0.016, 0.012, 0.06, 0, 0.004, 0, BRASS));
-  } else if (type === 'gl') {
-    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.07, 10).translate(0, -0.035, 0), BRASS));
-    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).translate(0, -0.07, 0), OLIVE));
-  } else { g.add(bx(0.02, 0.11, 0.03, 0, -0.055, 0, DARK), bx(0.024, 0.012, 0.034, 0, -0.113, 0, DARK)); g.add(bx(0.012, 0.01, 0.022, 0, 0.003, 0, BRASS)); }
-  g.userData.top = new THREE.Vector3();
-  return g;
-}
-export function grenadeMesh() {
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8).scale(1, 1.25, 1), OLIVE));
-  g.add(bx(0.016, 0.022, 0.016, 0, 0.048, 0, STEEL));
-  const lever = bx(0.008, 0.07, 0.012, 0.022, 0.025, 0, STEEL); lever.rotation.z = -0.25; g.add(lever);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.003, 4, 12), BRASS); ring.position.set(-0.02, 0.055, 0); g.add(ring);
-  g.userData.ring = ring;
-  return g;
-}
-function counterPanel() {
-  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 32;
-  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.04, 0.02), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-  m.userData.draw = (n, max) => { const c = cv.getContext('2d'); c.fillStyle = '#0a0c08'; c.fillRect(0, 0, 64, 32); c.fillStyle = n === 0 ? '#ff5040' : n < max * 0.3 ? '#ffc040' : '#a0ff80'; c.font = 'bold 26px monospace'; c.textAlign = 'center'; c.fillText(n === null ? '--' : String(n), 32, 26); tex.needsUpdate = true; };
-  return m;
-}
-export function rifleMesh() {
-  const g = new THREE.Group();
-  const grip = bx(0.03, 0.1, 0.04, 0, -0.035, 0.01, DARK); grip.rotation.x = -0.25; g.add(grip);
-  g.add(bx(0.05, 0.075, 0.32, 0, 0.035, -0.09), bx(0.05, 0.055, 0.24, 0, 0.03, -0.34, WOODM), cyl(0.011, 0.3, 0, 0.045, -0.52), cyl(0.016, 0.05, 0, 0.045, -0.66, DARK));
-  g.add(bx(0.04, 0.085, 0.26, 0, 0.015, 0.2, WOODM), bx(0.045, 0.1, 0.03, 0, 0.0, 0.33, DARK));
-  // celownik kolimatorowy
-  g.add(bx(0.03, 0.012, 0.06, 0, 0.078, -0.07, DARK), bx(0.01, 0.012, 0.012, 0, 0.088, -0.075, DARK));     // podstawa pod okienkiem (nic nie zasłania szkła)
-  const frame = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.003, 6, 20), DARK); frame.position.set(0, 0.112, -0.075); g.add(frame);
-  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.02, 20), new THREE.MeshBasicMaterial({ color: 0x7090a0, transparent: true, opacity: 0.1, depthWrite: false })); glass.position.copy(frame.position); g.add(glass);
-  g.add(bx(0.006, 0.03, 0.006, 0, 0.075, -0.6, DARK));
-  const cnt = counterPanel(); cnt.position.set(-0.026, 0.05, -0.12); cnt.rotation.y = -Math.PI / 2; g.add(cnt);
-  g.userData.counter = cnt; g.userData.sight = frame.position.clone(); g.userData.sightR = 0.02;
-  return g;
-}
-export function sniperMesh() {
-  const g = new THREE.Group();
-  const grip = bx(0.03, 0.1, 0.04, 0, -0.04, 0.02, WOODM); grip.rotation.x = -0.35; g.add(grip);
-  g.add(bx(0.05, 0.07, 0.36, 0, 0.03, -0.12, WOODM), bx(0.045, 0.06, 0.3, 0, 0.025, -0.44, WOODM), cyl(0.012, 0.6, 0, 0.045, -0.7), cyl(0.017, 0.06, 0, 0.045, -0.98, DARK));
-  g.add(bx(0.045, 0.1, 0.3, 0, 0.0, 0.2, WOODM), bx(0.05, 0.11, 0.03, 0, -0.01, 0.35, DARK));
-  // zamek z rączką
-  g.add(bx(0.04, 0.04, 0.16, 0, 0.065, -0.04, STEEL)); const bolt = cyl(0.007, 0.05, 0.035, 0.06, 0.0, STEEL); bolt.rotation.set(0, Math.PI / 2, 0); g.add(bolt);
-  // luneta: obudowa + soczewka tylna (obraz z kamery lunety) i przednia
-  g.add(bx(0.012, 0.02, 0.012, 0, 0.083, -0.1, DARK), bx(0.012, 0.02, 0.012, 0, 0.083, 0.02, DARK));
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.26, 14, 1, true).rotateX(Math.PI / 2), DARK); tube.position.set(0, 0.105, -0.07); g.add(tube);
-  g.add(cyl(0.027, 0.06, 0, 0.105, -0.2, DARK, 14), cyl(0.025, 0.04, 0, 0.105, 0.065, DARK, 14));
-  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.021, 20), new THREE.MeshBasicMaterial({ color: 0x223040 })); lens.position.set(0, 0.105, 0.086); g.add(lens);
-  const front = new THREE.Mesh(new THREE.CircleGeometry(0.025, 16), new THREE.MeshBasicMaterial({ color: 0x5a7890 })); front.position.set(0, 0.105, -0.231); front.rotation.y = Math.PI; g.add(front);
-  const cnt = counterPanel(); cnt.position.set(-0.026, 0.04, -0.15); cnt.rotation.y = -Math.PI / 2; g.add(cnt);
-  g.userData.counter = cnt; g.userData.lens = lens;
-  return g;
-}
-export function launcherMesh() {
-  const g = new THREE.Group();
-  const grip = bx(0.03, 0.1, 0.04, 0, -0.045, 0.01, DARK); grip.rotation.x = -0.25; g.add(grip);
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.62, 14, 1, true).rotateX(Math.PI / 2), OLIVE); tube.position.set(0, 0.03, -0.25); g.add(tube);
-  g.add(cyl(0.05, 0.04, 0, 0.03, -0.54, DARK, 14), cyl(0.05, 0.04, 0, 0.03, 0.04, DARK, 14));
-  const fg = bx(0.03, 0.09, 0.04, 0, -0.04, -0.3, DARK); fg.rotation.x = 0.1; g.add(fg);
-  g.add(bx(0.04, 0.06, 0.22, 0, 0.0, 0.16, DARK), bx(0.045, 0.09, 0.03, 0, -0.01, 0.27, DARK));
-  // celownik ramkowy
-  g.add(bx(0.03, 0.05, 0.004, 0, 0.1, -0.12, DARK), bx(0.006, 0.02, 0.006, 0, 0.088, -0.45, DARK));
-  const cnt = counterPanel(); cnt.position.set(-0.05, 0.03, -0.1); cnt.rotation.y = -Math.PI / 2; g.add(cnt);
-  g.userData.counter = cnt;
-  return g;
-}
-export function pistolMesh() {
-  const g = new THREE.Group();
-  const grip = bx(0.028, 0.11, 0.04, 0, -0.03, 0.01, DARK); grip.rotation.x = -0.22; g.add(grip);
-  g.add(bx(0.03, 0.035, 0.19, 0, 0.055, -0.065), bx(0.026, 0.02, 0.12, 0, 0.03, -0.07, DARK));
-  const cnt = counterPanel(); cnt.scale.setScalar(0.7); cnt.position.set(-0.016, 0.055, -0.04); cnt.rotation.y = -Math.PI / 2; g.add(cnt);
-  g.userData.counter = cnt;
-  return g;
-}
-export function knifeMesh() {
-  const g = new THREE.Group();
-  g.add(bx(0.025, 0.03, 0.11, 0, 0, 0.02, WOODM), bx(0.06, 0.012, 0.012, 0, 0, -0.04, STEEL));
-  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.028, 0.17), new THREE.MeshLambertMaterial({ color: 0xb8bcc4 })); blade.position.set(0, 0.002, -0.13); g.add(blade);
-  return g;
-}
 
 // ---------- przedmioty w świecie ----------
 export class Items {
@@ -164,31 +72,18 @@ export class Items {
 
 // ---------- minigun na stanowisku ----------
 export class Minigun {
-  constructor(pos, parent) {
-    this.pivot = pos.clone();
+  // styl: 'minigun' (okopy) albo 'ckm' (bunkry na plaży: jedna lufa, wolniejszy ogień)
+  constructor(pos, parent, styl = 'minigun') {
+    this.pivot = pos.clone(); this.styl = styl; this.tempo = styl === 'ckm' ? 17 : 42; this.nazwa = styl === 'ckm' ? 'Ciężki karabin maszynowy' : 'Minigun';
     this.root = new THREE.Group(); this.root.position.copy(pos); parent.add(this.root);
-    // trójnóg na workach
-    for (const a of [0, 2.1, 4.2]) {
-      const end = new THREE.Vector3(Math.sin(a) * 0.32, -0.42, Math.cos(a) * 0.32), L = end.length();
-      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, L, 6).translate(0, L / 2, 0), STEEL);
-      l.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), end.clone().normalize()); l.position.set(0, -0.05, 0);
-      this.root.add(l);
-    }
-    this.yawG = new THREE.Group(); this.root.add(this.yawG);
-    this.pitchG = new THREE.Group(); this.yawG.add(this.pitchG);
-    this.yawG.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 8).translate(0, -0.05, 0), DARK));
-    const P = this.pitchG;
-    P.add(bx(0.16, 0.14, 0.34, 0, 0, 0.05, DARK));
-    this.barrels = new THREE.Group(); this.barrels.position.set(0, 0, -0.12); P.add(this.barrels);
-    this.barrelMat = new THREE.MeshLambertMaterial({ color: 0x3a3c40, emissive: 0x000000 });
-    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2, b = cyl(0.011, 0.62, Math.cos(a) * 0.04, Math.sin(a) * 0.04, -0.31, this.barrelMat, 6); this.barrels.add(b); }
-    this.barrels.add(cyl(0.06, 0.03, 0, 0, -0.1, DARK, 12), cyl(0.06, 0.03, 0, 0, -0.55, DARK, 12));
-    // skrzynka amunicji i taśma
-    P.add(bx(0.14, 0.14, 0.22, -0.17, -0.06, 0.08, OLIVE));
-    // uchwyty łopatkowe z tyłu
     this.handles = [new THREE.Vector3(-0.12, -0.06, 0.48), new THREE.Vector3(0.12, -0.06, 0.48)];
-    for (const h of this.handles) { P.add(bx(0.03, 0.12, 0.03, h.x, h.y, h.z, WOODM)); P.add(bx(Math.abs(h.x), 0.02, 0.02, h.x / 2, h.y + 0.05, h.z, DARK)); }
-    P.add(bx(0.02, 0.02, 0.32, -0.12, -0.02, 0.32, DARK), bx(0.02, 0.02, 0.32, 0.12, -0.02, 0.32, DARK));
+    const M = modelMaszynowy(styl, this.handles);
+    this.root.add(M.trojnog); this.yawG = new THREE.Group(); this.root.add(this.yawG);
+    this.pitchG = new THREE.Group(); this.yawG.add(this.pitchG);
+    const P = this.pitchG; P.add(M.korpus);
+    this.barrels = new THREE.Group(); this.barrels.position.set(0, 0, -0.12); P.add(this.barrels); this.barrels.add(M.lufy);
+    this.barrelMat = new THREE.MeshPhongMaterial({ color: 0x4a4d52, specular: 0x6a7078, shininess: 50, emissive: 0x000000, map: MAT.m.map });
+    this.barrels.add(new THREE.Mesh(lufaGeo(styl), this.barrelMat));
     // wskaźnik temperatury
     this.heatBar = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.016), new THREE.MeshBasicMaterial({ color: 0x40ff60, toneMapped: false }));
     this.heatBar.position.set(0, 0.078, 0.2); this.heatBar.rotation.x = -Math.PI / 2 + 0.3; P.add(this.heatBar);
@@ -215,14 +110,14 @@ export class Minigun {
   // zwraca liczbę strzałów w tej klatce
   update(dt, trigger) {
     const want = trigger && !this.over;
-    this.spin = Math.max(0, Math.min(1, this.spin + (want ? dt / 0.35 : -dt / 1.2)));
-    this.barrels.rotation.z += this.spin * dt * 45;
+    this.spin = Math.max(0, Math.min(1, this.spin + (want ? dt / (this.styl === 'ckm' ? 0.06 : 0.35) : -dt / (this.styl === 'ckm' ? 0.3 : 1.2))));
+    if (this.styl === 'minigun') this.barrels.rotation.z += this.spin * dt * 45; else { this.cof = this.firing ? Math.random() * 0.012 : 0; this.pitchG.position.z = this.cof; }
     let shots = 0;
     this.firing = want && this.spin > 0.85;
     if (this.firing) {
-      this.acc += dt * 42;
+      this.acc += dt * this.tempo;
       shots = Math.floor(this.acc); this.acc -= shots;
-      this.heat += shots / (42 * 7);         // ~7 s ciągłego ognia do przegrzania
+      this.heat += shots / (this.tempo * (this.styl === 'ckm' ? 11 : 7));         // ~7 s (ckm: 11 s) ciągłego ognia do przegrzania
       if (this.heat >= 1) { this.heat = 1; this.over = true; this.justOver = true; }
     } else { this.acc = 0; this.heat = Math.max(0, this.heat - dt / (this.over ? 6.5 : 9)); }
     if (this.over && this.heat < 0.3) { this.over = false; this.justCool = true; }
@@ -237,8 +132,8 @@ export class Minigun {
 // ---------- efekty ----------
 export class Fx {
   constructor(parent) {
-    this.fire = new ParticlePool(parent, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 500, 1);
-    this.smoke = new ParticlePool(parent, new THREE.MeshLambertMaterial({ flatShading: true, transparent: true, opacity: 0.85 }), 900, 1);
+    // miękkie obłoki dymu, pyłu, wody i ognia (wspólne z trybem katastrof)
+    const o = this.obloki = new Obloki(parent, 1300); this.fire = o.ogien; this.smoke = o.dym; o.uni.slonce.value.set(-0.5, 1, -0.7).normalize();
     const flashTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,250,220,1)'); g.addColorStop(0.3, 'rgba(255,200,90,0.8)'); g.addColorStop(1, 'rgba(255,120,20,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
     this.flashes = Array.from({ length: 6 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false })); s.visible = false; s.userData.t = 0; parent.add(s); return s; });
     this.fi = 0;
@@ -249,12 +144,16 @@ export class Fx {
   sparks(p) { for (let k = 0; k < 5; k++) this.fire.spawn({ p, v: new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4), life: 0.15 + Math.random() * 0.15, s0: 0.012, s1: 0.004, c0: 0xffe0a0, c1: 0xff6000, drag: 0.5, g: 9 }); }
   steam(p) { this.smoke.spawn({ p, v: new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.6 + Math.random() * 0.5, (Math.random() - 0.5) * 0.3), life: 1.2 + Math.random(), s0: 0.04, s1: 0.25, c0: 0xe8e8e8, c1: 0xb8b8b8, drag: 0.6 }); }
   explosion(p, S = 1) {
-    for (let k = 0; k < 26; k++) this.fire.spawn({ p, v: new THREE.Vector3((Math.random() - 0.5) * 9 * S, Math.random() * 7 * S, (Math.random() - 0.5) * 9 * S), life: 0.2 + Math.random() * 0.3 * S, s0: 0.3 * S, s1: 0.9 * S, c0: 0xffe8b0, c1: 0x802000, drag: 0.05 });
-    for (let k = 0; k < 30; k++) this.smoke.spawn({ p: p.clone().add(new THREE.Vector3(0, 0.2, 0)), v: new THREE.Vector3((Math.random() - 0.5) * 5 * S, 1 + Math.random() * 5 * S, (Math.random() - 0.5) * 5 * S), life: 1.5 + Math.random() * 2 * S, s0: 0.3 * S, s1: 1.6 * S, c0: 0x3a3028, c1: 0x7a7066, drag: 0.4, g: 1.5 });
-    for (let k = 0; k < 14 * S; k++) this.smoke.spawn({ p, v: new THREE.Vector3((Math.random() - 0.5) * 8 * S, 3 + Math.random() * 6 * S, (Math.random() - 0.5) * 8 * S), life: 1 + Math.random() * S, s0: 0.06 * S, s1: 0.1 * S, c0: 0x4a3a28, c1: 0x4a3a28, drag: 0.9, g: 9.8 });
+    const V = (x, y, z) => new THREE.Vector3(x, y, z), L = () => Math.random() - 0.5, q = p.clone().add(V(0, 0.2, 0));
+    for (let k = 0; k < 12; k++) this.fire.spawn({ p: q, v: V(L() * 7 * S, 1 + Math.random() * 5 * S, L() * 7 * S), life: 0.18 + Math.random() * 0.22 * S, s0: 0.35 * S, s1: 1.1 * S, c0: 0xffe8b0, c1: 0x902800, drag: 0.05 });
+    for (let k = 0; k < 9; k++) this.fire.spawn({ p: q, v: V(L() * 26 * S, 6 + Math.random() * 13 * S, L() * 26 * S), life: 0.3 + Math.random() * 0.35, s0: 0.05 * S, s1: 0.02, c0: 0xffd890, c1: 0xff5000, drag: 0.3, g: 9, smuga: 0.03 });
+    // słup wyrzuconej ziemi i rozpełzający się dym
+    for (let k = 0; k < 20; k++) { const a = Math.random() * 6.283, r = Math.random(); this.smoke.spawn({ p: q, v: V(Math.cos(a) * r * 2.4 * S, (3 + Math.random() * 8) * Math.sqrt(S) * (1.15 - r * 0.7), Math.sin(a) * r * 2.4 * S), life: 0.9 + Math.random() * 1.1 * S, s0: 0.22 * S, s1: 0.95 * S, c0: 0x2e2620, c1: 0x6a5e50, drag: 0.35, g: 4.5, a: 0.95 }); }
+    for (let k = 0; k < 14; k++) this.smoke.spawn({ p: q, v: V(L() * 5 * S, 0.6 + Math.random() * 2 * S, L() * 5 * S), life: 1.8 + Math.random() * 2.2 * S, s0: 0.4 * S, s1: 2.1 * S, c0: 0x3a3430, c1: 0x8a837a, drag: 0.3, a: 0.6 });
+    for (let k = 0; k < 14 * S; k++) this.smoke.spawn({ p: q, v: V(L() * 9 * S, 3 + Math.random() * 7 * S, L() * 9 * S), life: 1 + Math.random() * S, s0: 0.06 * S, s1: 0.1 * S, c0: 0x3a2c1e, c1: 0x4a3a28, drag: 0.9, g: 9.8, smuga: 0.02 });
   }
   update(dt) {
-    this.fire.update(dt); this.smoke.update(dt);
+    this.obloki.update(dt);
     for (const s of this.flashes) if (s.visible) { s.userData.t -= dt; if (s.userData.t <= 0) s.visible = false; }
   }
 }

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { CanvasPanel } from '../hud.js';
-import { TrenchMap, FLOOR, DUG_FLOOR } from './world.js';
+import { TrenchMap, zwolnij, FLOOR, DUG_FLOOR } from './world.js';
+import { BeachMap, Lodz, MIEJSCA, TORY } from './plaza.js';
 import { Troops, MAG, KIT, TRACER_V } from './soldiers.js';
 import { Smoke } from './smoke.js';
-import { GUNS, POUCH_CAP, AMMO_NAME, rifleMesh, sniperMesh, launcherMesh, pistolMesh, knifeMesh, magMesh, grenadeMesh, Items, Minigun, Fx } from './gear.js';
+import { GUNS, POUCH_CAP, AMMO_NAME, rifleMesh, sniperMesh, launcherMesh, pistolMesh, knifeMesh, magMesh, grenadeMesh, ruchBroni, zDaleka, Luski, Items, Minigun, Fx } from './gear.js';
 import { TrenchAudio } from './audio.js';
 import { nowyLod, przyciskModeli, modeleOkopy } from '../modele.js';
 
@@ -34,37 +35,57 @@ camera.rotation.order = 'YXZ';
 const rig = new THREE.Group();
 rig.add(camera);
 scene.add(rig);
+let kopula = null;
+const kolNieba = { top: { value: new THREE.Color(0x4a5058) }, mid: { value: new THREE.Color(0x8a7a6a) }, bot: { value: FOG } };
 {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(450, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x4a5058) }, mid: { value: new THREE.Color(0x8a7a6a) }, bot: { value: FOG } },
+    uniforms: kolNieba,
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top, mid, bot; varying vec3 vP; void main(){ float y = vP.y; vec3 c = y < 0.05 ? mix(bot, mid, smoothstep(-0.05, 0.05, y)) : mix(mid, top, smoothstep(0.05, 0.5, y)); gl_FragColor = vec4(c, 1.0); }' }));
-  sky.frustumCulled = false; sky.renderOrder = -1;
+    fragmentShader: 'uniform vec3 top, mid, bot; varying vec3 vP; void main(){ float y = vP.y; vec3 c = y < 0.05 ? mix(bot, mid, smoothstep(-0.05, 0.05, y)) : mix(mid, top, smoothstep(0.05, 0.5, y)); gl_FragColor = vec4(c, 1.0); \n#include <colorspace_fragment>\n}' }));
+  sky.frustumCulled = false; sky.renderOrder = -1; kopula = sky;
   scene.add(sky);
 }
-scene.add(new THREE.HemisphereLight(0xc8ccd0, 0x4a3c2c, 1.5));
+const niebo = new THREE.HemisphereLight(0xc8ccd0, 0x4a3c2c, 1.5); scene.add(niebo);
 const sun = new THREE.DirectionalLight(0xffd8b0, 1.6);
 sun.position.set(-40, 30, -60); sun.castShadow = renderer.shadowMap.enabled;
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 200 });
 scene.add(sun);
 
-const map = new TrenchMap();
-scene.add(map.group);
+// ---------- ustawienia i mapy ----------
+const PAMIEC = 'okopy-ustawienia', zapis = (() => { try { return JSON.parse(localStorage.getItem(PAMIEC)) || {}; } catch { return {}; } })();
+const MAPY = { okopy: TrenchMap, plaza: BeachMap }, NAZWA_MAPY = { okopy: 'Okopy', plaza: 'Plaża (desant)' };
+const wybor = { mapa: MAPY[params.get('mapa')] ? params.get('mapa') : MAPY[zapis.mapa] ? zapis.mapa : 'okopy', strona: params.has('strona') ? (params.get('strona') === 'atak' ? 1 : 0) : zapis.strona ? 1 : 0, niesm: params.has('niesm') ? params.get('niesm') === '1' : !!zapis.niesm };
+function zapisz() { try { localStorage.setItem(PAMIEC, JSON.stringify(wybor)); } catch { /* tryb prywatny */ } }
+let map = new MAPY[wybor.mapa](), guns = [], stopnie = null;
 const troops = new Troops(map, scene);
 const lod = nowyLod('okopy');
 modeleOkopy(lod, { troops, scene });
 const items = new Items(map, scene);
 const fx = new Fx(scene);
 const audio = new TrenchAudio(camera, scene);
-const guns = map.mgPos.map((p) => new Minigun(p, scene));
 const smoke = new Smoke(scene, map);
+const luski = new Luski(scene, map);
 troops.smoke = smoke;
-// skrzynki pod posterunkami (stopień strzelecki)
-{
-  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.16, 0.38).translate(0, 0.08, 0), new THREE.MeshLambertMaterial({ color: 0x5a4632 }), map.posts.length);
-  map.posts.forEach((p, i) => m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, FLOOR, p.y)));
-  scene.add(m);
+// wszystko, co zależy od mapy: teren, światło, mgła, ciężka broń, stopnie strzeleckie
+function podlaczMape() {
+  scene.add(map.group); for (const o of [troops, items, smoke, luski]) o.map = map;
+  const K = map.klimat; FOG.set(K.mgla); scene.fog.density = K.gestosc; smoke.mat.uniforms.fogD.value = K.gestosc; kolNieba.top.value.set(K.gora); kolNieba.mid.value.set(K.srodek);
+  niebo.color.set(K.niebo); niebo.groundColor.set(K.ziemia); niebo.intensity = K.sila; sun.color.set(K.slonce); sun.intensity = K.silaS;
+  guns = map.mgPos.map((p) => new Minigun(p, scene, map.stylMG));
+  troops.odwroc = map.nazwa === 'plaza';      // na plaży obrońcy są szarzy, a desant w khaki
+  // skrzynki pod posterunkami (stopień strzelecki)
+  stopnie = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.16, 0.38).translate(0, 0.08, 0), new THREE.MeshLambertMaterial({ color: 0x5a4632 }), map.posts.length);
+  map.posts.forEach((p, i) => stopnie.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, map.floorAt(p.x, p.y), p.y)));
+  scene.add(stopnie);
 }
+function ustawMape(n) {
+  if (map.nazwa === n) return;
+  usunLodzie(); audio.usunPetle('mg'); audio.usunPetle('sp');
+  scene.remove(map.group); zwolnij(map.group); map.zwolnij?.(); scene.remove(stopnie); zwolnij(stopnie); for (const g of guns) scene.remove(g.root);
+  map = new MAPY[n](); podlaczMape();
+}
+function usunLodzie() { for (const l of map.lodzie) l.usun(); map.lodzie.length = 0; audio.usunPetle('lodz'); }
+podlaczMape();
 
 // ---------- arsenał w ziemiance ----------
 const ARS0 = { rifle: 40, sniper: 16, gl: 14, pistol: 20, grenade: 24 };
@@ -142,8 +163,11 @@ function nearWeapon(w, p, r) {
 function primaryW() { return heldPrimary() || P.slots.back; }
 function heldPrimary() { for (const h of hands) { const w = heldWeapon(h); if (w && TWO_HAND[w.type]) return w; } return null; }
 let base = FLOOR, bodyYaw = 0, crouch = false;
-const state = { phase: 'idle', wave: 0, timer: 0, auto: true, loadout: 'rifle', paused: false, msg: '', msgT: 0, msgCol: '#ffe8b0', hurt: 0, dead: 0 };
+const state = { phase: 'idle', wave: 0, timer: 0, auto: true, loadout: 'rifle', paused: false, msg: '', msgT: 0, msgCol: '#ffe8b0', hurt: 0, dead: 0, rezerwa: 0, odwody: 0, posilki: 0, wraca: 0 };
+const atak = () => P.side === 1;
 function placeRig(x, z) { rig.position.set(x, map.floorAt(x, z) - FLOOR + base, z); }
+// w goglach głowa bywa odsunięta od środka pokoju, więc ustawiamy tak, żeby to głowa trafiła w punkt
+function placeHead(x, z, yaw) { rig.rotation.y = renderer.xr.isPresenting ? yaw : 0; look.yaw = renderer.xr.isPresenting ? 0 : yaw; look.pitch = 0; bodyYaw = yaw; placeRig(x, z); rig.updateMatrixWorld(true); if (renderer.xr.isPresenting) { const h = camera.getWorldPosition(V()); rig.position.x += x - h.x; rig.position.z += z - h.z; } }
 placeRig(map.spawnPoint.x, map.spawnPoint.y + 0.3);
 
 // ---------- panele ----------
@@ -157,12 +181,13 @@ class Wrist extends CanvasPanel {
     c.textAlign = 'right'; c.font = 'bold 26px system-ui'; c.fillStyle = '#ffb4a0'; c.fillText(`☠ ${s.kills}`, W - 24, 46);
     c.textAlign = 'left';
     c.fillStyle = '#3a1a14'; c.fillRect(24, 64, W - 48, 22); c.fillStyle = s.hp < 35 ? '#ff4a3a' : '#7ad06a'; c.fillRect(24, 64, (W - 48) * s.hp / 100, 22);
+    if (s.niesm) { c.fillStyle = '#ffd860'; c.fillRect(24, 64, W - 48, 22); c.fillStyle = '#2a1a06'; c.font = 'bold 19px system-ui'; c.textAlign = 'center'; c.fillText('∞ NIEŚMIERTELNOŚĆ', W / 2, 82); c.textAlign = 'left'; }
     c.font = '25px system-ui'; c.fillStyle = '#e8e0c8';
     c.fillText(`${s.pn}: ${s.r} · w kieszeni ${s.rp}`, 24, 124);
     c.fillText(`Pistolet: ${s.p} · w kieszeni ${s.pp}`, 24, 158);
-    c.fillText(`Granaty: ${s.g}   ·   Obrońcy: ${s.allies}`, 24, 192);
+    c.fillText(s.atak ? `Granaty: ${s.g}   ·   Atakujący: ${s.allies}` : `Granaty: ${s.g}   ·   Obrońcy: ${s.allies}`, 24, 192);
     c.fillStyle = '#c8b890'; c.font = '22px system-ui';
-    c.fillText(`Arsenał: kar. ${s.ar} · snaj. ${s.as} · gran. ${s.agl} · pist. ${s.ap} · gr. ${s.ag}`, 24, 228);
+    if (s.atak) c.fillText(s.cel, 24, 228, W - 48); else c.fillText(`Arsenał: kar. ${s.ar} · snaj. ${s.as} · gran. ${s.agl} · pist. ${s.ap} · gr. ${s.ag}`, 24, 228, W - 48);
     c.fillStyle = s.artReady ? '#9fe8b0' : '#c8a080'; c.font = 'bold 22px system-ui'; c.fillText(s.art, 24, 264);
     c.fillStyle = s.subCol || '#ffd890'; c.font = 'bold 24px system-ui'; c.fillText(s.sub, 24, 306);
     c.fillStyle = '#b8b0a0'; c.font = '19px system-ui'; c.fillText(s.hint, 24, 352);
@@ -182,7 +207,7 @@ class Banner extends CanvasPanel {
   }
 }
 class Menu extends CanvasPanel {
-  constructor() { super(720, 960, 0.6); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9500; }
+  constructor() { super(720, 1060, 0.62); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9500; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]); if (key === this.last) return; this.last = key;
@@ -191,14 +216,16 @@ class Menu extends CanvasPanel {
     c.fillStyle = '#f4ead8'; c.font = 'bold 40px system-ui'; c.fillText('OBRONA OKOPÓW', 30, 58);
     let y = 84;
     btn(30, y, 660, 64, o.phase === 'idle' || o.phase === 'dead' ? '▶ START (nowa gra)' : o.paused ? '▶ Wznów' : '❚❚ Pauza', 'run', '#3a6a2a'); y += 78;
+    btn(30, y, 320, 60, o.mapa === 'plaza' ? 'Mapa: Plaża (desant)' : 'Mapa: Okopy', 'mapa', '#1f5a5a'); btn(370, y, 320, 60, o.strona ? 'Strona: atakujący' : 'Strona: obrońcy', 'strona', o.strona ? '#7a3a1a' : '#2a4a6a'); y += 74;
+    btn(30, y, 660, 56, o.niesm ? '∞ Nieśmiertelność: WŁĄCZONA' : 'Nieśmiertelność: wyłączona', 'niesm', o.niesm ? '#a07a10' : '#3a3228'); y += 70;
     btn(30, y, 320, 60, 'Od nowa', 'restart', '#6a2a22'); btn(370, y, 320, 60, 'Dopasuj wzrost', 'calib', '#5a4a1a'); y += 74;
-    btn(30, y, 320, 60, '⚑ Wezwij falę teraz', 'wave', '#7a4a12'); btn(370, y, 320, 60, o.auto ? 'Fale: automatyczne' : 'Fale: na żądanie', 'auto', '#4a3a5a'); y += 74;
+    btn(30, y, 320, 60, o.strona ? '⚑ Wezwij posiłki teraz' : '⚑ Wezwij falę teraz', 'wave', '#7a4a12'); btn(370, y, 320, 60, o.auto ? 'Fale: automatyczne' : 'Fale: na żądanie', 'auto', '#4a3a5a'); y += 74;
     btn(30, y, 320, 60, `Broń: ${o.loadout}`, 'loadout', '#3a4a2a'); btn(370, y, 320, 60, o.art, 'art', '#6a2a1a'); y += 74;
     btn(30, y, 660, 50, o.modele, 'modele', '#2a4a4a'); y += 62;
     btn(30, y, 152, 56, 'Artyleria', 'mode:index.html', '#2a3a5a'); btn(199, y, 152, 56, 'Średniow.', 'mode:medieval.html', '#2a3a5a'); btn(368, y, 152, 56, 'Kostucha', 'mode:reaper.html', '#2a3a5a'); btn(537, y, 152, 56, 'Godzilla', 'mode:godzilla.html', '#1a3a5a'); y += 70;
     btn(30, y, 660, 56, 'Zamknij menu', 'close'); y += 80;
     c.font = '21px system-ui'; c.fillStyle = '#f4ead8';
-    ['Chwyt: broń z kabury / z ziemi / z drugiej dłoni, magazynek z kieszeni.', 'Puść broń przy kaburze = schowaj; gdzie indziej upada na ziemię.', 'Spust: strzał · granat: spust = zawleczka, puść chwyt = rzut.', 'A / X: wyrzuć magazynek · włóż nowy, przykładając go do broni.', 'Puść magazynek przy kieszeni na pasie — schowasz go.', 'Pusta ręka + spust: najbliższy przedmiot (wskazany) leci do dłoni.', 'Drabinka: idź w jej stronę albo chwyć szczebel — wyjście z okopu.', 'Wciśnij gałkę: artyleria — wskaż cel, spust = ogień.', 'Minigun: chwyć uchwyty z tyłu, spust = ogień, uważaj na temperaturę.', 'Kucnij, by schować się za workami. Lewa gałka: chód, prawa: obrót.'].forEach((l, i) => c.fillText(l, 30, y + i * 30));
+    ['Chwyt: broń z kabury / z ziemi / z drugiej dłoni, magazynek z kieszeni.', 'Puść broń przy kaburze = schowaj; gdzie indziej upada na ziemię.', 'Spust: strzał · granat: spust = zawleczka, puść chwyt = rzut.', 'A / X: wyrzuć magazynek · włóż nowy, przykładając go do broni.', 'Puść magazynek przy kieszeni na pasie — schowasz go.', 'Pusta ręka + spust: najbliższy przedmiot (wskazany) leci do dłoni.', 'Drabinka: idź w jej stronę albo chwyć szczebel — wyjście z okopu.', 'Wciśnij gałkę: artyleria — wskaż cel, spust = ogień.', 'Minigun: chwyć uchwyty z tyłu, spust = ogień, uważaj na temperaturę.', 'Kucnij, by schować się za workami. Lewa gałka: chód, prawa: obrót.'].forEach((l, i) => c.fillText(l, 30, y + 18 + i * 30, 664));
     this.tex.needsUpdate = true;
   }
 }
@@ -322,7 +349,7 @@ function grab(h) {
   if (!P.alive || h.held || h.mg) return;
   const hp = h.pos;
   // minigun
-  for (const g of guns) for (let k = 0; k < 2; k++) if (g.handleWorld(k).distanceTo(hp) < 0.16) { h.mg = { g, k }; pulse(h, 0.5, 40); return; }
+  for (const g of guns) for (let k = 0; k < 2; k++) if (g.handleWorld(k).distanceTo(hp) < 0.16) { if (g.ai) { g.zajety = true; if (g.ai.side !== P.side) continue; } h.mg = { g, k }; pulse(h, 0.5, 40); return; }
   // szczebel drabinki: wspinaczka w górę albo zejście
   const rung = !P.climb && ladderAtHand(hp);
   if (rung && !slotAt(h)) { startClimb(rung.lad, rung.dir); pulse(h, 0.4, 40); return; }
@@ -427,11 +454,10 @@ function shootRay(o, d, dmg, head) {
     const kill = troops.damage(hit.s, hit.part === 'head' ? head : rnd(...dmg), P, hit.part);
     fx.blood(p);
     if (hit.t < 40) audio.play('flesh', p, 0.6);
-    if (kill) P.kills++;
-    hitFx(kill);
+    if (hit.s.side !== P.side) { if (kill) P.kills++; hitFx(kill); }
     return p;
   }
-  if (tT < 450) { const p = o.clone().addScaledVector(d, tT); fx.dirt(p, 4); if (tT < 30) audio.play('dirt', p, 0.4); return p; }
+  if (tT < 450) { const p = o.clone().addScaledVector(d, tT); ziemia(p, 4); if (tT < 30) audio.play('dirt', p, 0.4); return p; }
   return o.clone().addScaledVector(d, 450);
 }
 let shotN = 0;
@@ -439,7 +465,7 @@ let shotN = 0;
 function fireWeapon(w, muzzle, dir, h, origin = muzzle) {
   const G = w.G;
   if (!w.mag || w.mag.rounds <= 0) { audio.ui('click', 0.6); w.cd = 0.25; return; }
-  w.mag.rounds--; w.cd = 1 / G.rate; w.kick = Math.min(0.12, w.kick + G.recoil);
+  w.mag.rounds--; w.cd = 1 / G.rate; w.strzalT = 0; w.luska = G.projectile ? 0 : w.type === 'sniper' ? 0.55 : 0.02; w.kick = Math.min(0.12, w.kick + G.recoil);
   const d = dir.clone().add(V().set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(G.spread)).normalize();
   fx.flash(muzzle, w.type === 'pistol' ? 0.16 : w.type === 'launcher' ? 0.3 : 0.24);
   audio.play(G.sound, muzzle, w.type === 'sniper' ? 1.2 : 0.9, 1, w.type === 'sniper' ? 6 : 3);
@@ -447,12 +473,19 @@ function fireWeapon(w, muzzle, dir, h, origin = muzzle) {
     launchShell(muzzle.clone().addScaledVector(d, 0.1), d.clone().multiplyScalar(G.speed), true, 0);
   } else {
     const end = shootRay(origin, d, G.dmg, G.head);
-    troops.tracers.push({ a: muzzle.clone(), b: end, t: 0, T: muzzle.distanceTo(end) / (w.type === 'sniper' ? TRACER_V * 1.6 : TRACER_V), side: 0, player: true, len: w.type === 'sniper' ? 9 : 5 });
+    troops.tracers.push({ a: muzzle.clone(), b: end, t: 0, T: muzzle.distanceTo(end) / (w.type === 'sniper' ? TRACER_V * 1.6 : TRACER_V), side: P.side, player: true, len: w.type === 'sniper' ? 9 : 5 });
   }
   if (w.type === 'sniper' && w.mag.rounds > 0) setTimeout(() => audio.ui('bolt', 0.6), 380);
   shotN++;
   if (h) pulse(h, w.type === 'rifle' ? 0.55 : 0.85, w.type === 'rifle' ? 35 : 70);
   P.shotT = 0;
+}
+// praca zamka: po strzale cofa się i wraca (w snajperce ręcznie, po chwili), przy pustym magazynku zostaje z tyłu
+function pracaZamka(w, mesh, dt, moj) {
+  w.strzalT = (w.strzalT ?? 9) + dt; const t = w.strzalT; let z = 0;
+  if (w.type === 'sniper') z = t > 0.38 && t < 0.98 ? Math.sin(((t - 0.38) / 0.6) * Math.PI) : 0; else if (w.G) z = t < 0.09 ? Math.sin((t / 0.09) * Math.PI) : w.mag && w.mag.rounds === 0 ? 0.85 : 0;
+  ruchBroni(mesh, z, w.G ? !!w.mag || w.reloadT > 0 && w.reloadT < 0.5 : false);
+  if (w.luska > 0 && moj) { w.luska -= dt; if (w.luska <= 0) { mesh.updateWorldMatrix(true, false); const M = mesh.matrixWorld, p = V().set(0.03, 0.055, w.type === 'pistol' ? -0.07 : -0.1).applyMatrix4(M); luski.rzuc(p, V().set(rnd(1.6, 2.6), rnd(1.2, 2.2), rnd(0.2, 0.9)).transformDirection(M).multiplyScalar(rnd(2.2, 3.2)), w.type === 'pistol' ? 0.8 : w.type === 'sniper' ? 1.4 : 1.1); } }
 }
 function fireHeld(w, h) {
   if (w.cd > 0 || !w.G) return;
@@ -515,7 +548,7 @@ function knifeContact(h, dt) {
   const kw = heldWeapon(h); if (!kw) return;
   const m = kw.mesh.matrixWorld, a = V().set(0, 0, -0.06).applyMatrix4(m), b = V().set(0, 0, -0.22).applyMatrix4(m);
   for (const s of troops.soldiers) {
-    if (s.state !== 'alive' || s.side !== 1 || (knifeHitT.get(s) || 0) > clockT) continue;
+    if (s.state !== 'alive' || s.side === P.side || (knifeHitT.get(s) || 0) > clockT) continue;
     if (Math.hypot(s.x - b.x, s.z - b.z) > 1) continue;
     const head = troops.headPos(s, V()), pose = troops.pose(s);
     const near = (p) => (p.distanceTo(head) < 0.17 ? 'head' : Math.hypot(p.x - s.x, p.z - s.z) < 0.24 && p.y > s.y + 0.2 && p.y < s.y + pose.head ? 'body' : null);
@@ -532,21 +565,29 @@ function knifeContact(h, dt) {
 troops.onPlayerHit = (dmg, from, melee) => hurt(dmg, melee ? 'stab' : 'flesh');
 function hurt(dmg, snd = 'flesh') {
   if (!P.alive) return;
+  if (wybor.niesm) { P.hp = 100; state.hurt = Math.min(0.3, state.hurt + 0.12); audio.ui(snd, 0.35); for (const h of hands) pulse(h, 0.4, 60); return; }
   P.hp -= dmg; P.regenT = 5; state.hurt = Math.min(1, state.hurt + 0.35 + dmg / 60);
   audio.ui('hurt', 0.9); audio.ui(snd, 0.6);
   for (const h of hands) pulse(h, 1, 160);
   if (P.hp <= 0) die();
 }
 function die() {
-  P.alive = false; P.hp = 0; state.phase = 'dead'; state.dead = 0; P.climb = null;
+  P.alive = false; P.hp = 0; state.dead = 0; P.climb = null; mounted = null;
   for (const h of hands) { if (h.held) release(h); h.held = null; h.mg = null; h.support = false; }
+  if (atak() && state.phase !== 'dead') {
+    if (state.rezerwa > 0 || state.phase === 'between') { state.wraca = 4.5; msg('Poległeś — za chwilę wrócisz z następną grupą', '#ff8a7a', 4.5); return; }
+    state.phase = 'dead'; msg(`Natarcie odparte. Zdobyte linie: ${Math.max(0, state.wave - 1)} · zabici: ${P.kills}`, '#ff8a7a', 1e9); return;
+  }
+  state.phase = 'dead';
   msg(`Poległeś. Przetrwane fale: ${Math.max(0, state.wave - 1)} · zabici: ${P.kills}`, '#ff8a7a', 1e9);
 }
+// trafienie w ziemię albo w wodę
+function ziemia(p, n) { if (map.woda !== undefined && p.y < map.woda) { const q = V().set(p.x, map.woda, p.z); for (let k = 0; k < n + 2; k++) fx.smoke.spawn({ p: q, v: V().set(rnd(-0.5, 0.5), rnd(2, 4.5), rnd(-0.5, 0.5)), life: rnd(0.4, 0.8), s0: 0.05, s1: 0.16, c0: 0xf4f8fa, c1: 0xb4c0c6, drag: 0.6, g: 9 }); } else fx.dirt(p, n); }
 troops.onNearMiss = (from, dir, end) => {
   // tor kuli mija głowę gracza: świst lub trzask
   const h = P.head, w = h.clone().sub(from), t = Math.max(0, w.dot(dir)), c = from.clone().addScaledVector(dir, t), d = c.distanceTo(h);
   if (d < 3 && t < from.distanceTo(end) + 2) audio.play(d < 1 ? 'snap' : 'whiz', c, d < 1 ? 0.8 : 0.6, 1, 1);
-  if (end.distanceTo(h) < 6) { fx.dirt(end, 6); audio.play('dirt', end, 0.6, 1, 1); }
+  if (end.distanceTo(h) < 6) { ziemia(end, 6); audio.play('dirt', end, 0.6, 1, 1); }
 };
 let enemyShotSnd = 0;
 troops.onShot = (s, p) => {
@@ -554,10 +595,12 @@ troops.onShot = (s, p) => {
   const d = p.distanceTo(P.head);
   if (enemyShotSnd < 14 || d < 25) { enemyShotSnd++; audio.play(d > 60 ? 'far' : 'rifle', p, Math.min(1, 0.35 + 18 / (d + 10)), d > 60 ? 0.9 : 1, d > 60 ? 12 : 4); }
 };
-troops.onImpact = (p) => { if (p.distanceTo(P.head) < 40) fx.dirt(p, 3); };
+troops.onImpact = (p) => { if (p.distanceTo(P.head) < 40) ziemia(p, 3); };
 troops.onMelee = (s) => audio.play('stab', V().set(s.x, s.y + 1.2, s.z), 0.8);
 troops.onDeath = (s, from, part) => {
-  if (s.side === 0) msg('Padł jeden z naszych!', '#ff9a8a', 1.6);
+  if (s.side === 0 && !atak()) msg('Padł jeden z naszych!', '#ff9a8a', 1.6);
+  const dg = Math.hypot(s.x - P.x, s.z - P.z); if (dg < 75 && part !== 'head' && Math.random() < 0.75) audio.glos(Math.random() < 0.7 ? 'zgon' : 'jek', V().set(s.x, s.y + 1.4, s.z), Math.min(1, 0.35 + 9 / (dg + 8)));
+  if (dg < 22) setTimeout(() => audio.glos('cialo', V().set(s.x, s.y + 0.2, s.z), 0.5), 850);
   // broń poległego upada obok ciała (można ją podnieść)
   if (Math.hypot(s.x - P.x, s.z - P.z) < 160) {
     const w = makeWeapon(s.weapon || 'rifle', Math.max(0, Math.min(s.mag, GUNS[s.weapon || 'rifle'].mag)));
@@ -570,15 +613,18 @@ troops.onThrow = (s, target) => {
   const dx = target.x - from.x, dz = target.z - from.z, dist = Math.hypot(dx, dz), T = 0.5 + dist / 13, dy = target.y + 0.3 - from.y;
   const vel = V().set(dx / T, (dy + 0.5 * 9.81 * T * T) / T, dz / T);
   items.add('grenade', null, from, vel, { armed: true, fuse: T + rnd(0.8, 1.8), enemy: true });
-  if (from.distanceTo(P.head) < 30) msg('GRANAT!', '#ff7a5a', 1.5);
+  if (s.side !== P.side && from.distanceTo(P.head) < 30) msg('GRANAT!', '#ff7a5a', 1.5);
 };
 items.onBounce = (it) => audio.play('click', it.pos, 0.5, 0.6, 1);
 items.onExplode = (p, it) => explodeAt(p, 7, it.byPlayer, 1);
+function slupWody(p, S) { const q = V().set(p.x, map.woda, p.z); for (let k = 0; k < 34; k++) { const a = Math.random() * 6.3, v = Math.random(); fx.smoke.spawn({ p: q, v: V().set(Math.cos(a) * v * 2.6 * S, rnd(4, 11) * Math.sqrt(S) * (1.2 - v * 0.7), Math.sin(a) * v * 2.6 * S), life: rnd(0.9, 1.9), s0: 0.16 * S, s1: 0.55 * S, c0: 0xf2f7fa, c1: 0xa8b6bd, drag: 0.55, g: 8 }); } }
+function zatopiona(l) { audio.play('boom', V().set(l.x, l.y + 1, l.z), 1.2, 0.9, 10); fx.explosion(V().set(l.x, l.y + 1, l.z), 1.2); for (const s of [...l.zolnierze]) { if (s.state === 'alive') { s.lodz = null; if (Math.random() < 0.55) troops.damage(s, 200, { x: l.x, z: l.z }, 'blast'); else if (map.glebia(s.x, s.z) > 1.6) troops.damage(s, 200, null, 'body'); else s.wyjscie = l.z + 7; } } l.zolnierze.length = 0; if (!atak()) msg('Łódź trafiona!', '#9fe8b0', 2); }
 function explodeAt(p, R, byPlayer, S) {
-  fx.explosion(p, S); audio.play('boom', p, 1.4 * Math.sqrt(S), S > 1 ? 0.8 : 1, 8 * S);
-  const before = troops.soldiers.filter((s) => s.state === 'alive' && s.side === 1).length;
+  if (map.woda !== undefined && p.y < map.woda - 0.3) slupWody(p, S); else fx.explosion(p, S); audio.play('boom', p, 1.4 * Math.sqrt(S), S > 1 ? 0.8 : 1, 8 * S);
+  const before = troops.soldiers.filter((s) => s.state === 'alive' && s.side !== P.side).length;
   troops.explode(p, R, byPlayer ? P : null);
-  if (byPlayer) { const k = before - troops.soldiers.filter((s) => s.state === 'alive' && s.side === 1).length; if (k > 0) { P.kills += k; hitFx(true); } }
+  if (byPlayer) { const k = before - troops.soldiers.filter((s) => s.state === 'alive' && s.side !== P.side).length; if (k > 0) { P.kills += k; hitFx(true); } }
+  if (S >= 0.9) for (const l of map.lodzie) if (!l.graczW && Math.abs(p.x - l.x) < 2.6 && Math.abs(p.z - l.z) < 6 && l.trafienie()) zatopiona(l);
   const d = p.distanceTo(P.chest);
   if (d < R && (map.los(p.clone().add(V().set(0, 0.3, 0)), P.head, 0.2) || map.los(p.clone().add(V().set(0, 0.3, 0)), P.chest, 0.2) || d < 1.6)) hurt(130 * (1 - d / R) ** 1.3, 'boom');
   const sr = 25 * S;
@@ -587,7 +633,7 @@ function explodeAt(p, R, byPlayer, S) {
 // zasłony dymne wroga
 troops.onSmoke = (s, target) => {
   smoke.throw(troops.eyePos(s, V()).add(V().set(0, 0.2, 0)), target);
-  if (Math.hypot(s.x - P.x, s.z - P.z) < 110 && Math.random() < 0.6) msg('Wróg stawia zasłonę dymną!', '#d8d8c8', 2);
+  if (Math.hypot(s.x - P.x, s.z - P.z) < 110 && s.side !== P.side && Math.random() < 0.6) msg('Wróg stawia zasłonę dymną!', '#d8d8c8', 2);
 };
 smoke.onLand = (p) => audio.play('steam', p, 1.1, 0.55, 6);
 
@@ -598,29 +644,94 @@ function clearAll() {
   for (const w of [...weapons]) removeWeapon(w);
   for (const sh of shells) scene.remove(sh.m); shells.length = 0;
   for (const g of guns) { g.heat = 0; g.over = false; }
-  smoke.clear();
+  smoke.clear(); luski.clear(); usunLodzie(); for (const g of guns) { g.ai = null; g.aiTrig = false; g.zajety = false; }
   art.shells = []; art.aim = null; art.cd = 0; art.markT = 0;
 }
+// wyposażenie gracza: wybrana broń główna, pistolet, nóż i pełne kieszenie (broń leżąca na mapie zostaje)
+function wyposaz() {
+  for (const h of hands) { if (h.held?.kind === 'item') items.remove(h.held.item); h.held = null; h.support = false; h.mg = null; } mounted = null;
+  for (const w of [...weapons]) if (w.where !== 'world') removeWeapon(w);
+  const prim = state.loadout; toSlot(makeWeapon(prim), 'back'); toSlot(makeWeapon('pistol'), 'hip'); toSlot(makeWeapon('knife'), 'chest'); pelneKieszenie();
+  if (renderer.xr.isPresenting) { const r = hands.find((h) => h.hand === 'right'); if (r && P.slots.back) toHand(P.slots.back, r); }
+}
+function pelneKieszenie() { const ammo = GUNS[state.loadout].ammo; P.pouch = { primary: Array.from({ length: state.loadout === 'launcher' || atak() ? 4 : 3 }, () => ({ type: ammo, rounds: magRounds(ammo) })), pistol: [12, 12], grenade: atak() ? 3 : 2 }; }
 function startGame() {
-  clearAll();
+  ustawMape(wybor.mapa); clearAll(); audio.wczytajGlosy();
   Object.assign(ars, ARS0); drawCrates();
-  Object.assign(P, { alive: true, hp: 100, regenT: 0, kills: 0, surface: false, climb: null });
-  for (const h of hands) { h.held = null; h.support = false; h.mg = null; }
-  // wyposażenie: wybrana broń główna, pistolet, nóż; zapasowe bronie na stole w ziemiance
-  const prim = state.loadout, ammo = GUNS[prim].ammo;
-  toSlot(makeWeapon(prim), 'back'); toSlot(makeWeapon('pistol'), 'hip'); toSlot(makeWeapon('knife'), 'chest');
-  P.pouch = { primary: Array.from({ length: prim === 'launcher' ? 4 : 3 }, () => ({ type: ammo, rounds: magRounds(ammo) })), pistol: [12, 12], grenade: 2 };
+  Object.assign(P, { side: wybor.strona, alive: true, hp: 100, regenT: 0, kills: 0, surface: false, climb: null });
+  troops.natarcie = atak();
+  state.paused = false; state.dead = 0; state.wave = 0; state.wraca = 0; crouch = false;
+  wyposaz(); const prim = state.loadout; menu.mesh.visible = false; menu.last = '';
+  if (atak()) { nowaLinia(); return; }
   ['rifle', 'sniper', 'launcher'].filter((t) => t !== prim).forEach((t, k) => { const w = makeWeapon(t); toWorld(w, V().set(-2.2 + (k - 0.5) * 1.1, DUG_FLOOR + 0.82, 21.2), V(), Math.PI / 2 + 0.1); });
-  state.phase = 'prep'; state.timer = 20; state.wave = 0; state.paused = false; state.dead = 0;
-  topUpAllies();
-  placeRig(map.spawnPoint.x, map.spawnPoint.y + 0.3);
-  if (!renderer.xr.isPresenting) { look.yaw = 0; look.pitch = 0; }
-  else { const r = hands.find((h) => h.hand === 'right'); if (r && P.slots.back) toHand(P.slots.back, r); }
-  menu.mesh.visible = false;
+  state.phase = 'prep'; state.timer = 20;
+  topUpAllies(); if (map.nazwa === 'plaza') obsadz(0);
+  placeHead(map.spawnPoint.x, map.spawnPoint.y + 0.3, 0);
   msg(state.auto ? 'Zajmij stanowisko. Pierwsza fala za 20 s' : 'Zajmij stanowisko. Falę wzywasz z menu (Y/B)', '#ffe8b0', 4);
 }
+
+// ---------- natarcie: gracz atakuje, obrońcy siedzą w okopach ----------
+function obsadz(i, zTylu) { const g = guns[i]; if (!g || g.ai || g.zajety || g === mounted || hands.some((h) => h.mg?.g === g)) return; const s = zTylu ? troops.strzelecMG(g, Math.round(rnd(-20, 20)) + 0.5, 15) : troops.strzelecMG(g); s.yaw = Math.PI; }
+function nowaLinia() {
+  state.wave++; state.phase = 'wave'; troops.clear(); usunLodzie(); for (const g of guns) { g.ai = null; g.aiTrig = false; g.zajety = false; }
+  for (const it of [...items.list]) if (!it.held && !(it.kind === 'weapon')) items.remove(it);
+  const n = state.wave, pl = map.nazwa === 'plaza', D = Math.min(map.posts.length, 9 + n * 2), K = [...map.posts.keys()].sort(() => Math.random() - 0.5).slice(0, D);
+  for (const i of K) { const s = troops.spawnAlly(map.posts[i], undefined, undefined, ALLY_KIT[i % ALLY_KIT.length]); s.yaw = Math.PI; }
+  for (const i of (pl ? [0, 2, 1] : [1, 0, 2]).slice(0, pl ? Math.min(3, 1 + n) : Math.min(3, Math.ceil(n / 2)))) obsadz(i);
+  state.odwody = 2 + n * 2; state.odwT = 20; state.rezerwa = pl ? 96 : 80; state.posilki = 0; posilki(true);
+  msg(pl ? `NATARCIE ${n} — do brzegu! Zdobądź okopy na skarpie` : `NATARCIE ${n} — naprzód! Zdobądź okopy wroga`, '#ffb070', 5);
+}
+// następna grupa atakujących; na plaży przypływa łodziami, a gracz (jeśli czeka) razem z nią
+function posilki(zGraczem) {
+  const pl = map.nazwa === 'plaza', n = Math.min(state.rezerwa, pl ? 29 : 18); state.rezerwa -= n; state.posilki = 32;
+  if (pl) desant(n, state.wave, zGraczem); else {
+    troops.spawnWave(n, state.wave); if (zGraczem) { P.surface = true; const x = rnd(-14, 14); placeHead(x, -126, Math.PI); }
+    audio.play('whistle', V().set(P.x, 1.5, -140), 1.2, 1, 40);
+  }
+  if (zGraczem) wrocGracz(); else if (P.alive) { pelneKieszenie(); msg('Nadchodzą posiłki! Dostałeś amunicję', '#9fe8b0', 2.5); }
+}
+function wrocGracz() { Object.assign(P, { alive: true, hp: 100, regenT: 0, climb: null, surface: true }); state.dead = 0; state.wraca = 0; crouch = false; wyposaz(); }
+function desant(n, wave, zGraczem) {
+  const zaj = map.lodzie.filter((l) => l.stan !== 'wraca' || l.z > -170).map((l) => l.x), tory = TORY.filter((x) => !zaj.includes(x)).sort(() => Math.random() - 0.5); if (zGraczem) tory.sort((a, b) => (Math.abs(a) > 30) - (Math.abs(b) > 30)); let nr = 0;
+  while (n > 0 && (nr < tory.length || nr === 0)) {
+    const moja = zGraczem && nr === 0, l = new Lodz(map, scene, tory[nr] ?? 0, moja ? -226 : (zGraczem ? -232 : -250) - rnd(0, 26) - nr * 3, { gracz: moja }); map.lodzie.push(l);
+    for (let i = 0; i < MIEJSCA && n > 0; i++) { if (moja && i === 4) continue; l.wsadz(troops.atakujacy(l.x, l.z, wave), i); n--; }
+    if (moja) { P.surface = true; l.graczW = true; placeHead(l.x, l.z + Lodz.miejsce(4)[1], Math.PI); } nr++;
+  }
+}
+function lodzDzwiek(co, l) { if (co === 'rampa') { audio.play('rampa', V().set(l.x, l.y + 0.5, l.z + 5), 1.3, 1, 7); if (l.graczW) { for (const h of hands) pulse(h, 0.9, 150); audio.ui('whistle', 0.4, 1.05); msg('RAMPA OPUSZCZONA — biegnij!', '#ffb070', 2.5); } } }
+let ostrzalT = 4, okretT = 2;
+function updateMapa(dt) {
+  map.czas?.(dt);
+  for (let i = map.lodzie.length - 1; i >= 0; i--) {
+    const l = map.lodzie[i], byl = P.alive && l.wSrodku(P.head.x, P.head.z); l.update(dt, fx, lodzDzwiek); l.graczW = byl;
+    if (byl) { rig.position.x += l.dx; rig.position.y += l.dy; rig.position.z += l.dz; P.head.z += l.dz; P.chest.z += l.dz; P.z = P.head.z; }
+    if (!l.nr) l.nr = 'lodz' + ((updateMapa.nr = (updateMapa.nr || 0) + 1)); const daleko = Math.hypot(l.x - P.x, l.z - P.z);
+    audio.loop(l.nr, 'silnik', l.g, l.stan === 'tonie' || daleko > 140 ? 0 : (l.stan === 'plynie' || l.stan === 'wraca' ? 0.7 : 0.35) * (byl ? 0.55 : 1), 5);
+    if (l.koniec) { audio.usunPetle(l.nr); l.usun(); map.lodzie.splice(i, 1); }
+  }
+  if (map.nazwa !== 'plaza') return;
+  audio.loop('morze', 'morze', null, Math.max(0.05, 0.5 - Math.max(0, P.z + 130) * 0.0042));
+  if (state.phase !== 'wave') return;
+  // okręty na horyzoncie i moździerze obrońców bijące w plażę
+  okretT -= dt; if (okretT <= 0) { okretT = rnd(1.6, 5); const [x, z] = map.okrety[(Math.random() * map.okrety.length) | 0], p = V().set(x + rnd(-28, 28), map.woda + 9, z + 8); fx.flash(p, 26); setTimeout(() => audio.play('thunder', p, 0.9, rnd(0.8, 1.1), 70), 900); }
+  ostrzalT -= dt; if (ostrzalT <= 0) {
+    ostrzalT = rnd(3, 7); const cele = troops.soldiers.filter((s) => s.side === 1 && s.state === 'alive' && !s.lodz && s.z < -40), c = cele[(Math.random() * cele.length) | 0], x = (c ? c.x : rnd(-60, 60)) + rnd(-9, 9), z = Math.min(-44, (c ? c.z : rnd(-125, -60)) + rnd(-9, 9));
+    if (Math.hypot(x - P.x, z - P.z) > 11) { const p = V().set(x, map.groundAt(x, z), z); audio.play('incoming', p.clone().add(V().set(0, 18, 0)), 1.1, 1.15, 22); const m = map; setTimeout(() => { if (m === map && state.phase === 'wave' && !state.paused) explodeAt(p, 4.2, false, 1.1); }, 1500); }
+  }
+}
+function updateNatarcie(dt) {
+  if (state.phase === 'between') { state.timer -= dt; if (state.timer <= 0) { nowaLinia(); return; } if (!P.alive) { state.wraca -= dt; } return; }
+  if (state.phase !== 'wave') return;
+  const obr = troops.alive(0).length;
+  // odwody obrońców zajmują puste stanowiska
+  state.odwT -= dt; if (state.odwody > 0 && state.odwT <= 0) { state.odwT = 11; const zaj = new Set(troops.alive(0).map((s) => s.post)), wolne = map.posts.filter((p) => !zaj.has(p)), post = wolne[(Math.random() * wolne.length) | 0], wrogBlisko = troops.soldiers.some((s) => s.side === 1 && s.state === 'alive' && Math.abs(s.z - 15) < 4); if (post && !wrogBlisko) { state.odwody--; const mg = map.nazwa === 'plaza' ? [0, 2].find((i) => !guns[i].ai && !guns[i].zajety) : undefined; if (mg !== undefined) obsadz(mg, true); else { const s = troops.spawnAlly(post, Math.round(rnd(-30, 30)) + 0.5, 15, 'rifle'); s.mode = 'return'; } } else if (wrogBlisko) state.odwody--; }
+  if (!obr && state.odwody <= 0) { state.phase = 'between'; state.timer = 14; msg(`Okopy zdobyte! Następna linia za 14 s`, '#9fe8b0', 6); audio.ui('whistle', 0.4, 0.95); return; }
+  if (state.rezerwa > 0) { state.posilki -= dt; if (state.posilki <= 0 && P.alive && troops.alive(1).length < 60) posilki(false); }
+  if (!P.alive) { state.wraca -= dt; if (state.wraca <= 0) { if (state.rezerwa > 0) posilki(true); else { state.phase = 'dead'; msg(`Natarcie odparte. Zdobyte linie: ${Math.max(0, state.wave - 1)} · zabici: ${P.kills}`, '#ff8a7a', 1e9); } } }
+}
 function topUpAllies() {
-  const alive = troops.alive(0);
+  const alive = troops.alive(0).filter((s) => !s.gun);
   const used = new Set(alive.map((s) => s.post));
   const free = map.posts.filter((p, i) => i % 2 === 0 && !used.has(p)).concat(map.posts.filter((p, i) => i % 2 === 1 && !used.has(p)));
   const cap = state.wave === 0 ? ALLIES : Math.min(ALLIES, alive.length + 3);   // posiłki: najwyżej 3 na falę
@@ -634,15 +745,16 @@ function topUpAllies() {
 function nextWave() {
   state.wave++; state.phase = 'wave';
   const n = 8 + state.wave * 5;
-  troops.spawnWave(n, state.wave);
+  if (map.nazwa === 'plaza') { desant(Math.min(n, 100), state.wave, false); if (state.wave > 1) obsadz(0, true); } else troops.spawnWave(n, state.wave);
   topUpAllies();
   audio.play('whistle', V().set(0, 1.5, -150), 1.4, 1, 60);
   setTimeout(() => audio.ui('whistle', 0.35, 1.05), 900);
-  msg(`FALA ${state.wave} — ${n} wrogów nadchodzi!`, '#ffb070', 3.5);
+  msg(map.nazwa === 'plaza' ? `FALA ${state.wave} — łodzie desantowe! ${n} wrogów` : `FALA ${state.wave} — ${n} wrogów nadchodzi!`, '#ffb070', 3.5);
 }
 function updateGame(dt) {
   if (state.msgT > 0) state.msgT -= dt;
-  if (state.phase === 'prep' || state.phase === 'between') {
+  if (atak()) updateNatarcie(dt);
+  else if (state.phase === 'prep' || state.phase === 'between') {
     if (state.auto) state.timer -= dt;
     if (state.timer <= 0) nextWave();
   } else if (state.phase === 'wave') {
@@ -650,7 +762,8 @@ function updateGame(dt) {
       state.phase = 'between'; state.timer = 25;
       msg(state.auto ? `Fala ${state.wave} odparta! Uzupełnij amunicję (arsenał w ziemiance)` : `Fala ${state.wave} odparta! Następną wezwij z menu`, '#9fe8b0', 5);
     }
-  } else if (state.phase === 'dead') state.dead += dt;
+  }
+  if (!P.alive) state.dead += dt;
   // regeneracja
   if (P.alive) { P.regenT -= dt; if (P.regenT <= 0) P.hp = Math.min(100, P.hp + 12 * dt); }
   state.hurt = Math.max(0, state.hurt - dt * 0.8);
@@ -661,6 +774,11 @@ function menuAction(act) {
   else if (k === 'restart') startGame();
   else if (k === 'calib') calibrate();
   else if (k === 'modele') lod.przelacz();
+  else if (k === 'mapa' || k === 'strona') {
+    if (k === 'mapa') wybor.mapa = wybor.mapa === 'plaza' ? 'okopy' : 'plaza'; else wybor.strona = 1 - wybor.strona; zapisz(); odswiezWybor();
+    if (state.phase === 'idle') { ustawMape(wybor.mapa); placeHead(map.spawnPoint.x, map.spawnPoint.y + 0.3, 0); } else msg('Nowa mapa i strona zadziałają po „Od nowa”', '#ffe8b0', 3);
+  }
+  else if (k === 'niesm') { wybor.niesm = !wybor.niesm; zapisz(); odswiezWybor(); if (P.alive) P.hp = 100; msg(wybor.niesm ? 'Nieśmiertelność włączona — nic cię nie zabije' : 'Nieśmiertelność wyłączona', '#ffe08a', 2.5); }
   else if (k === 'loadout') { const L = ['rifle', 'sniper', 'launcher']; state.loadout = L[(L.indexOf(state.loadout) + 1) % 3]; msg(`Broń główna: ${WNAME[state.loadout]} (od następnej gry; inne leżą na stole w ziemiance)`, '#ffe8b0', 3); }
   else if (k === 'art') { menu.mesh.visible = false; if (state.phase !== 'idle') state.paused = false; artToggle(renderer.xr.isPresenting ? hands.find((h) => h.hand === 'right') || hands[1] : 'desk'); }
   else if (k === 'wave') { callWave(); menu.mesh.visible = false; state.paused = false; }
@@ -669,8 +787,13 @@ function menuAction(act) {
   else if (k === 'mode') location.href = a;
   menu.last = '';
 }
+// przyciski wyboru na stronie (panel startowy i menu pod klawiszem O)
+function odswiezWybor() {
+  for (const [k, t] of [['mapa', wybor.mapa === 'plaza' ? 'Mapa: Plaża (desant)' : 'Mapa: Okopy'], ['strona', wybor.strona ? 'Strona: atakujący' : 'Strona: obrońcy'], ['niesm', wybor.niesm ? '∞ Nieśmiertelność: WŁĄCZONA' : 'Nieśmiertelność: wyłączona']]) document.querySelectorAll(`[data-wybor="${k}"]`).forEach((b) => { if (b.textContent !== t) b.textContent = t; });
+}
 function callWave() {
-  if (state.phase === 'idle' || state.phase === 'dead') { startGame(); }
+  if (state.phase === 'idle' || state.phase === 'dead') { startGame(); if (atak()) return; }
+  if (atak()) { if (state.phase !== 'wave' || !P.alive) return; if (state.rezerwa <= 0) { msg('Nie ma już posiłków — reszta w waszych rękach', '#ffb090', 2.5); return; } if (troops.alive(1).length > 60) { msg('Posiłki czekają — najpierw naprzód!', '#ffb090', 2.5); return; } posilki(false); return; }
   if (troops.alive(1).length > 80) { msg('Za dużo wrogów na polu — najpierw ich przerzedź', '#ffb090', 2.5); return; }
   nextWave();
 }
@@ -698,9 +821,10 @@ function tryMove(dx, dz) {
   const L = ladderFor(h, dx, dz);
   if (L) { startClimb(L.lad, L.dir); return; }
   if (P.surface) {
-    // poza okopem: wszędzie w granicach mapy, przez drut kolczasty powoli
-    const slow = map.wireAt(h.x + dx, h.z + dz) ? 0.3 : 1;
-    if (map.inBounds(h.x + dx * slow, h.z + dz * slow)) { rig.position.x += dx * slow; rig.position.z += dz * slow; }
+    // poza okopem: wszędzie w granicach mapy, przez drut kolczasty i wodę powoli; beton, zapory i burty zatrzymują
+    const slow = (map.wireAt(h.x + dx, h.z + dz) ? 0.3 : 1) * (map.glebia(h.x, h.z) > 0.25 ? 0.6 : 1) * (atak() ? 1.35 : 1), sx = dx * slow, sz = dz * slow, L = Math.hypot(sx, sz) || 1, tu = map.przeszkoda(h.x, h.z);
+    const ok = (x, z) => map.inBounds(x, z) && (tu || !(map.przeszkoda(x + (sx / L) * 0.22, z + (sz / L) * 0.22) || map.przeszkoda(x, z)));
+    if (ok(h.x + sx, h.z + sz)) { rig.position.x += sx; rig.position.z += sz; } else if (ok(h.x + sx, h.z)) rig.position.x += sx; else if (ok(h.x, h.z + sz)) rig.position.z += sz;
     return;
   }
   const nx = h.x + dx, nz = h.z + dz;
@@ -853,7 +977,7 @@ function deskFire() {
 function deskStab() {
   const o = camera.getWorldPosition(V()), d = deskDir();
   let best = null, bd = 1.8;
-  for (const s of troops.soldiers) { if (s.state !== 'alive' || s.side !== 1) continue; const c = troops.chestPos(s, V()), v = c.clone().sub(o), dist = v.length(); if (dist < bd && v.normalize().dot(d) > 0.6) { bd = dist; best = s; } }
+  for (const s of troops.soldiers) { if (s.state !== 'alive' || s.side === P.side) continue; const c = troops.chestPos(s, V()), v = c.clone().sub(o), dist = v.length(); if (dist < bd && v.normalize().dot(d) > 0.6) { bd = dist; best = s; } }
   vm.knife.userData.stab = 0.25;
   if (best) { const kill = troops.damage(best, 80, P, 'body'); if (kill) P.kills++; fx.blood(troops.chestPos(best, V())); audio.play('stab', o, 0.9); hitFx(kill); }
 }
@@ -892,8 +1016,8 @@ function deskDrop() {
 }
 function deskInteract() {
   const h = camera.getWorldPosition(V());
-  if (mounted) { mounted = null; msg('Zszedłeś z minigunu'); return; }
-  for (const g of guns) { const mid = g.handleWorld(0).add(g.handleWorld(1)).multiplyScalar(0.5); if (Math.hypot(mid.x - h.x, mid.z - h.z) < 1.4) { mounted = g; msg('Minigun: LPM ogień · E zejdź', '#ffe8b0'); return; } }
+  if (mounted) { mounted = null; msg('Zszedłeś ze stanowiska'); return; }
+  for (const g of guns) { const mid = g.handleWorld(0).add(g.handleWorld(1)).multiplyScalar(0.5); if (Math.hypot(mid.x - h.x, mid.z - h.z) < 1.4 && Math.abs(mid.y - h.y) < 1.6 && !(g.ai && g.ai.side !== P.side)) { mounted = g; g.zajety = true; look.yaw = g.yaw; msg(g.styl === 'ckm' ? 'Ciężki karabin maszynowy: LPM ogień · E zejdź' : 'Minigun: LPM ogień · E zejdź', '#ffe8b0'); return; } }
   // broń na ziemi (najbliższa, w zasięgu ręki)
   let bw = null, bd = 1.9;
   for (const w of weapons) if (w.where === 'world') { const p2 = w.mesh.position, d = Math.hypot(p2.x - h.x, p2.z - h.z); if (d < bd && h.y - p2.y < 2.4) { bd = d; bw = w; } }
@@ -958,6 +1082,7 @@ function updateDesktop(dt) {
     m.position.z += kick * 1.2; m.rotation.set(kick * 2, 0, 0);
     if (vk === 'knife') { const st = vm.knife.userData.stab || 0; vm.knife.userData.stab = Math.max(0, st - dt); m.position.z -= Math.sin((st / 0.25) * Math.PI) * 0.25; }
     if (w?.reloadT > 0) m.rotation.x -= 0.6;
+    if (w?.G) pracaZamka(w, m, dt, true);
     if (m.userData.counter && w?.G) m.userData.counter.userData.draw(w.mag ? w.mag.rounds : null, w.G.mag);
   }
   document.getElementById('cross').style.display = (ads && (vk === 'rifle' || vk === 'sniper')) || mounted ? 'none' : 'block';
@@ -1057,7 +1182,7 @@ function artRay() {
 }
 function artFire() {
   if (!art.has) { msg('Wskaż ziemię na przedpolu', '#ffb090', 1.5); return; }
-  if (!art.valid) { msg('Za blisko naszych okopów! Wskaż cel dalej', '#ff8a7a', 2); audio.ui('click', 0.5); return; }
+  if (!art.valid) { msg(atak() ? 'Za blisko ciebie! Wskaż cel dalej' : 'Za blisko naszych okopów! Wskaż cel dalej', '#ff8a7a', 2); audio.ui('click', 0.5); return; }
   art.aim = null; art.cd = ART_CD; art.markT = 9;
   const c = art.target.clone();
   for (let k = 0; k < 9; k++) {
@@ -1077,7 +1202,7 @@ function updateArtillery(dt) {
   if (art.aim) {
     const [o, d] = artRay(), t = map.rayTerrain(o, d, 520);
     art.has = isFinite(t);
-    if (art.has) { art.target.copy(o).addScaledVector(d, t); art.valid = art.target.z < -9 && art.target.z > -215; }
+    if (art.has) { art.target.copy(o).addScaledVector(d, t); art.valid = art.target.z > -215 && (atak() ? Math.hypot(art.target.x - P.x, art.target.z - P.z) > ART_R + 9 : art.target.z < map.front - 7); }
     if (art.aim !== 'desk') { const r = art.aim.ray; r.visible = true; r.scale.z = art.has ? t : 60; r.material.color.set(art.has && art.valid ? 0x60ff60 : 0xff5040); }
     artMark.visible = art.has; artMark.position.copy(art.target).add(V().set(0, 0.25, 0));
     artMark.userData.mat.color.set(art.valid ? 0x60ff60 : 0xff4030);
@@ -1150,7 +1275,7 @@ const reticle = (() => {
 const lensMat = new THREE.ShaderMaterial({
   uniforms: { view: { value: scopeRT.texture }, ret: { value: reticle } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: 'uniform sampler2D view; uniform sampler2D ret; varying vec2 vUv; void main(){ vec4 c = texture2D(view, vUv); vec4 r = texture2D(ret, vUv); gl_FragColor = vec4(mix(c.rgb, r.rgb, r.a), 1.0); #include <colorspace_fragment> }',
+  fragmentShader: 'uniform sampler2D view; uniform sampler2D ret; varying vec2 vUv; void main(){ vec4 c = texture2D(view, vUv); vec4 r = texture2D(ret, vUv); gl_FragColor = vec4(mix(c.rgb, r.rgb, r.a), 1.0);\n#include <colorspace_fragment>\n}',
 });
 function updateScope() {
   const w = hands.map(heldWeapon).find((x) => x && x.type === 'sniper');
@@ -1192,12 +1317,12 @@ function updateHands(dt) {
   for (const w of weapons) {
     const mesh = w.mesh;
     if (w.where === 'world') {
-      mesh.visible = true;
+      mesh.visible = true; zDaleka(mesh, w.type, mesh.position.distanceToSquared(P.head) > 81);
       // leżąca broń kładzie się płasko
       if (w.it && w.it.rest && !w.flat) { const f = V().set(0, 0, -1).applyQuaternion(mesh.quaternion); mesh.rotation.set(0, Math.atan2(-f.x, -f.z), Math.PI / 2); mesh.position.y = map.heightAt(mesh.position.x, mesh.position.z) + 0.03; w.flat = true; }
       continue;
     }
-    mesh.visible = xr && w.where !== 'none';
+    zDaleka(mesh, w.type, false); mesh.visible = xr && w.where !== 'none';
     if (!xr) continue;
     if (w.where === 'hand') {
       const h = w.hand, o = other(h);
@@ -1214,7 +1339,7 @@ function updateHands(dt) {
       if (w.slot === 'back') mesh.quaternion.copy(bodyQ).multiply(_q.setFromEuler(new THREE.Euler(-1.2, 0, 0.5)));
       else mesh.quaternion.copy(bodyQ).multiply(_q.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)));
     }
-    mesh.updateMatrixWorld(true);
+    mesh.updateMatrixWorld(true); if (w.G) pracaZamka(w, mesh, dt, true);
     if (mesh.userData.counter && w.G) mesh.userData.counter.userData.draw(w.mag ? w.mag.rounds : null, w.G.mag);
   }
   // przedmioty w dłoni, wkładanie magazynka
@@ -1253,7 +1378,7 @@ function updateHands(dt) {
 }
 function updateGuns(dt) {
   for (const g of guns) {
-    const users = hands.filter((h) => h.mg && h.mg.g === g);
+    const users = hands.filter((h) => h.mg && h.mg.g === g); g.zajety = users.length > 0 || mounted === g;
     let trig = false;
     if (users.length) {
       const mid = V();
@@ -1264,17 +1389,20 @@ function updateGuns(dt) {
     }
     if (mounted === g) trig = mouseDown && P.alive;
     if (!P.alive) trig = false;
-    const shots = g.update(dt, trig && !state.paused);
+    // strzelec sterowany przez grę: pociski liczy soldiers.js, tu tylko ruch broni, błysk i łuski
+    const maszyna = !!g.ai && !g.zajety; if (maszyna) trig = g.aiTrig; let shots = g.update(dt, trig && !state.paused);
+    if (shots && Math.hypot(g.pivot.x - P.x, g.pivot.z - P.z) < 30) { g.pitchG.updateWorldMatrix(true, false); luski.rzuc(V().set(0.06, 0, 0).applyMatrix4(g.pitchG.matrixWorld), V().set(rnd(1.4, 2.4), rnd(0.4, 1.2), rnd(-0.4, 0.4)).transformDirection(g.pitchG.matrixWorld).multiplyScalar(rnd(1.6, 2.6)), 1.5); }
+    if (maszyna) { if (shots) fx.flash(g.muzzleWorld(), 0.42); if (g.heat > 0.9) g.heat = 0.9; shots = 0; }
     for (let k = 0; k < shots; k++) {
       const mz = g.muzzleWorld(), d = g.dirWorld().add(V().set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(0.012)).normalize();
-      const end = shootRay(mz, d, [26, 34], 100);
-      if (k % 2 === 0) troops.tracers.push({ a: mz.clone(), b: end, t: 0, T: mz.distanceTo(end) / (TRACER_V * 1.2), side: 0, player: true, len: 6 });
+      const end = shootRay(mz, d, g.styl === 'ckm' ? [48, 62] : [26, 34], g.styl === 'ckm' ? 150 : 100);
+      if (k % 2 === 0) troops.tracers.push({ a: mz.clone(), b: end, t: 0, T: mz.distanceTo(end) / (TRACER_V * 1.2), side: P.side, player: true, len: 6 });
       fx.flash(mz, 0.3);
     }
     if (users.length && g.firing) for (const h of users) pulse(h, 0.45, 30);
-    audio.loop('mg' + guns.indexOf(g), 'minigun', g.root, g.firing ? 1.1 : 0);
-    audio.loop('sp' + guns.indexOf(g), 'spin', g.root, g.firing ? 0 : g.spin * 0.5);
-    if (g.justOver) { g.justOver = false; audio.play('steam', g.muzzleWorld(), 1, 1, 3); msg('Minigun przegrzany! Odczekaj, aż ostygnie', '#ff9a6a', 2.5); }
+    audio.loop('mg' + guns.indexOf(g), g.styl, g.root, g.firing ? 1.1 : 0, maszyna ? 9 : 3);
+    if (g.styl === 'minigun') audio.loop('sp' + guns.indexOf(g), 'spin', g.root, g.firing ? 0 : g.spin * 0.5);
+    if (g.justOver) { g.justOver = false; audio.play('steam', g.muzzleWorld(), 1, 1, 3); if (!maszyna) msg(g.styl === 'ckm' ? 'Lufa przegrzana! Odczekaj, aż ostygnie' : 'Minigun przegrzany! Odczekaj, aż ostygnie', '#ff9a6a', 2.5); }
     if (g.justCool) { g.justCool = false; audio.play('click', g.root.position, 0.6); }
     if (g.heat > 0.6 && Math.random() < dt * 20 * g.heat) fx.steam(g.muzzleWorld().addScaledVector(g.dirWorld(), -0.3));
   }
@@ -1285,25 +1413,25 @@ function updatePlayerProxy() {
   P.x = P.head.x; P.z = P.head.z;
 }
 function updateHud() {
-  const enemies = troops.soldiers.filter((s) => s.side === 1 && s.state === 'alive').length;
+  const enemies = troops.soldiers.filter((s) => s.side !== P.side && s.state === 'alive').length;
   const ph = state.phase;
   const xr = renderer.xr.isPresenting;
-  const sub = ph === 'idle' ? 'Naciśnij A (Enter), by zacząć' : ph === 'prep' || ph === 'between' ? (state.auto ? `Następna fala za ${Math.ceil(state.timer)} s` : xr ? 'Wezwij falę: menu (Y/B)' : 'Wezwij falę: N') : ph === 'wave' ? `Wrogów: ${enemies}` : 'Poległeś — A / Enter: od nowa';
+  const sub = atak() && ph === 'wave' ? (P.alive ? `Obrońców: ${enemies + state.odwody} · posiłki: ${state.rezerwa}` : `Wracasz za ${Math.max(1, Math.ceil(state.wraca))} s`) : atak() && ph === 'between' ? `Następna linia za ${Math.ceil(state.timer)} s` : ph === 'idle' ? 'Naciśnij A (Enter), by zacząć' : ph === 'prep' || ph === 'between' ? (state.auto ? `Następna fala za ${Math.ceil(state.timer)} s` : xr ? 'Wezwij falę: menu (Y/B)' : 'Wezwij falę: N') : ph === 'wave' ? `Wrogów: ${enemies}` : 'Poległeś — A / Enter: od nowa';
   const artReady = art.cd <= 0, pw = primaryW();
   const artTxt = art.aim ? 'ARTYLERIA: wskaż cel, spust = ogień' : art.shells.length ? 'Artyleria: salwa w drodze…' : artReady ? (xr ? 'Artyleria gotowa — wciśnij gałkę' : 'Artyleria gotowa — T') : `Artyleria: ${Math.ceil(art.cd)} s`;
   const s = {
-    title: state.wave ? `FALA ${state.wave}` : 'OKOPY', kills: P.kills, hp: Math.round(P.hp),
+    atak: atak(), cel: map.nazwa === 'plaza' ? 'Cel: okopy i bunkry na skarpie' : 'Cel: okopy po drugiej stronie pola', niesm: wybor.niesm, title: state.wave ? (atak() ? `NATARCIE ${state.wave}` : `FALA ${state.wave}`) : map.nazwa === 'plaza' ? 'PLAŻA' : 'OKOPY', kills: P.kills, hp: Math.round(P.hp),
     pn: pw ? WNAME[pw.type] : 'Broń główna', r: pw?.mag ? pw.mag.rounds : '—', rp: pw ? P.pouch.primary.filter((m) => m.type === pw.G.ammo).length : P.pouch.primary.length,
     p: P.slots.hip?.mag ? P.slots.hip.mag.rounds : hands.map(heldWeapon).find((x) => x?.type === 'pistol')?.mag?.rounds ?? '—', pp: P.pouch.pistol.length, g: P.pouch.grenade,
-    allies: troops.alive(0).length, ar: ars.rifle, as: ars.sniper, agl: ars.gl, ap: ars.pistol, ag: ars.grenade, sub: state.paused ? 'PAUZA' : sub,
+    allies: troops.alive(P.side).length, ar: ars.rifle, as: ars.sniper, agl: ars.gl, ap: ars.pistol, ag: ars.grenade, sub: state.paused ? 'PAUZA' : sub,
     art: artTxt, artReady,
-    hint: xr ? 'Y/B: menu · A/X: wyrzuć mag. · spust pustą ręką: przyciągnij' : '1–4 broń · R · G granat · E/F weź · T artyl. · N fala',
+    hint: xr ? 'Y/B: menu · A/X: wyrzuć mag. · spust pustą ręką: przyciągnij' : atak() ? '1–4 broń · R · G granat · E/F weź · T artyl. · N posiłki' : '1–4 broń · R · G granat · E/F weź · T artyl. · N fala',
   };
   wrist.draw(s);
   banner.mesh.visible = renderer.xr.isPresenting;
   banner.draw(state.msgT > 0 ? state.msg : '', state.msgCol);
   const dm = document.getElementById('msg'); dm.textContent = state.msgT > 0 ? state.msg : ''; dm.style.color = state.msgCol;
-  menu.draw({ phase: state.phase, paused: state.paused, auto: state.auto, loadout: WNAME[state.loadout], art: art.cd > 0 ? `Artyleria: ${Math.ceil(art.cd)} s` : '💥 Artyleria — wskaż cel', modele: przyciskModeli(lod) });
+  menu.draw({ mapa: wybor.mapa, strona: wybor.strona, niesm: wybor.niesm, phase: state.phase, paused: state.paused, auto: state.auto, loadout: WNAME[state.loadout], art: art.cd > 0 ? `Artyleria: ${Math.ceil(art.cd)} s` : '💥 Artyleria — wskaż cel', modele: przyciskModeli(lod) });
 }
 function updateMenuHover() {
   const r = hands.find((h) => h.hand === 'right' && h.source);
@@ -1326,7 +1454,7 @@ function frame() {
   if (P.climb) updateClimb(dt);
   else if (P.surface) {
     // z przedpola można wpaść do okopu (poza dachem ziemianki)
-    if (map.walkable(hh.x, hh.z) && !map.covered(hh.x, hh.z)) { P.surface = false; audio.play('dirt', hh.clone().setY(map.floorAt(hh.x, hh.z)), 0.8, 0.8, 2); for (const h of hands) pulse(h, 0.6, 60); }
+    if (map.walkable(hh.x, hh.z) && !map.covered(hh.x, hh.z)) { P.surface = false; if (atak() && P.alive && state.phase === 'wave') msg('Jesteś w okopie wroga — wyjście po drabince', '#ffe8b0', 2.5); audio.play('dirt', hh.clone().setY(map.floorAt(hh.x, hh.z)), 0.8, 0.8, 2); for (const h of hands) pulse(h, 0.6, 60); }
     else rig.position.y += (map.surfaceAt(hh.x, hh.z) - FLOOR + base - rig.position.y) * Math.min(1, dt * 8);
   }
   if (!P.climb && !P.surface && map.walkable(hh.x, hh.z)) rig.position.y += (map.floorAt(hh.x, hh.z) - FLOOR + base - rig.position.y) * Math.min(1, dt * 8);
@@ -1335,6 +1463,7 @@ function frame() {
   const running = !state.paused && (state.phase === 'prep' || state.phase === 'wave' || state.phase === 'between');
   enemyShotSnd = Math.max(0, enemyShotSnd - dt * 14);
   if (!state.paused) {
+    updateMapa(dt);
     updateGame(dt);
     troops.update(dt, P, running);
     updatePulls(dt);
@@ -1348,13 +1477,13 @@ function frame() {
   for (const w of weapons) { w.cd = Math.max(0, w.cd - dt); w.kick = Math.max(0, w.kick - dt * 0.35); }
   if (!state.paused) updateShells(dt);
   updateScope();
-  fx.update(dt);
+  fx.update(dt); luski.update(dt);
   troops.render();
   // efekty ekranu
   hitT -= dt; hitMark.visible = hitT > 0;
   const low = P.alive && P.hp < 35 ? 0.25 + 0.15 * Math.sin(clockT * 6) : 0;
   vignette.material.opacity = Math.min(0.95, state.hurt + low);
-  blackout.material.opacity = state.phase === 'dead' ? Math.min(0.85, state.dead * 0.5) : 0;
+  blackout.material.opacity = !P.alive ? Math.min(0.85, state.dead * 0.5) : 0;
   audio.loop('heart', 'heart', null, P.alive && P.hp < 35 ? 0.6 : 0);
   if (state.shake > 0) { state.shake -= dt; if (!xr) camera.rotation.z = (Math.random() - 0.5) * state.shake * 0.05; }
   // tło: wiatr i odległa artyleria
@@ -1364,11 +1493,12 @@ function frame() {
   updateMenuHover();
   updateArtillery(dt);
   updateHud();
+  { const h = camera.getWorldPosition(V()), wZiem = !P.surface && Math.hypot(h.x, h.z - 22) < 24; for (const c of crates) c.g.visible = wZiem; fx.obloki.rysuj(h, map.klimat.dym); kopula.position.copy(h); }      // skrzynki w ziemiance rysujemy tylko z bliska
   lod.update(renderer, camera);
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(frame);
-function simStep(dt) { updatePlayerProxy(); if (!state.paused) { updateGame(dt); troops.update(dt, P, !state.paused && ['prep', 'wave', 'between'].includes(state.phase)); updatePulls(dt); items.update(dt); smoke.update(dt); updateShells(dt); } updateArtillery(dt); fx.update(dt); }
+function simStep(dt) { updatePlayerProxy(); if (!state.paused) { updateMapa(dt); updateGame(dt); troops.update(dt, P, !state.paused && ['prep', 'wave', 'between'].includes(state.phase)); updatePulls(dt); items.update(dt); smoke.update(dt); updateShells(dt); } updateGuns(dt); updateArtillery(dt); fx.update(dt); luski.update(dt); }
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
 // ---------- przyciski strony ----------
@@ -1376,10 +1506,10 @@ async function startXR() {
   try {
     audio.resume();
     const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] });
-    session.addEventListener('end', () => { document.body.classList.remove('in-xr'); camera.position.set(0, EYE_T - FLOOR, 0); xrStartT = -1; frame.calibrated = false; base = FLOOR; placeRig(rig.position.x, rig.position.z); });
+    session.addEventListener('end', () => { document.body.classList.remove('in-xr'); look.yaw = wrap(look.yaw + rig.rotation.y); rig.rotation.y = 0; camera.position.set(0, EYE_T - FLOOR, 0); xrStartT = -1; frame.calibrated = false; base = FLOOR; placeRig(rig.position.x, rig.position.z); });
     await renderer.xr.setSession(session);
     document.body.classList.add('in-xr');
-    rig.rotation.y = 0;
+    placeHead(camera.getWorldPosition(V()).x, camera.getWorldPosition(V()).z, atak() ? Math.PI : 0);
     if (state.phase === 'idle') { const r = () => hands.find((h) => h.hand === 'right'); setTimeout(() => { const h = r(); if (h && !h.held) h.held = { kind: 'rifle' }; }, 1200); }
   } catch (err) { console.error(err); alert('Nie udało się uruchomić VR: ' + err.message); }
 }
@@ -1387,12 +1517,12 @@ async function startXR() {
   const b = document.getElementById('btn-vr'), note = document.getElementById('xr-note');
   b.onclick = startXR;
   document.getElementById('btn-start').onclick = () => { audio.resume(); startGame(); renderer.domElement.requestPointerLock?.(); };
-  document.querySelectorAll('#menu [data-act]').forEach((el) => { el.onclick = () => { menuAction(el.dataset.act); document.getElementById('menu').style.display = 'none'; }; });
+  document.querySelectorAll('[data-act]').forEach((el) => { el.onclick = () => { menuAction(el.dataset.act); if (!el.dataset.wybor) document.getElementById('menu').style.display = 'none'; }; }); odswiezWybor();
   if (!navigator.xr) { note.textContent = window.isSecureContext ? 'Ta przeglądarka nie obsługuje WebXR — gra na komputerze.' : 'WebXR wymaga HTTPS.'; b.disabled = true; return; }
   const vr = await navigator.xr.isSessionSupported('immersive-vr').catch(() => false);
   b.disabled = !vr; if (!vr) note.textContent = 'Brak gogli VR — gra na komputerze (mysz + klawiatura).';
 })();
 camera.position.set(0, EYE_T - FLOOR, 0);
 
-window.__trench = { lod, renderer, startClimb, deskClimb, tryMove, smoke, art, artToggle, artFire, callWave, pullToHand, deskPull, redDot, vm, set ads(v) { ads = v; }, simStep, map, troops, items, guns, P, state, startGame, nextWave, camera, rig, scene, THREE, hands, fireWeapon, fireHeld, shootRay, weapons, makeWeapon, toHand, toWorld, toSlot, grab, release, triggerDown, shells, updateHands, updateScope, ars, look, keys, updateDesktop, menuAction, get desk() { return desk; }, set desk(v) { desk = v; }, deskReload, deskInteract, deskThrow, set mounted(v) { mounted = v; }, get mounted() { return mounted; } };
+window.__trench = { lod, renderer, startClimb, deskClimb, tryMove, smoke, art, artToggle, artFire, callWave, pullToHand, deskPull, redDot, vm, set ads(v) { ads = v; }, simStep, get map() { return map; }, get guns() { return guns; }, lensMat, scopeRT, scopeCam, wybor, ustawMape, desant, posilki, placeHead, luski, hurt, smoke2: smoke, audio, updateGuns, fx, troops, items, P, state, startGame, nextWave, camera, rig, scene, THREE, hands, fireWeapon, fireHeld, shootRay, weapons, makeWeapon, toHand, toWorld, toSlot, grab, release, triggerDown, shells, updateHands, updateScope, ars, look, keys, updateDesktop, menuAction, get desk() { return desk; }, set desk(v) { desk = v; }, deskReload, deskInteract, deskThrow, set mounted(v) { mounted = v; }, get mounted() { return mounted; } };
 void MAG;

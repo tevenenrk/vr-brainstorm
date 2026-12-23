@@ -44,6 +44,12 @@ export class TrenchAudio {
       // krótki sygnał radiowy
       radio: B(0.5, (t) => { const on = (t < 0.12) || (t > 0.2 && t < 0.32); return on ? (Math.sin(2 * Math.PI * 1050 * t) * 0.35 + (Math.random() - 0.5) * 0.08) : (Math.random() - 0.5) * 0.06 * Math.exp(-(t - 0.32) * 10); }),
       woosh: (() => { const n = noiseLP(2500); return B(0.35, (t) => n() * 2 * Math.sin(Math.PI * t / 0.35)); })(),
+      ckm: (() => { const n = noiseLP(2600), m = noiseLP(700); return B(1, (t) => { const ph = (t * 13) % 1; return Math.tanh((n() * 2.6 * Math.exp(-ph * 7) + m() * 2.4 * Math.exp(-ph * 3.5) + Math.sin(2 * Math.PI * 78 * t) * 0.35 * Math.exp(-ph * 4)) * 1.7) * 0.85; }); })(),
+      // łódź: terkot silnika wysokoprężnego i szum wody
+      silnik: (() => { const n = noiseLP(500), w = noiseLP(1500); return B(2, (t) => { const ph = (t * 21) % 1; return (Math.sin(2 * Math.PI * 42 * t) * 0.4 + Math.sin(2 * Math.PI * 84 * t + 1) * 0.22 + n() * 2.2 * Math.exp(-ph * 5)) * (0.85 + 0.15 * Math.sin(2 * Math.PI * 3 * t)) * 0.6 + w() * 0.35; }); })(),
+      rampa: (() => { const n = noiseLP(2500); return B(1.3, (t) => { const k = (u) => (u > 0 ? (Math.sin(2 * Math.PI * 310 * u) * 0.5 + Math.sin(2 * Math.PI * 523 * u) * 0.35 + Math.sin(2 * Math.PI * 95 * u) * 0.8) * Math.exp(-u * 9) + n() * 1.4 * Math.exp(-u * 16) : 0); return Math.tanh(k(t) * 1.3 + k(t - 0.16) * 0.5) * 0.8; }); })(),
+      plusk: (() => { const n = noiseLP(1700), m = noiseLP(500); return B(1.6, (t) => (n() * 1.3 * Math.exp(-t * 4) + m() * 2.4 * Math.exp(-t * 2.2)) * Math.min(1, t * 60)); })(),
+      morze: (() => { const n = noiseLP(900), m = noiseLP(260); return B(10, (t) => { const f = 0.5 - 0.5 * Math.cos(2 * Math.PI * t / 5), g = 0.5 - 0.5 * Math.cos(2 * Math.PI * t / 10 + 1.3); return (n() * (0.25 + f * f * 0.9) + m() * (0.5 + g)) * 0.9 * Math.min(1, t * 2, (10 - t) * 2); }); })(),
       heart: B(1, (t) => { const k = (u) => (u > 0 ? Math.sin(2 * Math.PI * 50 * u) * Math.exp(-u * 22) : 0); return k(t) + k(t - 0.22) * 0.7; }),
     };
     this.pool = [];
@@ -65,6 +71,13 @@ export class TrenchAudio {
     a.setBuffer(this.buffers[name]); a.setVolume(vol); a.setRefDistance(ref); a.playbackRate = rate * (0.94 + Math.random() * 0.12);
     a.position.copy(pos); a.updateMatrixWorld(); a.play();
   }
+  // krzyki rannych z nagrań (assets/okopy — 0 A.D., Wildfire Games, CC BY-SA 3.0); wczytywane dopiero po starcie gry
+  wczytajGlosy() { if (this.glosy) return; this.glosy = {}; const U = './assets/okopy/glosy'; Promise.all([fetch(U + '.json').then((r) => r.json()), fetch(U + '.ogg').then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b))]).then(([spis, buf]) => { this.glosy = { spis, buf }; }).catch((e) => console.warn('Brak nagrań głosów', e)); }
+  glos(grupa, pos, vol = 1, rate = 1) {
+    const L = this.glosy?.spis?.[grupa]; if (!this.ok || !L) return; const [od, dl] = L[(Math.random() * L.length) | 0], a = this.pool[this.next]; this.next = (this.next + 1) % this.pool.length; if (a.isPlaying) a.stop();
+    a.setBuffer(this.glosy.buf); a.offset = od; a.duration = dl; a.setVolume(vol); a.setRefDistance(4); a.playbackRate = rate * (0.92 + Math.random() * 0.16); a.position.copy(pos); a.updateMatrixWorld(); a.play(); a.offset = 0; a.duration = undefined;
+  }
+  usunPetle(przed) { for (const k of Object.keys(this.loops)) if (k.startsWith(przed)) { const a = this.loops[k]; if (a.isPlaying) a.stop(); a.removeFromParent(); a.disconnect?.(); delete this.loops[k]; } }
   // bez przestrzeni (w głowie gracza)
   ui(name, vol = 1, rate = 1) {
     if (!this.ok) return;
@@ -73,10 +86,10 @@ export class TrenchAudio {
     a.setBuffer(this.buffers[name]); a.setVolume(vol); a.playbackRate = rate; a.play();
   }
   // pętle (minigun, wiatr, serce)
-  loop(key, name, obj, vol) {
+  loop(key, name, obj, vol, ref = 3) {
     if (!this.ok) return;
     let a = this.loops[key];
-    if (!a) { a = this.loops[key] = obj ? new THREE.PositionalAudio(this.listener) : new THREE.Audio(this.listener); if (obj) { a.setRefDistance(3); obj.add(a); } a.setBuffer(this.buffers[name]); a.setLoop(true); }
+    if (!a) { a = this.loops[key] = obj ? new THREE.PositionalAudio(this.listener) : new THREE.Audio(this.listener); if (obj) { a.setRefDistance(ref); obj.add(a); } a.setBuffer(this.buffers[name]); a.setLoop(true); }
     a.setVolume(vol);
     if (vol > 0.001 && !a.isPlaying) a.play();
     if (vol <= 0.001 && a.isPlaying) a.pause();

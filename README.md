@@ -480,6 +480,23 @@ Potem otwórz na Queście `http://localhost:8000` (localhost traktowany jest jak
 
 ## Tryb: Obrona okopów
 
+**Dwie mapy** (menu albo panel startowy: „Mapa”): **Okopy** (ziemia niczyja) i **Plaża (desant)** — piasek z zaporami, wał
+z kamieni, skarpa z drutem i jarami, a na górze te same okopy z dwoma betonowymi bunkrami i ciężkimi karabinami maszynowymi.
+Morze, okręty na horyzoncie, moździerze bijące w plażę. Atakujący przypływają **łodziami desantowymi**: łódź dobija do brzegu,
+opuszcza rampę, żołnierze wybiegają rzędami, a pusta łódź wraca. Dwa trafienia granatnikiem lub artylerią zatapiają łódź.
+
+**Dwie strony** („Strona”): **obrońcy** odpierają fale (opis niżej), a **atakujący** mają zdobyć okopy. Gracz biegnie z oddziałem
+albo płynie w łodzi i wybiega po opuszczeniu rampy. Posiłki przybywają co ok. 30 s, dopóki ich starcza; po śmierci wraca się
+z następną grupą. Linia jest zdobyta, gdy nie ma już obrońców ani odwodów — następna jest mocniej obsadzona.
+Zmiana mapy i strony w trakcie gry działa po „Od nowa”. Adres z `?mapa=plaza&strona=atak` ustawia wybór od razu.
+
+**Nieśmiertelność** — przełącznik w menu, działa natychmiast: trafienia czuć, ale nie odbierają zdrowia. Wybory są pamiętane.
+
+**Modele broni** (`src/trench/bron.js`) mają pracujący zamek, wyrzucane łuski i prostszą wersję z daleka. Krzyki rannych pochodzą
+z gry 0 A.D. (Wildfire Games, CC BY-SA 3.0; `assets/okopy/LICENCJA.txt`).
+
+### Obrona
+
 Widok 1:1 (VR albo komputer). Stoisz w linii okopów z drużyną 8 obrońców. Z mgły po drugiej stronie ziemi niczyjej
 (ok. 130–150 m, leje po pociskach, dwa pasy drutu kolczastego z przejściami) nadciągają **fale** wroga: biegną
 skokami, przyklękają za osłoną i strzelają, a z bliska rzucają granaty. Każda fala jest większa (8 + 5 × numer fali).
@@ -880,7 +897,7 @@ Kostucha po angielsku mówi „It is time” (`assets/reaper/its_time.mp3`, synt
 - `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, sieć korytarzy i pomieszczeń z siatki 1 m, centrum dowodzenia, miejsca wbicia łodzi, nawigacja po grafie), `src/space/pods.js` (łódź desantowa: kadłub z odnóżami, kabina, siedzący żołnierze), `src/space/troops.js` (żołnierze, oddział, desant, miecze świetlne, posiłki, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/saber.js` (miecz świetlny), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/packAssets.js` (modele z paczki ASSETY_VR: flota w tle, meteory, pistolet, pełne postacie najbliższych żołnierzy z samoograniczaniem), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
 - `src/clay/clay.js` (pole gęstości, wgniatanie, wyciąganie z szyjką, wygładzanie, malowanie, siatka „surface nets”), `src/clay/main.js`: tryb Plastelina.
 - `src/character/skin.js` (postać GLB z takielunkiem sterowana szkieletem `Rig` przez `retarget.js` z paczki, ruchy ProcAnim przeniesione na `Rig`), `assety-vr/` (z paczki ASSETY_VR, skopiowane `pobierz.mjs`: 9 postaci, miniatury, `katalog.json`, biblioteka `procanim/` bez zmian), `src/character/rig.js` (szkielet humanoida i manekin), `src/character/motion.js` (chód i postawa proceduralna, BVH/JSON/CSV, przenoszenie ruchu, klipy), `src/character/main.js`: tryb Postać.
-- `src/trench/world.js`, `src/trench/soldiers.js`, `src/trench/gear.js`, `src/trench/smoke.js` (zasłony dymne), `src/trench/audio.js`, `src/trench/main.js`: tryb Obrona okopów.
+- `src/trench/world.js`, `src/trench/plaza.js` (mapa plaży i łodzie desantowe), `src/trench/soldiers.js`, `src/trench/bron.js` (modele broni), `src/trench/gear.js`, `src/trench/smoke.js` (zasłony dymne), `src/trench/audio.js`, `src/trench/main.js`: tryb Obrona okopów.
   - Mapa okopów na siatce 1 m (stanowiska, łączniki, ziemianka), teren z lejami i drutem, linia wzroku i A*.
   - Żołnierze z części instancjonowanych, AI natarcia, walki w okopie i zaopatrzenia.
   - Broń, magazynki, granaty z fizyką, miniguny z przegrzewaniem, efekty.
