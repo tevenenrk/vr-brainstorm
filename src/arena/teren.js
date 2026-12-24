@@ -27,10 +27,11 @@ export class Teren {
   }
   sufit(x, y, z, r = 0.16) { let w = 50; for (const [ox, oz] of ROGI) for (const i of this.siec.w(x + ox * r, z + oz * r)) { const k = this.K[i]; if (k.y0 >= y && k.y0 < w && x + r > k.x0 && x - r < k.x1 && z + r > k.z0 && z - r < k.z1) w = k.y0; } return w; }
   // promień: { t, nx, ny, nz, k } albo null (obiekt wspólny — skopiuj, jeśli ma przetrwać)
+  // klocki „przestrzal” (barierki) zatrzymują chodzących, ale nie kule i wzrok
   promien(o, d, max = 200) {
     const R = this.siec.r, zn = ++this.nrZ, ix = 1 / (d.x || 1e-9), iy = 1 / (d.y || 1e-9), iz = 1 / (d.z || 1e-9), T = this.tr; let best = max, os = 0, hit = null, i = Math.floor(o.x / R), j = Math.floor(o.z / R); const si = d.x > 0 ? 1 : -1, sj = d.z > 0 ? 1 : -1; let tx = ((i + (si > 0 ? 1 : 0)) * R - o.x) * ix, tz = ((j + (sj > 0 ? 1 : 0)) * R - o.z) * iz; const ex = Math.abs(R * ix), ez = Math.abs(R * iz); let t = 0;
     while (t < best) {
-      for (const n of this.siec.w((i + 0.5) * R, (j + 0.5) * R)) { if (this.znak[n] === zn) continue; this.znak[n] = zn; const k = this.K[n]; let a = (k.x0 - o.x) * ix, b = (k.x1 - o.x) * ix; if (a > b) { const q = a; a = b; b = q; } let c = (k.y0 - o.y) * iy, e = (k.y1 - o.y) * iy; if (c > e) { const q = c; c = e; e = q; } let f = (k.z0 - o.z) * iz, g = (k.z1 - o.z) * iz; if (f > g) { const q = f; f = g; g = q; } const t0 = Math.max(a, c, f), t1 = Math.min(b, e, g); if (t0 > t1 || t0 <= 1e-4 || t0 >= best) continue; best = t0; hit = k; os = t0 === a ? 0 : t0 === c ? 1 : 2; }
+      for (const n of this.siec.w((i + 0.5) * R, (j + 0.5) * R)) { if (this.znak[n] === zn) continue; this.znak[n] = zn; const k = this.K[n]; if (k.przestrzal) continue; let a = (k.x0 - o.x) * ix, b = (k.x1 - o.x) * ix; if (a > b) { const q = a; a = b; b = q; } let c = (k.y0 - o.y) * iy, e = (k.y1 - o.y) * iy; if (c > e) { const q = c; c = e; e = q; } let f = (k.z0 - o.z) * iz, g = (k.z1 - o.z) * iz; if (f > g) { const q = f; f = g; g = q; } const t0 = Math.max(a, c, f), t1 = Math.min(b, e, g); if (t0 > t1 || t0 <= 1e-4 || t0 >= best) continue; best = t0; hit = k; os = t0 === a ? 0 : t0 === c ? 1 : 2; }
       if (tx < tz) { t = tx; tx += ex; i += si; } else { t = tz; tz += ez; j += sj; } if (Math.abs(i) > 60 || Math.abs(j) > 60) break;
     }
     if (!hit) return null; T.t = best; T.k = hit; T.nx = os === 0 ? -Math.sign(d.x) : 0; T.ny = os === 1 ? -Math.sign(d.y) : 0; T.nz = os === 2 ? -Math.sign(d.z) : 0; return T;

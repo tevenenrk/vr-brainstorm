@@ -5,7 +5,7 @@ import sys, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 S = 768
 R = np.random.default_rng(7)
-WARSTWY = ['tynk', 'tynk_odpadl', 'cegla', 'beton', 'piach', 'bruk', 'asfalt', 'blacha', 'deski', 'skrzynia', 'dachowka', 'kafle', 'stal', 'worek', 'okno', 'drzwi', 'brama', 'okno_noc']
+WARSTWY = ['tynk', 'tynk_odpadl', 'cegla', 'beton', 'piach', 'bruk', 'asfalt', 'blacha', 'deski', 'skrzynia', 'dachowka', 'kafle', 'stal', 'worek', 'okno', 'drzwi', 'brama', 'okno_noc', 'witryna']
 Y, X = np.mgrid[0:S, 0:S] / S
 FY = np.fft.fftfreq(S)[:, None] * S; FX = np.fft.fftfreq(S)[None, :] * S
 
@@ -70,7 +70,7 @@ def asfalt():
     return c * (relief(h, .13) * (1 - .55 * p))[..., None]
 def blacha():      # blacha falista kontenera: 8 fal, trapezowe
     u = (X * 8) % 1; h = sm(.06, .2, u) - sm(.56, .7, u); g = np.roll(h, -1, 1) - np.roll(h, 1, 1); c = jedn('dedede') * (1 + .035 * szum(2.2, 2, 60))[..., None]; c = c * (1 - np.clip(g * 11, -.32, .5) + (h - .5) * .12)[..., None]
-    r = szum(2.5, 2, 200); rdza = sm(1.45, 2.1, r + zacieki(26, 1.4)); c = mix(c, jedn('7b4326') * (.85 + .2 * szum(1.4, 20, 380))[..., None], rdza * .85); c = mix(c, jedn('6e6a66'), sm(1.9, 2.2, szum(1.6, 14, 380)) * .55); return c * (1 - zacieki(18, .2))[..., None]
+    r = szum(2.5, 2, 200); rdza = sm(1.9, 3.1, r + zacieki(26, 1.4)); c = mix(c, jedn('8a5a3c') * (.85 + .2 * szum(1.4, 20, 380))[..., None], rdza * .6); c = mix(c, jedn('6e6a66'), sm(1.9, 2.2, szum(1.6, 14, 380)) * .55); return c * (1 - zacieki(18, .2))[..., None]
 def deski(n=6, kol1='a98258', kol2='7d5a3a', poziom=False):
     x, y = (Y, X) if poziom else (X, Y); u = x * n; i = np.floor(u).astype(int) % n; los = R.random(n); s = szum(1.8, 3, 384, ay=.09 if poziom else 1, ax=1 if poziom else .09); s2 = szum(2.0, 8, 384, ay=.05 if poziom else 1, ax=1 if poziom else .05)
     d = np.minimum(u % 1, 1 - u % 1); e = sm(.015, .045, d); st = R.random(n); dy = np.abs((y - st[i] + .5) % 1 - .5); e = np.minimum(e, sm(.0015, .004, dy)); c = mix(jedn(kol1), jedn(kol2), np.clip(.45 + s * .24 + (los[i] - .5) * .7, 0, 1)); c = mix(c, jedn('4b3422'), sm(1.2, 2.4, s2) * .6)
@@ -105,6 +105,16 @@ def okno(noc=False):
     o = np.where(szyba[..., None], g, o); k = np.minimum(np.abs(X - .5), np.minimum(np.abs(X - sx0), np.abs(X - sx1))); ky = np.minimum(np.abs(Y - .06), np.minimum(np.abs(Y - .94), np.minimum(np.abs(Y - .36), np.abs(Y - .66)))); listwa = ((k < .017) | (ky < .013)) & (X > sx0 - .017) & (X < sx1 + .017); o = np.where(listwa[..., None], jedn('d6d0c0') * (.92 + .04 * szum(1.6, 20, 380))[..., None], o)
     bok = (X < sx0 - .02) | (X > sx1 + .02); xx = np.where(X < .5, X / (sx0 - .02), (1 - X) / (sx0 - .02)); w = (xx > .12) & (xx < .88) & (Y > .08) & (Y < .92) & ~((Y > .48) & (Y < .52)); f = (Y * 30) % 1; z = jedn('7d9a92') * (.62 + .5 * f - .5 * sm(.86, 1, f))[..., None]; rama = jedn('86a49b') * (.95 + .05 * szum(1.7, 10, 380))[..., None]; z = np.where(w[..., None], z, rama); z = mix(z, jedn('b5a888'), sm(1.5, 2.1, szum(1.8, 12, 380)) * .7); o = np.where(bok[..., None], z, o)
     cien = np.exp(-(Y / .02) ** 2) * .5; h = listwa * 3. + bok * 2.; return o * (relief(h, .07) * (1 - cien))[..., None]
+def witryna():      # oświetlone wnętrze sklepu za szybą: półki, towar, lampy
+    o = mix(jedn('f2d9ac'), jedn('9a6a40'), np.clip(np.hypot((X - .5) * .8, Y - .12) * 1.25, 0, 1)); Rw = np.random.default_rng(3); pal = ['c8503c', '3f7f8c', 'd9a63a', '5e8a4a', 'e8dcc0', '7a4a78', '3a5a94', 'b8743a']
+    for k, y in enumerate((.34, .54, .74)):
+        x = .05
+        while x < .93:
+            w = Rw.uniform(.022, .06); h = Rw.uniform(.06, .135); m = (X > x) & (X < x + w) & (Y < y) & (Y > y - h); f = (X - x) / w; c = jedn(pal[Rw.integers(8)]) * (1.1 - 1.1 * np.abs(f - .38))[..., None]; e = (Y > y - h * .62) & (Y < y - h * .3); c = np.where(e[..., None], mix(c, jedn('f4ecd8'), np.full((S, S), .6)), c); o = np.where(m[..., None], c, o); x += w + Rw.uniform(.004, .03) + (.08 if Rw.random() < .12 else 0)
+        o = np.where(((Y >= y) & (Y < y + .016))[..., None], jedn('6d4a30'), o); o *= (1 - .45 * np.exp(-((Y - y - .016) / .03) ** 2) * (Y >= y + .016))[..., None]
+    o = np.where((Y > .84)[..., None], jedn('70482c') * (1.1 - .5 * (Y - .84) / .16)[..., None], o)
+    for x in (.2, .5, .8): d = np.hypot(X - x, (Y - .1) * 1.1); o = mix(o, jedn('fff6de'), np.exp(-(d / .06) ** 2)); o = np.where(((np.abs(X - x) < .003) & (Y < .07))[..., None], jedn('3a2c22'), o)
+    ref = np.clip(1 - np.abs(X + Y * .5 - .62) / .1, 0, 1) * .1 + np.clip(1 - np.abs(X + Y * .5 - .95) / .05, 0, 1) * .07; o = mix(o, jedn('dfe8f0'), ref); r = np.minimum(np.minimum(X, 1 - X), np.minimum(Y, 1 - Y)); return np.where((r < .022)[..., None], jedn('2c2a2c'), o)
 def drzwi():
     c = deski(5, '7e5636', '5b3a22'); o = c.copy()
     for y0, y1 in ((.06, .42), (.5, .94)):
@@ -113,6 +123,6 @@ def drzwi():
 def brama():
     f = (Y * 18) % 1; c = jedn('cfd2d2') * (.72 + .34 * np.sin(f * np.pi) - .5 * np.exp(-((f - .97) / .04) ** 2))[..., None]; c = mix(c, jedn('774527'), sm(1.5, 2.3, szum(2.3, 2, 200) + sm(.7, 1, Y) * .9) * .8); c *= (1 - zacieki(14, .25))[..., None]; r = np.minimum(X, 1 - X); return np.where((r < .03)[..., None], jedn('77797a'), c) * (1 - .4 * np.exp(-((r - .034) / .008) ** 2))[..., None]
 
-F = {'tynk': tynk, 'tynk_odpadl': tynk_odpadl, 'cegla': lambda: cegla()[0], 'beton': beton, 'piach': piach, 'bruk': bruk, 'asfalt': asfalt, 'blacha': blacha, 'deski': deski, 'skrzynia': skrzynia, 'dachowka': dachowka, 'kafle': kafle, 'stal': stal, 'worek': worek, 'okno': okno, 'drzwi': drzwi, 'brama': brama, 'okno_noc': lambda: okno(True)}
+F = {'tynk': tynk, 'tynk_odpadl': tynk_odpadl, 'cegla': lambda: cegla()[0], 'beton': beton, 'piach': piach, 'bruk': bruk, 'asfalt': asfalt, 'blacha': blacha, 'deski': deski, 'skrzynia': skrzynia, 'dachowka': dachowka, 'kafle': kafle, 'stal': stal, 'worek': worek, 'okno': okno, 'drzwi': drzwi, 'brama': brama, 'okno_noc': lambda: okno(True), 'witryna': witryna}
 if __name__ == '__main__':
     L = [np.clip(F[n](), 0, 1) for n in WARSTWY]; print({n: [round(float(v), 3) for v in (a ** 2.2).mean((0, 1))] for n, a in zip(WARSTWY, L)}); out = np.concatenate(L); im = Image.fromarray((out * 255 + .5).astype(np.uint8)); im.save(sys.argv[1] + '/tex.webp', quality=86, method=5); print(im.size)

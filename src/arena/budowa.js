@@ -2,7 +2,7 @@
 // które z wyprzedzeniem liczy światło (narzedzia/arena-swiatlo.mjs) — dlatego nie używa three.js.
 // Osie: x w prawo, y w górę, z do widza; wszystko w metrach.
 
-export const WARSTWY = ['tynk', 'tynk_odpadl', 'cegla', 'beton', 'piach', 'bruk', 'asfalt', 'blacha', 'deski', 'skrzynia', 'dachowka', 'kafle', 'stal', 'worek', 'okno', 'drzwi', 'brama', 'okno_noc'];
+export const WARSTWY = ['tynk', 'tynk_odpadl', 'cegla', 'beton', 'piach', 'bruk', 'asfalt', 'blacha', 'deski', 'skrzynia', 'dachowka', 'kafle', 'stal', 'worek', 'okno', 'drzwi', 'brama', 'okno_noc', 'witryna'];
 export const NR = Object.fromEntries(WARSTWY.map((n, i) => [n, i]));
 const SKALA = { tynk: 3, tynk_odpadl: 3.4, cegla: 2, beton: 3.2, piach: 5, bruk: 3, asfalt: 5, blacha: 2.4, deski: 1.6, dachowka: 2, kafle: 2.4, stal: 2, worek: 0.8 };      // ile metrów ma jeden kafelek; brak = obrazek na całą ściankę
 export const LM = 1024;      // szerokość mapy światła
