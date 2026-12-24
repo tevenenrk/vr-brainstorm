@@ -850,6 +850,18 @@ Technicznie: `src/lod.js` (wybór wersji, wczytywanie i zwalnianie), `src/modele
 `assety-vr/lod/` (lekkie wersje `.lod` i nagrane ruchy tłumu `.ruch`, animowane na karcie graficznej).
 Narzędzia: `narzedzia/lod-buduj.mjs` (robi lekkie wersje), `narzedzia/lod-ruchy.cjs` (nagrywa ruchy).
 
+## Płynność i pamięć
+
+- Drzewa, teren, ludziki i stół pinów mają kilka wersji: im dalej, tym prostsza. Cienie też liczą się z prostszych kształtów.
+  W porównaniu z wersją `cfb4004` gogle rysują 2–4 razy mniej trójkątów w artylerii, bitwie, flaku i na stole pinów.
+- Drobne części (działa, mosty, okna statków, drabinki) są sklejone w całość, więc karta dostaje o połowę mniej poleceń.
+- Materiały przygotowują się z wyprzedzeniem, a duże obrazki wczytują się po jednym, żeby gra nie przycinała na początku.
+- Nowa gra nie zostawia już w pamięci rzeczy z poprzedniej.
+- Artyleria, bitwa, flak i symulator bomby mają ten sam miękki dym i ogień co katastrofy. Gdy gogle nie nadążają, obłoków powstaje mniej.
+
+Technicznie: `src/usprawnienia.js` (`sklej` — łączenie części, `wyrzuc` — usuwanie ze zwolnieniem pamięci, `rozgrzej` — przygotowanie materiałów),
+`src/drzewa.js` (wersje drzew i cień terenu), `src/lod.js` (tłum). Usuwając coś ze sceny na stałe, użyj `wyrzuc`, nie samego `scene.remove`.
+
 ## Język: polski / English
 
 Przy pierwszym wejściu na dowolną stronę pojawia się wybór języka. Przeglądarka go pamięta we wszystkich trybach; zmienisz go
@@ -870,7 +882,9 @@ Kostucha po angielsku mówi „It is time” (`assets/reaper/its_time.mp3`, synt
 - `src/terrain.js`: generowanie terenu, wody, lasu i wiosek, przecięcie promienia z terenem, kratery i zniszczenia.
 - `src/artillery.js`: modele dział, rozwiązanie balistyczne (zadany kąt lufy), podgląd toru, obszar ostrzału, ogień ciągły i pociski.
 - `src/enemies.js`: fale piechoty i czołgów, marsz z omijaniem wody, atak na wioskę i obrażenia.
-- `src/effects.js`: wybuchy, dym, ogień, grzyb atomowy, fala uderzeniowa i dźwięk przestrzenny (generowany proceduralnie).
+- `src/effects.js`: wybuchy, źródła dymu i ognia, zasięg fali uderzeniowej i dźwięk przestrzenny (generowany proceduralnie).
+- `src/disasters/czastki.js`: miękkie obłoki dymu i ognia, gruz, grzyb atomowy i fala uderzeniowa (używane przez wszystkie makiety).
+- `src/usprawnienia.js`, `src/drzewa.js`: wspólne przyspieszenia (opis w „Płynność i pamięć”).
 - `src/table.js`: chwytanie, obracanie i skalowanie platformy jedną albo dwiema rękami.
 - `src/hud.js`: panel na nadgarstku i menu opcji.
 - `src/main.js`: scena, sesja XR, kontrolery, sterowanie na komputerze i pętla gry.
