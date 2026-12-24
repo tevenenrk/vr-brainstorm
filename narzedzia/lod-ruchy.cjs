@@ -5,6 +5,7 @@ const paczka = process.argv[2], wyb = process.argv.slice(3), repo = path.join(__
 const strona = `<!doctype html><script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
 <script type="module">
 import * as THREE from 'three'; import { createAssety } from '/__paczka/biblioteka/assety-vr.js';
+import { Rig } from '/src/character/rig.js'; import { newPose } from '/src/character/motion.js'; import { loadSkin } from '/src/character/skin.js'; import { RUCHY, celeRuchu, noweCele, pozaZCelow } from '/src/character/walka.js'; import { PALCE } from '/__paczka/biblioteka/procanim/gesty.js';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z), A=await createAssety('/__paczka/gotowe/');
 const swiat=(o)=>o.getWorldQuaternion(new THREE.Quaternion());
 function obroc(b, os, kat){ const q=new THREE.Quaternion().setFromAxisAngle(os,kat), w=swiat(b).premultiply(q); b.quaternion.copy(b.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(w)); b.updateMatrixWorld(true); }
@@ -50,7 +51,35 @@ async function zgony(nazwa, r, bron, lista){
   }
   r.sk=s0; r.ob=o0;
 }
+// ---------- walka: ruchy z src/character/walka.js przeniesione na szkielet postaci, broń ułożona w dłoniach ----------
+// karabin: od prawej dłoni do lewej; miecz: w prawej dłoni, kierunek z kanału „b”
+async function walka(nazwa, r, kosc0, bron, oburacz, lista){
+  const s0=r.sk, o0=r.ob, d0=r.dod; o0.updateMatrixWorld(true); const inv0=o0.matrixWorld.clone().invert(), poz=(b,inv)=>V().setFromMatrixPosition(b.matrixWorld).applyMatrix4(inv), obr=(b)=>b.getWorldQuaternion(new THREE.Quaternion());
+  const baza=(f,g)=>{ const z=f.clone().normalize(), x=new THREE.Vector3().crossVectors(g,z).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,new THREE.Vector3().crossVectors(z,x),z)); };
+  const DL=(k)=>V(0,1,0); // środek dłoni: 9 cm wzdłuż kości
+  let M0=null, G=null, gl=null, ll=null, F0=null; const dlon=(k,inv,S)=>k(S+'Hand').getWorldPosition(V()).add(V(0,0.09,0).applyQuaternion(k(S+'Hand').getWorldQuaternion(new THREE.Quaternion()))).applyMatrix4(inv);
+  if(bron){ M0=inv0.clone().multiply(bron.matrixWorld); const kp=kosc0('RightHand'), kl=kosc0('LeftHand'); G=dlon(kosc0,inv0,'Right'); if(oburacz) F0=baza(dlon(kosc0,inv0,'Left').sub(G),V(0,1,0)); else { const g=new THREE.Box3(); bron.traverse(m=>{ if(m.isMesh){ m.geometry.computeBoundingBox(); g.union(m.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().copy(bron.matrixWorld).invert().multiply(m.matrixWorld))); } }); const w=g.getSize(V()), c=g.getCenter(V()).applyMatrix4(M0); F0=c.sub(G).normalize(); } }
+  const rig=new Rig({height:1.75,shadows:false}), skin=await loadSkin(nazwa,rig), ob=skin.holder; r.ob=ob; r.sk=siatka(ob); if(r.sk.skeleton.bones.length!==s0.skeleton.bones.length||r.sk.skeleton.bones.some((b,i)=>b.name!==s0.skeleton.bones[i].name)) throw new Error('inny szkielet');
+  const kosc=(n)=>r.sk.skeleton.bones.find(b=>b.name.replace(/mixamorig:?/,'')===n), gn=new THREE.Group(); gn.matrixAutoUpdate=false; ob.add(gn);
+  const go=new THREE.Group(); go.matrixAutoUpdate=false; ob.add(go);
+  r.dod=d0.map(d=>d.nazwa==='ostrze'?{...d,obj:go}:d.obj===bron?{...d,obj:gn}:{...d,obj:d.kosc?kosc(d.kosc):gn});
+  const c=noweCele(), p=newPose(), sk=rig.scale||1;
+  for(const [n,id,N,od=0,doT=RUCHY[id].T,ukryj=[],petla=false] of lista){ r.klip(n,petla,N,(u)=>{ celeRuchu(id,od+(doT-od)*u,c); const q=(RUCHY[id].dz||0)*(od+(doT-od)*u)/RUCHY[id].T; c.h[2]-=q; c.fL[2]-=q; c.fR[2]-=q; pozaZCelow(c,p); rig.apply(p); rig.root.updateMatrixWorld(true); skin.update(PALCE.chwyt||PALCE.piesc,PALCE.chwyt||PALCE.piesc); ob.updateMatrixWorld(true); { const inv=ob.matrixWorld.clone().invert(), P=dlon(kosc,inv,'Right'); go.matrix.compose(P,new THREE.Quaternion().setFromUnitVectors(V(0,1,0),V(...c.b).normalize()),V(1,1,1)); go.updateMatrixWorld(true); }
+      if(bron){ const inv=ob.matrixWorld.clone().invert(), P=dlon(kosc,inv,'Right'), M=new THREE.Matrix4(); let q; if(oburacz&&id!=='rzut'){ q=baza(id==='przeladuj'?V(...c.b):dlon(kosc,inv,'Left').sub(P),V(0,1,0)).multiply(F0.clone().invert()); M.makeTranslation(P.x,P.y,P.z); } else if(id==='rzut'){ const L=dlon(kosc,inv,'Left'); q=baza(V(0.5,0.5,1),V(0,1,0)).multiply(F0.clone().invert()); const o=V(0,0,1).applyQuaternion(F0).multiplyScalar(0.3); M.makeTranslation(L.x,L.y,L.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-o.x,-o.y,-o.z)); q=null; } else { const kb=oburacz===null?P.clone().sub(kosc('RightForeArm').getWorldPosition(V()).applyMatrix4(inv)):V(...c.b); q=oburacz===null?baza(kb,V(0,1,0)).multiply(baza(F0,V(0,1,0)).invert()):new THREE.Quaternion().setFromUnitVectors(F0,kb.normalize()); M.makeTranslation(P.x,P.y,P.z); }
+        if(q) M.multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)); M.multiply(new THREE.Matrix4().makeTranslation(-G.x,-G.y,-G.z)).multiply(M0); gn.matrix.copy(M); gn.updateMatrixWorld(true); } },ukryj); r.klipy[n].sek=+(doT-od).toFixed(2); if(RUCHY[id].dz) r.klipy[n].dz=RUCHY[id].dz; if(RUCHY[id].cios) r.klipy[n].cios=RUCHY[id].cios.slice(0,2).map(x=>+((x-od)/(doT-od)).toFixed(3)); (window.opis??=[]).push(n+' biodra '+poz(kosc('Hips'),ob.matrixWorld.clone().invert()).y.toFixed(2)); }
+  r.sk=s0; r.ob=o0; r.dod=d0;
+}
 const ZGONY=[['zgon_tyl','tyl'],['zgon_przod','przod'],['zgon_bok','bok'],['zgon_kolana','kolana'],['zgon_osun','osun']];
+// żołnierze z bitwy kosmicznej: pistolet w dłoni albo miecz świetlny (staw „ostrze”: dłoń, oś Y wzdłuż ostrza)
+async function kosmiczny(nazwa){ const {p,r,licz,cykl,kosc}=await human(nazwa); const k=await p.wezDoReki('pistolet'); r.dodatek('bron',k); const prosto=(a)=>V(0,1.42+Math.tan(a)*20,20), nisko=V(-0.2,0.3,2.4), B=['bron'];
+  licz(1); const os=new THREE.Group(); p.obiekt.updateMatrixWorld(true); const h=kosc('RightHand'); h.add(os); { const hq=h.getWorldQuaternion(new THREE.Quaternion()), sk=h.getWorldScale(V()).x; os.position.set(0,0.09/sk,0); os.quaternion.copy(hq.invert().multiply(new THREE.Quaternion().setFromUnitVectors(V(0,1,0),V(0.1,0.75,0.6).normalize()))); } r.dodatek('ostrze',os,{czysta:1});
+  r.klip('stoj',false,1,()=>{}); for(const [n,v] of [['idz',1.35],['biegnij',3.7]]){ p.predkosc(v); licz(1.5); r.klip(n,true,14,cykl(v)); } r.klip('s_biegnij',true,14,cykl(3.7),B);
+  p.stoj(); licz(1.5,()=>p.celuj(prosto(0))); r.klip('celuj',false,3,(t)=>{ const a=(t-0.5)*0.6; licz(1,()=>p.celuj(prosto(a))); });
+  for(const [n,v] of [['c_idz_0',1.6],['c_biegnij_0',3.4]]){ p.predkosc(v); licz(1.5,()=>p.celuj(prosto(0))); r.klip(n,true,12,(f)=>{ p.celuj(prosto(0)); cykl(v)(f); }); }
+  p.stoj(); licz(2,()=>p.celuj(prosto(0))); await zgony(nazwa,r,k,ZGONY);
+  await walka(nazwa,r,kosc,k,null,[['lokiec','lokiec',11],['prosty','prosty_l',9],['kop','kop_przod',13],['okrezne','okrezne',15],['traf_glowa','traf_glowa_l',8,0,0.6],['traf_brzuch','traf_brzuch',9,0,0.8],['zatocz','zatocz',14]]);
+  await walka(nazwa,r,kosc,k,false,[['garda','garda_m',8,0,1,B,true],['c_gora','ciecie_gora',14,0,1.05,B],['c_bok','ciecie_bok',13,0,1,B],['c_lewe','ciecie_lewe',13,0,1,B],['c_blok','blok_m',10,0,0.8,B],['s_traf','zatocz_m',14,0,1.25,B]]);
+  return r.wynik('stoj'); }
 const R={
  async zolnierz(){ const {p,r,D,licz,cykl,kosc}=await human('zolnierz'); const k=await p.wezDoReki('karabin'); r.dodatek('bron',k); const nisko=V(-0.35,0.35,2.6), prosto=(a)=>V(0,1.42+Math.tan(a)*20,20);
   p.celuj(nisko); licz(1.5,()=>p.celuj(nisko)); r.klip('stoj',false,1,()=>{});
@@ -58,13 +87,24 @@ const R={
   p.stoj(); licz(1.5,()=>p.celuj(prosto(0)));
   r.klip('celuj',false,5,(t)=>{ const a=(t-0.5)*1.0; licz(1.2,()=>p.celuj(prosto(a))); });
   licz(1,()=>p.celuj(prosto(0))); { const zap=[]; const od=r.kl.length; p.kleknij(); const h=[]; for(let i=0;i<150;i++){ p.celuj(prosto(0)); p.update(1/60); r.klatka(); h.push(kosc('Hips').getWorldPosition(V()).y); } const all=r.kl.splice(od), a=h[0], b=h[h.length-1]; for(let j=0;j<5;j++){ const c=a+(b-a)*j/4; let q=0,bd=9; h.forEach((y,i)=>{ if(Math.abs(y-c)<bd-1e-4){bd=Math.abs(y-c);q=i;} }); r.kl.push(all[j===4?all.length-1:q]); } r.klipy.klek={od,n:5,petla:false}; }
-  p.wstan(); p.przestan(); licz(3); r.klip('lezy',false,1,()=>{},['bron']); await zgony('zolnierz',r,k,ZGONY); return r.wynik('stoj'); },
+  p.wstan(); p.przestan(); licz(3); r.klip('lezy',false,1,()=>{},['bron']); await zgony('zolnierz',r,k,ZGONY);
+  p.obiekt.updateMatrixWorld(true); licz(2.5,()=>p.celuj(prosto(0)));
+  // bieg i chód z bronią przy oku, nogi skręcone względem celu (strafe): kręgosłup skręca się o tyle, ile trzeba
+  const kr=['Spine','Spine1','Spine2'].map(kosc), osY=V(0,1,0); window.kat=[];
+  for(const [n,v] of [['c_idz',1.6],['c_biegnij',3.7]]){ p.predkosc(v); licz(1.5,()=>p.celuj(prosto(0))); for(const [s,a] of [['l90',1.4],['l45',0.785],['0',0],['p45',-0.785],['p90',-1.4]]) r.klip(n+'_'+s,true,12,(f)=>{ p.celuj(prosto(0)); cykl(v)(f); p.obiekt.updateMatrixWorld(true); if(a) for(const b of kr) obroc(b,osY,a/3); }); }
+  p.stoj(); licz(2.5,()=>p.celuj(prosto(0)));
+  await walka('zolnierz',r,kosc,k,true,[['kolba','kolba',13],['pchniecie','pchniecie',14],['kop','kop_b',14],['traf_glowa','traf_glowa_b',8,0,0.6],['traf_brzuch','traf_brzuch_b',9,0,0.8],['zatocz','zatocz_b',14],['przeladuj','przeladuj',20],['rzut','rzut',13]]);
+  return r.wynik('stoj'); },
+ straznik_kosmiczny:()=>kosmiczny('straznik_kosmiczny'), kosmita:()=>kosmiczny('kosmita'),
  async cywil(){ const {p,r,licz,cykl}=await human('cywil'); licz(1); r.klip('stoj',false,1,()=>{}); for(const [n,v] of [['idz',1.35],['biegnij',4]]){ p.predkosc(v); licz(1.5); r.klip(n,true,16,cykl(v)); } p.stoj(); licz(1); p.gest('radosc'); licz(0.4); r.klip('rece',true,10,()=>licz(0.12)); return r.wynik('stoj'); },
- async rycerz_z_peleryna(){ const {p,r,D,licz,cykl,kosc}=await human('rycerz_z_peleryna'); const m=await p.wezDoReki('miecz_dwureczny'); r.dodatek('miecz',m); r.dodatek('przedramie',kosc('LeftForeArm'),{czysta:1,prosto:1}); r.dodatek('dlonP',m.parent,{czysta:1,prosto:1});
+ async rycerz_z_peleryna(){ const {p,r,D,licz,cykl,kosc}=await human('rycerz_z_peleryna'); const m=await p.wezDoReki('miecz_dwureczny'); r.dodatek('miecz',m); r.dodatek('przedramie',kosc('LeftForeArm'),{czysta:1,prosto:1,kosc:'LeftForeArm'}); r.dodatek('dlonP',m.parent,{czysta:1,prosto:1,kosc:'RightHand'});
   p.gest('miecz_gotowy'); licz(1.2); r.klip('stoj',false,1,()=>{});
   for(const [n,v] of [['idz',1.35],['biegnij',3.6]]){ p.predkosc(v); licz(1.5); r.klip(n,true,14,cykl(v)); }
   p.stoj(); licz(1.2); await zgony('rycerz_z_peleryna',r,m,ZGONY); p.gest('ciecie'); licz(0.35); r.klip('atak',false,12,()=>licz(0.1));
-  licz(2); p.przestan(); licz(1.2); const b=['miecz']; r.klip('w_stoj',false,1,()=>{},b); for(const [n,v] of [['w_idz',1.35],['w_biegnij',3.6]]){ p.predkosc(v); licz(1.5); r.klip(n,true,14,cykl(v),b); }
+  licz(2); p.gest('miecz_gotowy'); licz(1.2);
+  const MW=[['garda','garda_m',8,0,1,[],true],['c_gora','ciecie_gora',14],['c_bok','ciecie_bok',13],['c_lewe','ciecie_lewe',13],['c_pchn','pchniecie_m',13],['c_tarcza','uderz_tarcza',10],['c_blok','blok_m',10],['c_kop','kop_m',14],['traf_glowa','traf_glowa_m',8,0,0.6],['traf_brzuch','traf_brzuch_m',9,0,0.8],['zatocz','zatocz_m',14]];
+  await walka('rycerz_z_peleryna',r,kosc,m,false,MW); await walka('rycerz_z_peleryna',r,kosc,m,false,[['w_traf','traf_brzuch_m',8,0,0.8,['miecz']],['w_kop','kop_m',12,0,1.05,['miecz']]]);
+  p.przestan(); licz(1.2); const b=['miecz']; r.klip('w_stoj',false,1,()=>{},b); for(const [n,v] of [['w_idz',1.35],['w_biegnij',3.6]]){ p.predkosc(v); licz(1.5); r.klip(n,true,14,cykl(v),b); }
   p.stoj(); licz(1.2); p.gest('cios'); licz(0.25); r.klip('w_atak',false,8,()=>licz(0.09),b); licz(2);
   // jeździec: siad z nogami po bokach konia
   p.usiadz(); licz(4); p.gest('trzymaj'); licz(1); const os=V(0,0,1), osY=V(0,1,0); const L=kosc('LeftUpLeg'), P=kosc('RightUpLeg'), L2=kosc('LeftLeg'), P2=kosc('RightLeg'); obroc(L,osY,0.75); obroc(P,osY,-0.75); obroc(L,V(1,0,0),0.55); obroc(P,V(1,0,0),0.55); obroc(L2,V(1,0,0),0.1); obroc(P2,V(1,0,0),0.1);
@@ -74,7 +114,7 @@ const R={
   const chwyt=(kat,dz=0)=>{ p.obiekt.updateMatrixWorld(true); const d=V().setFromMatrixPosition(kosc('LeftHand').matrixWorld), W=new THREE.Matrix4().makeTranslation(d.x+0.03,d.y-0.05,d.z+dz).multiply(new THREE.Matrix4().makeRotationX(kat)).multiply(new THREE.Matrix4().makeRotationY(Math.PI/2)).multiply(new THREE.Matrix4().makeTranslation(0.175,-0.85,0));
     new THREE.Matrix4().copy(l.parent.matrixWorld).invert().multiply(W).decompose(l.position,l.quaternion,l.scale); };
   r.klip('stoj',false,1,()=>chwyt(1.15)); for(const [n,v] of [['idz',1.35],['biegnij',3.8]]){ p.predkosc(v); licz(1.5); { const cy=cykl(v); r.klip(n,true,14,(f)=>{ cy(f); chwyt(1.25); }); } }
-  p.stoj(); licz(1); const c=(a)=>V(0,1.42+Math.tan(a)*20,20); r.klip('atak',false,3,(t)=>{ const kat=0.1+t*0.5; licz(1.3,()=>p.procanim.aimAt(c(kat),'celuj_karabin',{hand:'R'})); chwyt(-kat,0.06); }); p.przestan(); licz(1.5); r.klip('lezy',false,1,()=>{},['luk']); chwyt(1.15); await zgony('rycerz_bez_helmu',r,l,ZGONY); return r.wynik('stoj'); },
+  p.stoj(); licz(1); const c=(a)=>V(0,1.42+Math.tan(a)*20,20); r.klip('atak',false,3,(t)=>{ const kat=0.1+t*0.5; licz(1.3,()=>p.procanim.aimAt(c(kat),'celuj_karabin',{hand:'R'})); chwyt(-kat,0.06); }); p.przestan(); licz(1.5); r.klip('lezy',false,1,()=>{},['luk']); chwyt(1.15); await zgony('rycerz_bez_helmu',r,l,ZGONY); await walka('rycerz_bez_helmu',r,kosc,null,false,[['piesci','kombi_p',12],['kop','kop_przod',12],['traf_glowa','traf_glowa_l',8,0,0.6],['traf_brzuch','traf_brzuch',9,0,0.8],['zatocz','zatocz',14]].map(x=>[x[0],x[1]==='kombi_p'?'prosty_p':x[1],x[2],x[3],x[4],['luk']])); return r.wynik('stoj'); },
  async kon_z_siodlem(){ const o=(await A.wczytaj('kon_z_siodlem')).obiekt, r=new Nagranie(o,1.87); r.siatka(siatka(o)); const B={}; r.sk.skeleton.bones.forEach(b=>B[b.name]=b); const rest=r.sk.skeleton.bones.map(b=>[b,b.quaternion.clone(),b.position.clone()]); const X=V(1,0,0), T=Math.PI*2; o.updateMatrixWorld(true);
   const k=(s)=>r.sk.skeleton.bones.find(b=>b.name===s||b.name===s.replace(/\\./g,'')); window.konB=r.sk.skeleton.bones.map(b=>[b.name,b.getWorldPosition(V()).toArray().map(x=>+x.toFixed(2)).join()]);
   const siodlo=new THREE.Group(); o.add(siodlo); r.dodatek('siodlo',siodlo,{czysta:1});
@@ -100,7 +140,7 @@ window.nagraj=(n)=>R[n](); window.lista=Object.keys(R); window.ok=true;
     const p = await b.newPage(); p.on('pageerror', (e) => console.log(n, 'ERR', e.message)); p.on('console', (m) => { if (m.type() === 'error') console.log(n, m.text()); });
     await p.route('**/__ruchy.html', (r) => r.fulfill({ contentType: 'text/html', body: strona }));
     await p.route('**/__paczka/**', (r) => { const f = path.join(paczka, decodeURIComponent(new URL(r.request().url()).pathname.replace('/__paczka/', ''))); r.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.js') ? 'text/javascript' : f.endsWith('.json') ? 'application/json' : 'application/octet-stream' }); });
-    await p.goto('http://localhost:8123/__ruchy.html'); await p.waitForFunction('window.ok', null, { timeout: 60000 });
+    await p.goto('http://localhost:8123/__ruchy.html'); await p.waitForFunction('window.ok', null, { timeout: 15000 });
     const w = await p.evaluate((n) => window.nagraj(n), n);
     let h = Buffer.from(JSON.stringify(w.h)); h = Buffer.concat([h, Buffer.alloc((4 - (h.length % 4)) % 4, 32)]); const l = Buffer.alloc(4); l.writeUInt32LE(h.length);
     const f = path.join(repo, 'assety-vr/lod', n + '.ruch'); fs.writeFileSync(f, Buffer.concat([l, h, Buffer.from(w.b, 'base64')]));

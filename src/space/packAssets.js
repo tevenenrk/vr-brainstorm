@@ -133,11 +133,11 @@ export class PackAssets {
     // zwolnij: za daleko, inny statek, żołnierz zniknął, przecięty mieczem, martwy od dawna
     for (const h of this.heroes.slice()) {
       const s = h.s;
-      if (!alive.has(s) || s.c !== P.c || s.cut || d2(s) > HERO_OUT * HERO_OUT || (!s.alive && s.deadT > 12)) this.release(h);
+      if (!alive.has(s) || s.c !== P.c || s.cut || s.ak && s.alive && troops.wl?.() || d2(s) > HERO_OUT * HERO_OUT || (!s.alive && s.deadT > 12)) this.release(h);
     }
     // przydziel wolne postacie najbliższym żywym żołnierzom z bronią
     const cand = [];
-    for (const s of troops.list) if (s.alive && !s.hero && s.c === P.c && !s.sb && s.role !== 'duelist' && !s.cut) { const d = d2(s); if (d < HERO_IN * HERO_IN) cand.push([d, s]); }
+    for (const s of troops.list) if (s.alive && !s.hero && s.c === P.c && !s.sb && !s.ak && s.role !== 'duelist' && !s.cut) { const d = d2(s); if (d < HERO_IN * HERO_IN) cand.push([d, s]); }
     cand.sort((a, b) => a[0] - b[0]);
     for (const [, s] of cand) {
       if (this.heroes.length >= this.heroMax) { // limit: zwolnij martwego, jeśli upadek już było widać

@@ -90,6 +90,18 @@ function weaponGeo(type) {
   return mergeGeometries(P).scale(K, K, K);
 }
 
+// tarcza rycerska: wygięta, zwężona u dołu, ze stalowym obrzeżem i jasnym krzyżem (kolor strony mnoży pole tarczy)
+function tarcza(K) {
+  const N = 6, M = 7, W = 0.3, P = [], C = [], I = [];
+  for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) {
+    const v = j / M, u = i / N * 2 - 1, w = W * (v < 0.4 ? 1 : Math.sqrt(Math.max(0.02, 1 - ((v - 0.4) / 0.6) ** 2.1))), z = u * w;
+    P.push(0.07 - 0.75 * z * z + (Math.abs(u) > 0.99 || !j ? 0.012 : 0), 0.4 - v * 0.84 - (j ? 0 : 0.03 * (1 - Math.abs(u))), z);
+    const brzeg = Math.abs(u) > 0.99 || j === 0 || j === M, krzyz = Math.abs(u) < 0.01 || j === 2; C.push(...(brzeg ? [0.62, 0.62, 0.62] : krzyz ? [1.5, 1.5, 1.4] : [0.78, 0.78, 0.78]));
+  }
+  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.scale(K, K, K); g.computeVertexNormals(); return g;
+}
+
 export class Army {
   constructor(field, parent, effects) {
     this.field = field; this.parent = parent; this.fx = effects;
@@ -277,7 +289,7 @@ export class Army {
   // ---------- żołnierze ----------
   soldierAI(s, dt) {
     const sq = s.sq, T = TYPES[s.type];
-    s.look -= dt; s.cd -= dt; s.anim = Math.max(0, s.anim - dt * 2.5);
+    s.look -= dt; s.cd -= dt; s.anim = Math.max(0, s.anim - dt * 2.5); if (s.ak && (s.ak.t += dt) >= s.ak.dl) s.ak = null;
     const o = sq.order;
     const engaged = o && o.type === 'attack' && !sq.routed;
     if (s.look <= 0) {
@@ -293,9 +305,9 @@ export class Army {
       if (d > T.reach * 0.85) { gx = t.x - (t.x - s.x) / d * T.reach * 0.7; gz = t.z - (t.z - s.z) / d * T.reach * 0.7; speed = T.run; }
       else { gx = s.x; gz = s.z; }
       if (d <= T.reach && s.cd <= 0) {
-        s.cd = T.cd * rnd(0.85, 1.2); s.anim = 1;
+        s.cd = T.cd * rnd(0.85, 1.2); s.anim = 1; this.cios(s);
         const charging = T.charge && s.momentum > 0.35, trafil = charging || Math.random() < 0.68;
-        this.onCios?.(s, t, trafil, charging);
+        this.onCios?.(s, t, trafil, charging); if (!trafil && t.type === 'sword' && !t.ak) t.ak = { k: 'c_blok', t: 0.05, dl: 0.75 };
         if (trafil) {
           let dmg = T.dmg * rnd(0.8, 1.2);
           if (T.firstStrike && t.type !== 'spear' && d > TYPES[t.type].reach) dmg *= T.firstStrike;
@@ -401,9 +413,16 @@ export class Army {
     return q.premultiply(this._q3.setFromUnitVectors(this._up, n).slerp(this._q4.identity(), 1 - a));
   }
 
+  // rodzaj ciosu z bliska: różne cięcia, pchnięcie, uderzenie tarczą, kopnięcie (ruchy z src/character/walka.js)
+  cios(s) {
+    if (TYPES[s.type].mount || s.type === 'bow' && !this.modele) return; const q = Math.random();
+    const k = s.type === 'sword' ? (q < 0.24 ? 'c_gora' : q < 0.44 ? 'c_bok' : q < 0.62 ? 'c_lewe' : q < 0.76 ? 'c_pchn' : q < 0.88 ? 'c_tarcza' : 'c_kop') : s.type === 'spear' ? (q < 0.82 ? 'w_atak' : 'w_kop') : q < 0.6 ? 'piesci' : 'kop';
+    s.ak = { k, t: 0.12, dl: k === 'w_atak' ? 0.6 : 0.85 };
+  }
   damage(t, dmg, from, rodzaj) {
     if (t.state !== 'alive') return;
     t.hp -= dmg;
+    if (t.hp > 0 && !TYPES[t.type].mount && !(t.ak && t.ak.t < 0.45) && dmg > 6) t.ak = t.type === 'spear' ? { k: 'w_traf', t: 0, dl: 0.7 } : { k: dmg > 45 ? 'zatocz' : Math.random() < 0.5 ? 'traf_glowa' : 'traf_brzuch', t: 0, dl: dmg > 45 ? 1.2 : 0.65 };
     if (from && from.isPlayer && t.side !== from.side && this.onPlayerDealt) this.onPlayerDealt(t, dmg, t.hp <= 0);
     if (t.isPlayer && this.onPlayerHit) this.onPlayerHit(dmg, from);
     if (t.hp <= 0) {
@@ -585,7 +604,7 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color()); m.castShadow = true; m.frustumCulled = false; m.count = 0;
       this.parent.add(m); return m;
     });
-    const shield = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.72, 0.56).scale(K, K, K), new THREE.MeshLambertMaterial({ color: 0xffffff }), CAP);
+    const shield = new THREE.InstancedMesh(tarcza(K), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), CAP);
     shield.instanceMatrix.setUsage(THREE.DynamicDrawUsage); shield.setColorAt(0, new THREE.Color()); shield.castShadow = true; shield.frustumCulled = false; shield.count = 0;
     this.parent.add(shield);
     this.knight = { sets: { hi: mk(hi), lo: mk(lo) }, hands: hi.hands, shield, buckets: new Array(hi.frames.length).fill(0), ns: 0 };
@@ -656,10 +675,12 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
     const mierzy = lk && !idzie && s.target && s.cd < 1.6;
     let klip = pf + 'stoj', t = 0;
     if (dead) klip = lk ? 'lezy' : 'w_stoj';
+    else if (s.ak && v < 1.6) { klip = s.ak.k; t = Math.min(1, s.ak.t / s.ak.dl); }
     else if (atak && !(lk && idzie)) { klip = pf + 'atak'; t = lk ? 0.35 : 1 - s.anim; }
     else if (mierzy) { klip = 'atak'; t = 0.35; }
     else if (idzie) { klip = pf + (bieg ? 'biegnij' : 'idz'); t = droga / (bieg ? 2.7 : 1.45) + (s.slot[0] + s.slot[1]) * 0.37; }
-    w.dodaj(m.elements, 0, c.r, c.g, c.b, klip, t); s._k = klip; s._t = t;
+    else if (s.type === 'sword' && s.target) { klip = 'garda'; t = s.phase * 0.02 + performance.now() / 1300 + s.slot[0] * 0.3; }
+    w.plynnie(s, m, c.r, c.g, c.b, klip, t, 1 / 60, 0.14);
     if (wl && !dead) {
       const bojowo = atak || bieg || !!s.target;      // włócznia do przodu w walce, w szyku i marszu oparta pionowo
       const D = w.staw('dlonP', klip, t, h).elements;

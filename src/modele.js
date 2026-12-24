@@ -62,6 +62,12 @@ export function modeleSredniowiecze(lod, { army, parent, K }) {
     kon: lod.warstwa({ ...w, barwa: 0.35, barwaD: 0.6, jasnosc: 1.3, jasnoscD: 2.2, model: 'kon_z_siodlem', ruch: 'kon_z_siodlem' }), biodra: [0, 0.567 - 1.33, -0.288 + 0.08],   // biodra jeźdźca względem siodła (siodło 1,33 m nad ziemią)
   };
 }
+// bitwa kosmiczna: żołnierze na pokładach; każda strona z pistoletem albo z mieczem świetlnym (ostrze rysuje gra)
+export function modeleKosmos(lod, { troops, scene }) {
+  const w = { rodzic: scene, dopasuj: dopasuj(1.04, Math.PI), cien: false, ciecie: true, maxPelnych: 0, maxBlisko: 12, odn: 0.2 }, P = [{ model: 'pistolet', staw: 'bron' }];
+  const A = { ...w, model: 'straznik_kosmiczny', ruch: 'straznik_kosmiczny', barwa: 0.3, barwaD: 0.6, jasnosc: 1.7, jasnoscD: 2.4 }, B = { ...w, model: 'kosmita', ruch: 'kosmita', barwa: 0.35, barwaD: 0.7, jasnosc: 2.4, jasnoscD: 3.4 };
+  troops.modele = { lod, w: [[lod.warstwa({ ...A, dodatki: P }), lod.warstwa(A)], [lod.warstwa({ ...B, dodatki: P }), lod.warstwa(B)]] };
+}
 export function modeleOkopy(lod, { troops, scene }) {
   const w = { ...ZOLNIERZ, rodzic: scene, dopasuj: dopasuj(1.02), jasnosc: 1.9, jasnoscD: 3, maxPelnych: 3, maxBlisko: 14 };
   troops.modele = { lod, w: [

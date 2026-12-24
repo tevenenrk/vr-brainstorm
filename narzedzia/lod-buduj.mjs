@@ -25,6 +25,7 @@ export const MODELE = {
   dom_czerwony_dach: { ...D, t1: 4000, t3: 220 }, dom_bajkowy: { ...D }, kosciol: { ...D },
   blok_ceglany: { ...D, t1: 3000, t2: 700, t3: 320 }, blok_z_balkonami: { ...D }, biurowiec: { ...D, t1: 1800, t2: 500, t3: 140 },
   radiowoz_policja: { ...D, t1: 4500, t3: 130 }, auto_rajdowe_zielone: { ...D, t1: 4500, t3: 130 }, auto_rajdowe_czerwone: { ...D, t1: 4500, t3: 130 }, auto_rumble: { ...D, t1: 4500, t3: 130 }, toyota_corolla: { ...D, t1: 4500, t3: 130 },
+  straznik_kosmiczny: { t1: 3800, t2: 900, t3: 260, tex: 1024 }, kosmita: { t1: 3800, t2: 900, t3: 260, tex: 1024 }, pistolet: { t1: 900, t2: 220, t3: 60, tex: 512 },
   zolnierz: { t1: 3800, t2: 900, t3: 260, tex: 1024 }, cywil: { t1: 3500, t2: 800, t3: 220, tex: 1024 },
   rycerz_z_peleryna: { t1: 3800, t2: 900, t3: 260, tex: 1024 }, rycerz_bez_helmu: { t1: 4000, t2: 900, t3: 240, tex: 1024 }, kon_z_siodlem: { t1: 4500, t2: 1100, t3: 340, tex: 1024 },
 };

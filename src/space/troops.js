@@ -16,9 +16,12 @@ const LOOK = [
 ];
 const DUEL = { armor: 0x2a1416, legs: 0x1a0c0e, helm: 0x140808, visor: 0xff2a10 };
 const BOLT_COL = [0xff3a2a, 0x40ff50];
+const TINT = [[0xb8c4d8, 0x90e080, 0xe8b860], [0x9ab08c, 0x60d060, 0xd09050]], CIECIA = ['c_gora', 'c_bok', 'c_lewe'];
 const DUEL_COL = 0xff2a14;
 const SABER_COL = [0x4aa8ff, 0xff7a1a];
 const UP = new THREE.Vector3(0, 1, 0), FWD = new THREE.Vector3(0, 0, -1);
+const ZGON = ['zgon_tyl', 'zgon_przod', 'zgon_bok', 'zgon_kolana', 'zgon_osun'];
+const WRECZ = { prosty: 0.52, lokiec: 0.8, kop: 1.05, okrezne: 1.25 }, TRAF = { traf_glowa: 0.6, traf_brzuch: 0.8, zatocz: 1.25 };      // ruchy „na raz” i ile trwają (s)
 const POSE = { guard: [-0.25, 0.8, -0.55], block: [-0.92, 0.3, -0.25], raised: [0.35, 0.75, 0.55], end: [-0.55, -0.35, -0.75], stag: [0.25, 0.9, 0.4] };
 for (const k in POSE) POSE[k] = new THREE.Vector3(...POSE[k]).normalize();
 const _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _s = new THREE.Vector3(1, 1, 1);
@@ -70,7 +73,7 @@ export class Troops {
     const hp = role === 'squad' ? 120 : role === 'duelist' ? 100 : role === 'assault' ? 55 : 40;
     const s = { c, side, role, pos: pos.clone().setY(0), yaw, hp, maxHp: hp, alive: true, deadT: 0, fall: 0, phase: Math.random() * 6, spd: 0, cut: null, cutCd: 0, clashCd: 0,
       sb: saber ? { k: 0, lit: false, st: 'guard', t: 0, cd: 1, blockT: 0, A: V(), B: V(), A0: V(), B0: V(), dir: POSE.guard.clone(), hit: false } : null,
-      cd: rnd(0.5, 1.5), alert: false, alertT: 0, seen: null, goal: null, idle: rnd(0, 3), post: pos.clone().setY(0), postYaw: yaw, strafe: 1, strafeT: 0, scanT: Math.random() * 0.3, tgt: null, idx: 0, ship: null, room: null };
+      cd: rnd(0.5, 1.5), alert: false, alertT: 0, seen: null, goal: null, idle: rnd(0, 3), post: pos.clone().setY(0), postYaw: yaw, strafe: 1, strafeT: 0, scanT: Math.random() * 0.3, tgt: null, idx: (this.nr = (this.nr || 0) + 1) % 100, wob: Math.random() * 100, ship: null, room: null };
     this.list.push(s);
     return s;
   }
@@ -128,6 +131,27 @@ export class Troops {
     if (b && b.owner === 'player' && this.player) s.seen = this.player.pos.clone();
     else if (b && b.owner && b.owner.pos) s.seen = b.owner.pos.clone();
     if (s.hp <= 0) { s.alive = false; s.deadT = 0; s.fall = 0; this.emit('kill', s, b); }
+    else if (!s.sb && !s.ak && !s.hero && dmg >= 10) { const k = Math.random() < 0.4 ? 'traf_glowa' : 'traf_brzuch'; s.ak = { k, t: 0, dl: TRAF[k] }; }
+  }
+  // walka wręcz: cios pięścią, łokciem albo kopniak; trafia dopiero, gdy ręka albo noga dolatuje
+  wrecz(s, T) {
+    const q = Math.random(), k = q < 0.35 ? 'prosty' : q < 0.55 ? 'lokiec' : q < 0.82 ? 'kop' : 'okrezne'; s.cd = rnd(0.9, 1.5); s.ak = { k, t: 0, dl: WRECZ[k], cel: T };
+  }
+  akcjaKrok(s, dt) {
+    const a = s.ak; a.t += dt; const T = a.cel;
+    if (T) {
+      this.faceTo(s, T.pos.x, T.pos.z, dt, 6);
+      if (a.t > a.dl * 0.36) {
+        a.cel = null;
+        if (T0(T) && Math.hypot(T.pos.x - s.pos.x, T.pos.z - s.pos.z) < 1.7) {
+          this.emit('cios', s.c, _a.set(T.pos.x, 1.25, T.pos.z).clone(), a.k);
+          if (T.player) this.emit('playerHit', a.k === 'prosty' ? 8 : 13, null, 'cios');
+          else { this.damage(T, a.k === 'prosty' ? 14 : 22, { owner: s }); if (T.alive && !T.sb) T.ak = { k: a.k === 'okrezne' || a.k === 'kop' ? 'zatocz' : 'traf_glowa', t: 0, dl: a.k === 'okrezne' || a.k === 'kop' ? 1.25 : 0.6, cx: Math.sin(s.yaw) * -0.44, cz: Math.cos(s.yaw) * -0.44 }; }
+        }
+      }
+    }
+    if (a.k === 'zatocz' && a.cx !== undefined) { const x = s.pos.x + a.cx * dt, z = s.pos.z + a.cz * dt; if (walkable(x, z, 0.3, true, s.c)) { s.pos.x = x; s.pos.z = z; } }
+    if (a.t >= a.dl) s.ak = null;
   }
   // cięcie mieczem: żołnierz pada przecięty na pół
   cutDown(s, h, sgn, by) {
@@ -212,11 +236,12 @@ export class Troops {
       if (s.alertT <= 0) s.alert = false;
       if (s.scanT <= 0) { s.scanT = 0.25; s.tgt = this.findTarget(s); if (s.tgt) { s.alert = true; s.alertT = Math.max(s.alertT, 10); s.seen = s.tgt.pos.clone(); for (const o of this.list) if (o.alive && !o.alert && o.c === s.c && o.side === s.side && o.role !== 'squad' && Math.hypot(o.pos.x - s.pos.x, o.pos.z - s.pos.z) < 20) { o.alert = true; o.alertT = 10; o.seen = s.seen.clone(); } } }
       const T = s.tgt && (T0(s.tgt)) ? s.tgt : null;
-      s.spd = 0;
+      s.spd = 0; if (s.ak) { this.akcjaKrok(s, dt); continue; }
       const withP = P && P.alive && P.c === s.c && P.side === s.side;
       if (T) {
         const d = Math.hypot(T.pos.x - s.pos.x, T.pos.z - s.pos.z), sq = s.role === 'squad';
         if (sq && withP && this.squadMode === 'follow' && Math.hypot(P.pos.x - s.pos.x, P.pos.z - s.pos.z) > 12) this.move(s, P.pos, 3.6, dt);
+        else if (d < 4.5 && this.modele && s.idx % 5 < 3 && !T.sb) { if (d > 1.25) this.move(s, T.pos, 3.6, dt); else if (s.cd <= 0) { this.faceTo(s, T.pos.x, T.pos.z, dt, 9); this.wrecz(s, T); continue; } }
         else if (d > (sq ? 15 : 18) && !(sq && this.squadMode === 'hold')) this.move(s, T.pos, 3.2, dt);
         else if (d < (sq ? 4 : 7)) this.move(s, _b.set(s.pos.x + (s.pos.x - T.pos.x) / d * 3, 0, s.pos.z + (s.pos.z - T.pos.z) / d * 3), 2.4, dt);
         else {
@@ -224,7 +249,7 @@ export class Troops {
           this.move(s, _b.set(s.pos.x - (T.pos.z - s.pos.z) / d * 2 * s.strafe, 0, s.pos.z + (T.pos.x - s.pos.x) / d * 2 * s.strafe), 1.6, dt);
         }
         const off = this.faceTo(s, T.pos.x, T.pos.z, dt, 7);
-        if (s.cd <= 0 && off < 0.25) {
+        if (s.cd <= 0 && off < 0.25 && !(d < 1.8 && this.modele && s.idx % 5 < 3 && !T.sb)) {
           s.cd = sq ? rnd(0.4, 0.8) : rnd(0.8, 1.5);
           const fwd = _c.set(-Math.sin(s.yaw), 0, -Math.cos(s.yaw));
           const from = V().set(s.pos.x, 1.28, s.pos.z).addScaledVector(fwd, 0.7);
@@ -392,23 +417,51 @@ export class Troops {
         if (sb.blockT > 0) pose = POSE.block;
         if (d > 1.7) this.move(s, T.pos, d > 5 ? 4.2 : 3.2, dt);
         else if (d < 1.1) this.move(s, _b.set(s.pos.x + (s.pos.x - T.pos.x) / d, 0, s.pos.z + (s.pos.z - T.pos.z) / d), 2, dt);
-        if (d < 2.3 && sb.cd <= 0 && off < 0.5) { sb.st = 'windup'; sb.t = 0; }
+        if (d < 2.3 && sb.cd <= 0 && off < 0.5) { sb.st = 'windup'; sb.t = 0; s.nrC = (Math.random() * 3) | 0; }
       }
     }
     // ostrze w układzie wnętrza
     if (sb.st === 'swing') sb.dir.copy(pose); else sb.dir.lerp(pose, Math.min(1, dt * 12)).normalize();
+    if (sb.mA && this.wl()) { sb.A.copy(sb.mA); sb.B.copy(sb.mB); return; }
     const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw), hx = 0.22, hz = -0.32;
     sb.A.set(s.pos.x + hx * cy + hz * sy, sb.st === 'windup' ? 1.3 : 1.15, s.pos.z - hx * sy + hz * cy);
     const dx = sb.dir.x * cy + sb.dir.z * sy, dz = -sb.dir.x * sy + sb.dir.z * cy;
     sb.B.set(sb.A.x + dx * BLADE_LEN * sb.k, sb.A.y + sb.dir.y * BLADE_LEN * sb.k, sb.A.z + dz * BLADE_LEN * sb.k);
   }
-  render(camWorld) {
+  wl() { const m = this.modele; return !!m && m.w.every((p) => p.every((w) => m.lod.aktywne(w))); }
+  // postać z paczki: ruch wybrany ze stanu żołnierza; miecz trzyma się dłoni
+  drawModel(s, M, dt) {
+    const sb = s.sb, w = this.modele.w[s.side][sb ? 1 : 0], c = _col.setHex(s.role === 'duelist' ? 0xb02018 : TINT[s.side][s.role === 'squad' ? 1 : s.role === 'assault' ? 2 : 0]);
+    if (s.cut) {      // górna połowa odpada w bok, dolna osuwa się chwilę później
+      const u = Math.min(1, s.cut.t * 2.2), h = Math.round(s.cut.h * 20) / 20, k = s._k || 'stoj', t = s._t || 0;
+      _m4.copy(M).multiply(_m2.makeRotationX(s.fall)); w.dodajCiety(_m4, c.r, c.g, c.b, k, t, 2, h);
+      _m4.makeTranslation(s.cut.sgn * 0.35 * u, h - (h - 0.18) * u * u, 0.15 * u).multiply(_m2.makeRotationZ(s.cut.sgn * u * 1.45)).multiply(_m2.makeTranslation(0, -h, 0)); w.dodajCiety(_m4.premultiply(M), c.r, c.g, c.b, k, t, 1, h);
+      return;
+    }
+    let k = 'stoj', t = 0, czas = 0.16;
+    if (!s.alive) { k = ZGON[(s.wob | 0) % 5]; t = Math.min(1, s.deadT / 1.7); czas = 0.1; }
+    else if (sb && sb.k > 0.05) {
+      const cy = CIECIA[(s.nrC || 0) % 3];
+      if (sb.st === 'stagger') { k = 's_traf'; t = Math.min(0.8, sb.t / 1.1); czas = 0.08; }
+      else if (sb.st === 'windup') { k = cy; t = Math.min(1, sb.t / 0.5) * 0.3; czas = 0.12; }
+      else if (sb.st === 'swing') { k = cy; t = 0.3 + Math.min(1, sb.t / 0.32) * 0.35; }
+      else if (sb.blockT > 0) { k = 'c_blok'; t = 0.5; czas = 0.07; }
+      else if (s.spd > 1) { k = 's_biegnij'; t = s.phase / (3.2 * 2.6); } else { k = 'garda'; t = s.phase / 8 + performance.now() / 1400 + s.wob; czas = 0.22; }
+    } else if (s.ak) { k = s.ak.k; t = Math.min(1, s.ak.t / s.ak.dl); czas = 0.09; }
+    else if (s.alert && s.tgt && !sb) { if (s.spd > 0.3) { k = s.spd > 2.2 ? 'c_biegnij_0' : 'c_idz_0'; t = s.phase / (3.2 * (s.spd > 2.2 ? 2.6 : 1.5)); } else { k = 'celuj'; t = 0.5; } }
+    else if (s.spd > 0.2) { const b = s.spd > 2.1; k = b ? (sb ? 's_biegnij' : 'biegnij') : 'idz'; t = s.phase / (3.2 * (b ? 2.6 : 1.5)); }
+    w.plynnie(s, M, c.r, c.g, c.b, k, t, dt, czas);
+    if (sb && s.alive && sb.k > 0.01) { w.stawPlynny('ostrze', s, _a, _b); const cy = Math.cos(s.yaw), sy = Math.sin(s.yaw); sb.mA = (sb.mA || V()).set(s.pos.x + _a.x * cy + _a.z * sy, _a.y, s.pos.z - _a.x * sy + _a.z * cy); sb.mB = (sb.mB || V()).set(_b.x * cy + _b.z * sy, _b.y, -_b.x * sy + _b.z * cy).multiplyScalar(BLADE_LEN * sb.k).add(sb.mA); }
+  }
+  render(camWorld, dt = 1 / 72) {
+    const mo = this.wl() ? this.modele : null; if (this.modele) for (const p of this.modele.w) for (const w of p) w.zacznij();
     const near = new Map();
     let n = 0, nl = 0, nb = 0;
     for (const s of this.list) {
       const c = s.c;
       if (!near.has(c)) near.set(c, c.g.visible && c.intG.getWorldPosition(_a).distanceTo(camWorld) < 800);
       if (!near.get(c) || n >= CAP || s.hero) continue;       // s.hero: pełna postać z paczki ASSETY_VR (packAssets.js)
+      if (mo) { _e.set(0, s.yaw, 0); _q.setFromEuler(_e); this.drawModel(s, _m.compose(s.pos, _q, _s).premultiply(c.intG.matrixWorld), dt); continue; }
       const lk = s.role === 'duelist' ? DUEL : LOOK[s.side];
       const body = s.role === 'squad' ? lk.squad : s.sb && s.role !== 'duelist' ? lk.saber : s.role === 'assault' ? lk.assault : lk.armor;
       _e.set(s.fall, s.yaw, 0); _q.setFromEuler(_e);

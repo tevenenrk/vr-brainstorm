@@ -10,6 +10,7 @@ export const SIDES = [
   { name: 'Niebiescy', color: new THREE.Color(0.26, 0.42, 0.9), css: '#6f9cff', dir: -1, baseZ: 1650 },
   { name: 'Czerwoni', color: new THREE.Color(0.85, 0.24, 0.17), css: '#ff7a64', dir: 1, baseZ: -1650 },
 ];
+const ZGON = ['zgon_tyl', 'zgon_przod', 'zgon_bok', 'zgon_kolana', 'zgon_osun'], BAGNET = ['pchniecie', 'kolba', 'kop'];
 const STATS = {
   inf: { hp: 1, speed: 7, range: 260, sight: 380, reload: [1.6, 2.6] },
   tank: { hp: 3, speed: 9, range: 650, sight: 850, reload: [4, 6] },
@@ -149,7 +150,10 @@ export class Battle {
       const d = tg ? Math.hypot(tg.x - u.x, tg.z - u.z) : Infinity;
       // ruch
       let moving = u.type !== 'gun';
-      if (tg && d < st.range * (u.type === 'tank' ? 0.55 : 0.9)) moving = false;
+      const wrecz = u.type === 'inf' && tg && tg.type === 'inf' && d < 120 && u.wob % 3 < 1.3;      // część piechoty rusza na bagnety
+      if (tg && d < st.range * (u.type === 'tank' ? 0.55 : 0.9)) moving = wrecz && d > 9;
+      if (u.ak && (u.ak.t += dt) >= u.ak.dl) { if (u.ak.cel && u.ak.cel.state !== 'dead' && Math.hypot(u.ak.cel.x - u.x, u.ak.cel.z - u.z) < 16) this.kill(u.ak.cel, u.x, u.z); u.ak = null; }
+      if (u.ak) moving = false;
       u.moving = moving;
       if (moving) {
         let gx, gz;
@@ -174,7 +178,8 @@ export class Battle {
         u.yaw += Math.atan2(Math.sin(want - u.yaw), Math.cos(want - u.yaw)) * Math.min(1, dt * 3);
       }
       // strzał
-      if (tg && d < st.range && u.cd <= 0) {
+      if (wrecz && d < 13) { if (u.cd <= 0 || !u.ak && u.cd < 1) { u.cd = rnd(1.4, 2.2); u.ak = { k: BAGNET[(Math.random() * 3) | 0], t: 0, dl: 1, cel: Math.random() < 0.6 ? tg : null }; } }
+      else if (tg && d < st.range && u.cd <= 0) {
         u.cd = rnd(...st.reload);
         this.shoot(u, tg, d);
       }
@@ -250,6 +255,7 @@ export class Battle {
   render(dt) {
     const T = this.terrain;
     let ni = 0, nt = 0;
+    const wl = this.inf.userData.wl;      // modele z paczki: nagrane upadki zamiast sztywnego przewrócenia
     for (const u of this.units) {
       if (u.type === 'gun') continue;
       let y = T.heightAt(u.x, u.z);
@@ -257,17 +263,14 @@ export class Battle {
       this._c.copy(SIDES[u.side].color);
       if (u.state === 'dead') {
         if (u.type === 'inf') {
-          this._ax.set(u.fall.z, 0, -u.fall.x);
-          this._q2.setFromAxisAngle(this._ax, Math.min(1, u.t / 0.35) * Math.PI / 2);
-          this._q.premultiply(this._q2);
-          y += 1;
+          if (!wl) { this._ax.set(u.fall.z, 0, -u.fall.x); this._q2.setFromAxisAngle(this._ax, Math.min(1, u.t / 0.35) * Math.PI / 2); this._q.premultiply(this._q2); y += 1; }
           if (u.t > 20) y -= (u.t - 20) * 2;
         }
         this._c.multiplyScalar(0.35);
       } else if (u.type === 'inf') y += Math.abs(Math.sin(u.phase)) * 0.8;
       this._p.set(u.x, y, u.z);
       this._m.compose(this._p, this._q, this._s);
-      if (u.type === 'inf') { if (ni < 1000) { this.inf.setMatrixAt(ni, this._m); this.inf.setColorAt(ni, this._c); if (u.state === 'dead') ustawRuch(this.inf, ni, 'lezy', 0); else if (u.moving) ustawRuch(this.inf, ni, 'idz', u.phase / (Math.PI * 2)); else ustawRuch(this.inf, ni, 'celuj', 0.5); ni++; } }
+      if (u.type === 'inf') { if (ni < 1000) { this.inf.setMatrixAt(ni, this._m); this.inf.setColorAt(ni, this._c); if (u.state === 'dead') ustawRuch(this.inf, ni, wl ? ZGON[(u.wob * 7 | 0) % 5] : 'lezy', wl ? Math.min(1, u.t / 1.5) : 0); else if (u.ak) ustawRuch(this.inf, ni, u.ak.k, u.ak.t / u.ak.dl); else if (u.moving) ustawRuch(this.inf, ni, 'idz', u.phase / (Math.PI * 2)); else ustawRuch(this.inf, ni, 'celuj', 0.5); ni++; } }
       else if (nt < 160) { this.tank.setMatrixAt(nt, this._m); this.tank.setColorAt(nt, this._c); nt++; }
     }
     this.inf.count = ni; this.tank.count = nt;

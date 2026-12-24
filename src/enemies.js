@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP_W, SPAWN_Z, WATER_LEVEL, OPTS } from './config.js';
 import { ustawRuch } from './modele.js';
+const ZGON = ['zgon_tyl', 'zgon_przod', 'zgon_bok', 'zgon_kolana', 'zgon_osun'];
 
 const CAP = 520;
 const TANK_CAP = 80;
@@ -249,10 +250,11 @@ export class Enemies {
         y += s.attacking ? Math.abs(Math.sin(s.phase * 3)) * 1.5 : Math.abs(Math.sin(s.phase)) * 0.9;
         this._c.copy(ALIVE_COLOR);
       } else {
+        if (this.mesh.userData.wl) this._q.setFromAxisAngle(this._up, s.yaw); else {
         const a = Math.min(1, s.t / 0.35) * Math.PI / 2;
         this._ax.set(s.fall.z, 0, -s.fall.x);
         this._q2.setFromAxisAngle(this._ax, a);
-        this._q.premultiply(this._q2);
+        this._q.premultiply(this._q2); }
         if (s.t < 0.35) y += Math.sin((s.t / 0.35) * Math.PI) * 4;
         if (s.t > 11) y -= (s.t - 11) * 2.5;
         this._c.copy(ALIVE_COLOR).lerp(DEAD_COLOR, Math.min(1, s.t / 1.5));
@@ -261,7 +263,7 @@ export class Enemies {
       this._m.compose(this._p, this._q, this._s);
       this.mesh.setMatrixAt(n, this._m);
       this.mesh.setColorAt(n, this._c);
-      if (s.state !== 'alive') ustawRuch(this.mesh, n, 'lezy', 0); else if (s.attacking) ustawRuch(this.mesh, n, 'celuj', 0.5); else ustawRuch(this.mesh, n, 'biegnij', s.phase / (Math.PI * 2));
+      if (s.state !== 'alive') ustawRuch(this.mesh, n, this.mesh.userData.wl ? ZGON[(s.wob | 0) % 5] : 'lezy', this.mesh.userData.wl ? Math.min(1, s.t / 1.4) : 0); else if (s.attacking) ustawRuch(this.mesh, n, 'celuj', 0.5); else ustawRuch(this.mesh, n, 'biegnij', s.phase / (Math.PI * 2));
       n++;
     }
     this.soldiers = this.soldiers.filter((s) => s.state !== 'gone');

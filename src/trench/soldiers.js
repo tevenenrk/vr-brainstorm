@@ -9,6 +9,8 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const CAP = 180;
 export const MAG = 30;
+// ruchy „na raz” i ile trwają (s)
+const AKCJE = { kolba: 0.92, pchniecie: 1, kop: 1.05, traf_glowa: 0.6, traf_brzuch: 0.8, zatocz: 1.25, przeladuj: 2.4, rzut: 1.2 };
 // broń żołnierzy: pojemność magazynka, zapas, typ amunicji (łup)
 export const KIT = { rifle: { mag: 30, spare: [3, 4], ammo: 'rifle' }, sniper: { mag: 5, spare: [4, 5], ammo: 'sniper' }, launcher: { mag: 1, spare: [6, 6], ammo: 'gl' } };
 export const COLORS = [new THREE.Color(0.56, 0.52, 0.34), new THREE.Color(0.44, 0.47, 0.45)];
@@ -133,9 +135,21 @@ export class Troops {
     return best;
   }
 
+  // ruch „na raz”: cios, kopnięcie, przeładowanie, zachwianie po trafieniu (nagrane klipy); stoi: żołnierz nie idzie w trakcie
+  akcja(s, klip, { stoi = true, dl = AKCJE[klip], na = null, przy = 0, vx = 0, vz = 0 } = {}) { s.ak = { klip, t: 0, dl, stoi, na, przy, vx, vz }; }
+  akcjaKrok(s, dt) {
+    const a = s.ak; a.t += dt; if (a.na && a.t >= a.przy) { const f = a.na; a.na = null; f(); }
+    if (a.vx || a.vz) { const nx = s.x + a.vx * dt, nz = s.z + a.vz * dt, M = this.map; if (M.inTrench(s.x, s.z) ? M.walkable(nx, nz) : !M.przeszkoda(nx, nz)) { s.x = nx; s.z = nz; } }
+    if (a.t >= a.dl) s.ak = null;
+  }
   damage(s, dmg, from, part = 'body') {
     if (s.state !== 'alive') return false;
     s.hp -= dmg; s.hurtT = 0.3;
+    if (s.hp > 0 && !s.gun && !s.lodz && dmg > 12 && (!s.ak || s.ak.klip === 'przeladuj') && s.stance < 0.5) {      // przeżył: widać, że dostał
+      const dx = s.x - (from ? from.x : s.x), dz = s.z - (from ? from.z : s.z + 1), d = Math.hypot(dx, dz) || 1, silnie = part === 'blast' || part === 'melee' && dmg > 28;
+      if (silnie) this.akcja(s, 'zatocz', { vx: dx / d * 0.45, vz: dz / d * 0.45 }); else if (part === 'head' || s.speed < 0.5) this.akcja(s, part === 'head' ? 'traf_glowa' : 'traf_brzuch', { stoi: s.speed < 1.5 });
+      s.cd = Math.max(s.cd, 0.5);
+    }
     if (s.hp <= 0) {
       s.state = 'dead'; s.t = 0;
       const dx = s.x - (from ? from.x : s.x - Math.sin(s.yaw)), dz = s.z - (from ? from.z : s.z - Math.cos(s.yaw)), d = Math.hypot(dx, dz) || 1;
@@ -180,6 +194,7 @@ export class Troops {
 
   // ---------- AI ----------
   update(dt, player, running) {
+    this.dtR = dt;
     for (const s of this.soldiers) {
       s.t += dt;
       if (s.state !== 'alive') { this.cialo(s, dt); continue; }
@@ -187,6 +202,7 @@ export class Troops {
       if (!running) continue;
       if (s.delay > 0) { s.delay -= dt; continue; }
       if (s.lodz) { s.speed = 0; s.look = 0.6; continue; }
+      if (s.ak) { this.akcjaKrok(s, dt); if (s.ak?.stoi) { s.speed = 0; s.cd -= dt; s.reload = Math.max(0, s.reload - dt); const o = s.target; if (o && /kolba|pchn|kop/.test(s.ak.klip)) this.faceTo(s, o.x, o.z, dt, 5); s.y = this.map.floorAt(s.x, s.z) + (s.side === 0 && s.mode === 'post' && !s.gun ? 0.16 : 0); continue; } }
       if (s.side === 1) this.enemyAI(s, dt, player); else this.allyAI(s, dt, player);
       s.y = this.map.floorAt(s.x, s.z) + (s.side === 0 && s.mode === 'post' && s.speed < 0.1 && !s.gun ? 0.16 : 0);   // obrońca na skrzynce (stopień strzelecki)
       s.phase += s.speed * dt * 2.4;
@@ -313,9 +329,14 @@ export class Troops {
     if (this.onShot) this.onShot(s, muzzle);
   }
   melee(s, o) {
-    s.cd = rnd(1, 1.4); s.aim = 1;
+    s.cd = rnd(1.15, 1.6); s.aim = 1;
+    const d = Math.hypot(o.x - s.x, o.z - s.z), q = Math.random(), klip = d > 1.05 ? (q < 0.65 ? 'pchniecie' : 'kop') : q < 0.55 ? 'kolba' : q < 0.8 ? 'kop' : 'pchniecie';
+    // cios trafia dopiero wtedy, gdy kolba albo but dolatuje do celu — można odskoczyć
+    s.stance = 0; this.akcja(s, klip, { przy: 0.3, na: () => { if (s.state === 'alive' && (o.isPlayer ? o.alive : o.state === 'alive') && Math.hypot(o.x - s.x, o.z - s.z) < 1.75) this.trafWrecz(s, o); } });
+  }
+  trafWrecz(s, o) {
     if (o.isPlayer) { if (this.onPlayerHit) this.onPlayerHit(rnd(25, 35), s, true); }
-    else this.damage(o, rnd(30, 45), s, 'body');
+    else this.damage(o, rnd(30, 45), s, 'melee');
     if (this.onMelee) this.onMelee(s);
   }
   combat(s, dt, player, maxD, canMove) {
@@ -327,7 +348,7 @@ export class Troops {
     const d = Math.hypot(o.x - s.x, o.z - s.z);
     if (d < 1.3) { if (s.cd <= 0) this.melee(s, o); return true; }
     if (s.reload > 0) return true;
-    if (s.mag <= 0) { if (s.spare > 0) { s.spare--; s.reload = s.weapon === 'launcher' ? 3 : 2.6; s.mag = KIT[s.weapon].mag; } return !!canMove; }
+    if (s.mag <= 0) { if (s.spare > 0) { s.spare--; s.reload = s.weapon === 'launcher' ? 3 : 2.6; s.mag = KIT[s.weapon].mag; if (!s.ak && s.stance < 0.5) this.akcja(s, 'przeladuj', { stoi: false, dl: s.reload }); } return !!canMove; }
     if (s.cd <= 0) {
       if (s.weapon === 'launcher' && d > 14 && this.onLaunch) {
         s.cd = rnd(5, 8); s.mag--; s.aim = 1; s.shotT = 0;
@@ -372,7 +393,7 @@ export class Troops {
         // granat z bliska
         if (s.grenades > 0 && d < 17 && d > 7 && Math.random() < dt * 0.6) {
           const t = this.pickTarget(s, player, 30);
-          if (t && this.onThrow) { s.grenades--; s.aim = 1; this.onThrow(s, new THREE.Vector3(t.x, t.isPlayer ? t.head.y - 1.5 : t.y, t.z)); }
+          if (t && this.onThrow) { s.grenades--; s.aim = 1; this.akcja(s, 'rzut', { stoi: false }); this.onThrow(s, new THREE.Vector3(t.x, t.isPlayer ? t.head.y - 1.5 : t.y, t.z)); }
         }
         if (!assault && s.moveT <= 0) { s.phaseMove = false; s.moveT = rnd(1.5, 3.2); }
         // strzał w biegu, gdy blisko
@@ -462,10 +483,12 @@ export class Troops {
       w.dodaj(M.elements, 0, col.r, col.g, col.b, m.klip, tk, m.k || 'stoj', m.t || 0, Math.min(1, s.t / 0.2)); return;
     }
     if (dead) klip = 'lezy';
+    else if (s.ak && !(s.ak.klip === 'przeladuj' && s.speed > 0.35)) { klip = s.ak.klip; t = Math.min(1, s.ak.t / s.ak.dl); }
+    else if (s.speed > 0.35 && c <= 0.3 && (s.aim > 0.05 || s.target)) { klip = s.speed > 2.3 ? 'c_biegnij_0' : 'c_idz_0'; t = s.phase / (Math.PI * 2); }
     else if (s.speed > 0.35) { const b = s.speed > 2.3; klip = b ? 'biegnij' : 'idz'; t = s.phase / (Math.PI * 2); if (c > 0.05) M.multiply(this._m2.makeScale(1, 1 - 0.22 * c, 1)); }
     else if (c > 0.15) { klip = 'klek'; t = c; }
     else if (s.aim > 0.05 || s.target) { klip = 'celuj'; t = 0.5 - (s.aimPitch || 0); }
-    w.dodaj(M.elements, 0, col.r, col.g, col.b, klip, t); s._k = klip; s._t = t;
+    w.plynnie(s, M, col.r, col.g, col.b, klip, t, this.dtR);
     const kit = dead ? null : s.weapon === 'sniper' ? 'snA' : s.weapon === 'launcher' ? 'glA' : null;
     if (kit) { const m = this.parts[kit], A = w.staw('bron', klip, t, this._mk ??= new THREE.Matrix4()).premultiply(M).multiply(this._m2.makeTranslation(-0.08, 0.11, -0.5)); m.setMatrixAt(kc[kit], A); m.setColorAt(kc[kit]++, this._bialy ??= new THREE.Color(1, 1, 1)); }
   }

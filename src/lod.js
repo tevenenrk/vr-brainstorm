@@ -84,20 +84,26 @@ async function pelny(baza, plik) {       // świeża kopia — właściciel zwal
 }
 
 // ---------- ruch kości w karcie graficznej ----------
-function ozywienie(mat, pal, wagi, plynnie) {
+// ciecie: postać można narysować w dwóch kawałkach (przecięta mieczem) — numer klatki niesie wtedy też część i wysokość cięcia (patrz Warstwa.dodajCiety)
+function ozywienie(mat, pal, wagi, plynnie, ciecie = false) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.lodPal = { value: pal };
     const wiersze = (f, w) => Array.from({ length: wagi }, (_, k) => `{ int j = int(lJ[${k}] + 0.5) * 3; float w = ${w}${wagi > 1 ? ` * lW[${k}]` : ''}; r0 += w * texelFetch(lodPal, ivec2(j, ${f}), 0); r1 += w * texelFetch(lodPal, ivec2(j + 1, ${f}), 0); r2 += w * texelFetch(lodPal, ivec2(j + 2, ${f}), 0); }`).join('\n');
     sh.vertexShader = `attribute vec4 lJ; attribute vec4 lW; attribute vec3 aF; uniform highp sampler2D lodPal;\n${sh.vertexShader}`
       .replace('void main() {', `void main() {
-        vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0); int f0 = int(aF.x + 0.5);
+        vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0); int f0 = int(aF.x + 0.5);${ciecie ? 'int cz0 = f0 / 100000, wy0 = (f0 % 100000) / 1000; f0 = f0 % 1000;' : ''}
         ${wiersze('f0', plynnie ? '(1.0 - aF.z)' : '1.0')}
-        ${plynnie ? `int f1 = int(aF.y + 0.5); if (aF.z > 0.0) { ${wiersze('f1', 'aF.z')} }` : ''}
+        ${plynnie ? `int f1 = int(aF.y + 0.5)${ciecie ? ' % 1000' : ''}; if (aF.z > 0.0) { ${wiersze('f1', 'aF.z')} }` : ''}
         ${wagi > 1 ? `float ws = ${Array.from({ length: wagi }, (_, k) => `lW[${k}]`).join('+')}; r0 /= ws; r1 /= ws; r2 /= ws;` : ''}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(vec3(dot(r0.xyz, normal), dot(r1.xyz, normal), dot(r2.xyz, normal)));')
-      .replace('#include <begin_vertex>', 'vec4 p4 = vec4(position, 1.0); vec3 transformed = vec3(dot(r0, p4), dot(r1, p4), dot(r2, p4));');
+      .replace('#include <begin_vertex>', 'vec4 p4 = vec4(position, 1.0); vec3 transformed = vec3(dot(r0, p4), dot(r1, p4), dot(r2, p4));' + (ciecie ? ' vCie = vec2(cz0 == 0 ? 1.0 : (transformed.y - float(wy0) * 0.05) * (cz0 == 1 ? 1.0 : -1.0), float(cz0));' : ''));
+    if (ciecie) {
+      sh.vertexShader = 'varying vec2 vCie;\n' + sh.vertexShader;
+      sh.fragmentShader = 'varying vec2 vCie;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (vCie.x < 0.0) discard;')
+        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\nif (vCie.y > 0.5 && (!gl_FrontFacing || vCie.x < 0.018)) gl_FragColor = vec4(1.0, 0.36, 0.08, 1.0);');
+    }
   };
-  mat.customProgramCacheKey = () => `lod${wagi}${plynnie ? 'p' : ''}`;
+  mat.customProgramCacheKey = () => `lod${wagi}${plynnie ? 'p' : ''}${ciecie ? 'c' : ''}`;
   return mat;
 }
 
@@ -148,8 +154,8 @@ class Warstwa {
     if (cz.barwaM) o.color = cz.barwaM;
     const mat = new THREE.MeshLambertMaterial(o);
     if (this.o.swiatlo && o.map) { mat.emissive.set(0xffffff); mat.emissiveMap = o.map; mat.emissiveIntensity = this.o.swiatlo; }
-    if (this.o.dwustronny) mat.side = THREE.DoubleSide;
-    if (this.R) ozywienie(mat, this.pal, p === 0 ? 4 : p === 1 ? 2 : 1, p < 2);
+    if (this.o.dwustronny || this.o.ciecie) mat.side = THREE.DoubleSide;
+    if (this.R) ozywienie(mat, this.pal, p === 0 ? 4 : p === 1 ? 2 : 1, p < 2, !!this.o.ciecie);
     return mat;
   }
   poziom(p, czesci) {
@@ -212,6 +218,24 @@ class Warstwa {
     for (let k = 0, o = n * 16; k < 16; k++) this.mac[o + k] = mat[i16 + k];
     this.kol[n * 3] = r; this.kol[n * 3 + 1] = g; this.kol[n * 3 + 2] = b;
     if (this.R) { this.klatka(clip, t, this.ani, n * 3); if (zKlip && u < 1) { const A = this.ani, o = n * 3, b = A[o + 2] > 0.5 ? A[o + 1] : A[o]; this.klatka(zKlip, zT, A, o); if (A[o + 2] > 0.5) A[o] = A[o + 1]; A[o + 1] = b; A[o + 2] = u; } }
+  }
+  // jak dodaj(), ale sam pilnuje płynnego przejścia między ruchami postaci s
+  plynnie(s, mat, r, g, b, klip, t, dt = 1 / 72, czas = 0.16) {
+    const a = s._an ??= { k: klip, t, pk: null, pt: 0, u: 1 };
+    if (klip !== a.k) { a.pk = a.k; a.pt = a.t; a.u = 0; a.k = klip; }
+    a.t = t; if (a.u < 1) a.u = Math.min(1, a.u + dt / czas);
+    this.dodaj(mat.elements, 0, r, g, b, klip, t, a.pk, a.pt, a.u * a.u * (3 - 2 * a.u)); s._k = klip; s._t = t;
+  }
+  // jedna z dwóch połówek przeciętej postaci (czesc: 1 góra, 2 dół; wys: wysokość cięcia w m) — tylko warstwy z opcją „ciecie”
+  dodajCiety(mat, r, g, b, klip, t, czesc, wys) {
+    this.dodaj(mat.elements, 0, r, g, b, klip, t); const o = (this.n - 1) * 3, d = czesc * 100000 + Math.round(wys * 20) * 1000; this.ani[o] += d; this.ani[o + 1] += d;
+  }
+  // położenie i kierunek (oś Y) stawu dla postaci rysowanej przez plynnie() — z przejściem między klatkami i ruchami
+  stawPlynny(nazwa, s, P, D) {
+    const a = s._an, j = this.R.dodatki[nazwa], q = this.palD, w = a.u * a.u * (3 - 2 * a.u); P.set(0, 0, 0); D.set(0, 0, 0);
+    const kl = (f, k) => { if (k < 1e-3) return; const o = (f * this.R.stawy + j) * 12; P.x += q[o + 3] * k; P.y += q[o + 7] * k; P.z += q[o + 11] * k; D.x += q[o + 1] * k; D.y += q[o + 5] * k; D.z += q[o + 9] * k; };
+    const ruch = (klip, t, k) => { this.klatka(klip, t, _kl); const [x, y, u] = _kl; kl(x, k * (1 - u)); kl(y, k * u); };
+    ruch(a.k, a.t, a.pk ? w : 1); if (a.pk && w < 1) ruch(a.pk, a.pt, 1 - w); D.normalize(); return P;
   }
   // klip zapętlony: t = numer cyklu (część ułamkowa to faza); klip „taśma”: t od 0 do 1
   klatka(nazwa, t = 0, out = [0, 0, 0], o = 0) {
@@ -299,7 +323,7 @@ export class Lod {
     this.tris = 0;
     for (const z of this.zrodla) {
       const ok = this.on && z.lista.every((w) => w.gotowe), S = z.src;
-      if (z.stan !== ok) { z.stan = ok; S.visible = !ok; for (const m of z.schowaj) m.visible = !ok; }
+      if (z.stan !== ok) { z.stan = ok; S.userData.wl = ok; S.visible = !ok; for (const m of z.schowaj) m.visible = !ok; }
       for (const w of z.lista) w.zacznij();
       if (!ok) continue;
       const A = S.instanceMatrix.array, C = S.instanceColor?.array, { klip, t } = S.userData;

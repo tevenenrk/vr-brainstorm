@@ -6,6 +6,7 @@ import { fighterAGeo, fighterBGeo, FIGHTER, HULL_MAT } from './models.js';
 import { SpaceAudio } from './audio.js';
 import { Markers, SpeedDust, SHAPE } from './markers.js';
 import { Troops } from './troops.js';
+import { nowyLod, modeleKosmos } from '../modele.js';
 import { BUTTON, SPOTS, walkable, BREACH, onDeck, inCommand } from './interior.js';
 import { seatOf, PLAYER_SEAT } from './pods.js';
 import { PackAssets, HERO_STEPS } from './packAssets.js';
@@ -38,6 +39,7 @@ const fill = new THREE.DirectionalLight(0x6a90d0, 0.9); fill.position.copy(SUN).
 const back = new Backdrop(scene, SUN);
 const battle = new Battle(scene);
 const troops = new Troops(scene);
+const lod = nowyLod('kosmos', { budzet: 140000 }); document.getElementById('btn-modele').style.display = 'none'; modeleKosmos(lod, { troops, scene });      // przełącza je „Modele z paczki” w menu
 const audio = new SpaceAudio(camera, scene);
 const markers = new Markers(scene);
 const dust = new SpeedDust(scene);
@@ -637,6 +639,7 @@ troops.on.clash = (c, p, parry) => {
   if (parry && foot.c === c) msg('Parada! Teraz tnij!', 1.2);
 };
 troops.on.cut = (c, p) => { const w = tw(c, p); battle.fx.spark(w, 7, false, 0.09); audio.play('cut', w, 1, rnd(0.9, 1.1), 5, 0.03); };
+troops.on.cios = (c, p, k) => { const w = tw(c, p); if (w.distanceTo(camW()) < 40) audio.play('hit', w, k === 'prosty' ? 0.7 : 1, rnd(0.6, 0.8), 4, 0.05); };
 troops.on.ignite = (c, p, s) => { const w = tw(c, V().set(p.x, 1.2, p.z)); if (w.distanceTo(camW()) < 40) audio.play('ignite', w, 1, 0.85, 6, 0.1); if (foot.c === c && s && s.role === 'duelist') msg('Szermierz zapalił miecz świetlny!', 2); };
 troops.on.swing = (c, p) => { const w = tw(c, V().set(p.x, 1.3, p.z)); if (w.distanceTo(camW()) < 40) audio.play('swing', w, 1, 0.85, 5, 0.05); };
 troops.on.playerHit = (dmg, b, kind) => {
@@ -783,7 +786,7 @@ function menuAction(act) {
     if (n > pack.heroMax && pack.ready) msg(`Przygotowuję postacie… (${n})`, 2);
     pack.setHeroMax(n).then(() => { msg(n ? `Pełne postacie żołnierzy przy Tobie: ${n}${n > 4 ? ' — w goglach może zwolnić' : ''}` : 'Pełne postacie wyłączone — wszyscy żołnierze to lekkie bryły', 3); menu.last = ''; });
   }
-  else if (k === 'pack') { pack.setOn(!pack.on); packPistols(pack.on); msg(pack.on ? 'Modele z paczki: flota w tle, meteory, pistolet, żołnierze przy Tobie' : 'Modele z paczki wyłączone (najlżejsza grafika)', 3); }
+  else if (k === 'pack') { pack.setOn(!pack.on); packPistols(pack.on); if (lod.on !== pack.on) lod.setOn(pack.on); msg(pack.on ? 'Modele z paczki: flota w tle, meteory, pistolet, żołnierze przy Tobie' : 'Modele z paczki wyłączone (najlżejsza grafika)', 3); }
   else if (k === 'observe') { if (state.mode !== 'observe') { const p = battle.player ? battle.player.pos.clone() : camW(); setObserver(p.clone().add(V().set(30, 15, 40)), p); msg('Tryb widza', 2); } else nextView(); menu.mesh.visible = false; }
   else if (k === 'cruisers') { battle.nCruisers = battle.nCruisers === 1 ? 2 : 1; restart(); }
   else if (k === 'slow') state.slow = !state.slow;
@@ -1138,7 +1141,7 @@ function frame() {
   updateTargeting(dtR);
   updateThreats(dtR);
   battle.render(state.mode === 'pilot');
-  troops.render(camW());
+  troops.render(camW(), dt); lod.update(renderer, camera);
   back.update(camW(), dtR);
   dust.update(camW(), f ? f.vel : V(), state.mode === 'pilot' && !!f && !f.parked && !f.land && !f.inside);
   updateMarkers();
