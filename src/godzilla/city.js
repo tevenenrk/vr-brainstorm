@@ -339,12 +339,12 @@ export class City {
   }
   groundAt(x, z) { const k = this.rIdx(x, z); return Math.max(this.terrainAt(x, z), k < 0 ? 0 : this.colH[k]); }
   updateRubbleMesh() {
-    const pos = this.rubbleMesh.geometry.attributes.position, V = this.rubVis;
+    const pos = this.rubbleMesh.geometry.attributes.position, P = pos.array, V = this.rubVis;
     for (let j = 0; j <= RN; j++) for (let i = 0; i <= RN; i++) {
       let h = 0, n = 0;
-      for (const [a, b] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) if (a >= 0 && b >= 0 && a < RN && b < RN) { h += V[b * RN + a]; n++; }
+      for (let b = j - 1; b <= j; b++) for (let a = i - 1; a <= i; a++) if (a >= 0 && b >= 0 && a < RN && b < RN) { h += V[b * RN + a]; n++; }
       const v = n ? h / n : 0;
-      pos.setY(j * (RN + 1) + i, v > 0.05 ? v - 0.25 + Math.sin(i * 12.9 + j * 78.2) * 0.25 * Math.min(1, v) : -1.2);
+      P[(j * (RN + 1) + i) * 3 + 1] = v > 0.05 ? v - 0.25 + Math.sin(i * 12.9 + j * 78.2) * 0.25 * Math.min(1, v) : -1.2;
     }
     pos.needsUpdate = true; this.rubbleDirty = false;
   }

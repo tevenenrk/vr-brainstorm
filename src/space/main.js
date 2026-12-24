@@ -10,6 +10,7 @@ import { BUTTON, SPOTS, walkable, BREACH, onDeck, inCommand } from './interior.j
 import { seatOf, PLAYER_SEAT } from './pods.js';
 import { PackAssets, HERO_STEPS } from './packAssets.js';
 import { makeSaber, setBlade, bladeEnds, segSeg2 } from './saber.js';
+import { rozgrzej } from '../usprawnienia.js';
 
 const V = () => new THREE.Vector3();
 const Q = () => new THREE.Quaternion();
@@ -1208,6 +1209,7 @@ function updateMenuHover() {
   menu.hover = hit ? menu.hit(hit.uv.x * menu.canvas.width, (1 - hit.uv.y) * menu.canvas.height) : -1;
 }
 renderer.setAnimationLoop(frame);
+rozgrzej(renderer, scene, camera);
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
 // start

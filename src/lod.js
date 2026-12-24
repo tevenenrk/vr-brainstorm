@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { rozgrzej } from './usprawnienia.js';
 
 // Modele z paczki ASSETY_VR z dokładnością zależną od odległości.
 // Każda rzecz ma 4 wersje: pełną (ok. 10–30 tys. trójkątów, wczytywaną dopiero, gdy podejdziesz, i zwalnianą z pamięci,
@@ -13,6 +14,7 @@ import * as THREE from 'three';
 //   w pętli, tuż przed render(): lod.update(renderer, camera);
 
 const PROG = [420, 105, 32];                 // rozmiar w pikselach: ≥ pełny, ≥ poziom 1, ≥ poziom 2, mniej = poziom 3
+const DROBNE = 20;          // poniżej tylu pikseli wysokości: najprostszy kształt
 const ZWOLNIJ_PO = 25;                       // s bez użycia, po których pełny model znika z pamięci
 const _inv = new THREE.Matrix4(), _p = new THREE.Vector3(), _f = new THREE.Vector3();
 
@@ -98,6 +100,15 @@ function ozywienie(mat, pal, wagi, plynnie) {
   return mat;
 }
 
+// Uproszczony spis trójkątów na tych samych wierzchołkach: wierzchołki z jednej kostki sklejają się w jeden (do cieni i bardzo dalekich rzeczy)
+function uproszczony(geo, naile) {
+  const P = geo.attributes.position, I = geo.index.array, b = new THREE.Box3().setFromBufferAttribute(P), w = b.getSize(new THREE.Vector3()), k = Math.max(w.x, w.y, w.z) / naile, m = new Map(), z = new Uint32Array(P.count);
+  for (let i = 0; i < P.count; i++) { const h = Math.floor((P.getX(i) - b.min.x) / k) + 64 * (Math.floor((P.getY(i) - b.min.y) / k) + 64 * Math.floor((P.getZ(i) - b.min.z) / k)); if (!m.has(h)) m.set(h, i); z[i] = m.get(h); }
+  const o = [], byly = new Set();
+  for (let i = 0; i < I.length; i += 3) { const a = z[I[i]], c = z[I[i + 1]], d = z[I[i + 2]]; if (a === c || c === d || a === d) continue; const s = [a, c, d].sort((x, y) => x - y).join(); if (byly.has(s)) continue; byly.add(s); o.push(a, c, d); }
+  return o;
+}
+
 // ---------- jeden rodzaj rzeczy w grze ----------
 class Warstwa {
   // opts: model, rodzic, dopasuj (Matrix4: metry modelu → jednostki źródła), barwa (0..1, ile koloru strony), jasnosc, barwaD/jasnoscD (to samo dla rzeczy daleko — mocniej, żeby strony było widać),
@@ -105,7 +116,7 @@ class Warstwa {
   constructor(lod, opts) {
     this.lod = lod; this.o = { barwa: 0, jasnosc: 1, odn: 0.42, moc: 1, maxPelnych: 2, maxBlisko: 24, cien: true, dodatki: [], prog: PROG, ...opts };
     this.n = 0; this.cap = 64; this.mac = new Float32Array(this.cap * 16); this.kol = new Float32Array(this.cap * 3); this.ani = new Float32Array(this.cap * 3);
-    this.poz = null; this.pelny = null; this.uzyty = 0; this.gotowe = false; this.licz = [0, 0, 0, 0]; this.grupa = new THREE.Group(); this.grupa.name = 'lod:' + this.o.model;
+    this.poz = null; this.pelny = null; this.uzyty = 0; this.gotowe = false; this.licz = [0, 0, 0, 0, 0]; this.grupa = new THREE.Group(); this.grupa.name = 'lod:' + this.o.model;
     this.blad = null; this.obietnica = this.wczytaj().catch((e) => { this.blad = e; console.warn('LOD', this.o.model, e.message); });
   }
   async wczytaj() {
@@ -120,10 +131,11 @@ class Warstwa {
     }
         const lo = M.h.lo, hi = M.h.hi, b = new THREE.Box3(new THREE.Vector3(...lo), new THREE.Vector3(...hi)); if (R) b.set(new THREE.Vector3(-0.3, 0, -0.3), new THREE.Vector3(0.3, R.wysokosc, 0.3));
     b.applyMatrix4(fix); this.srodek = b.getCenter(new THREE.Vector3()); this.wym = b.getSize(new THREE.Vector3()); this.rozmiar = Math.max(this.wym.x, this.wym.y, this.wym.z);
-    this.poz = [null, 1, 2, 3].map((p) => (p === null ? null : this.poziom(p, [
-      { geo: M.geo[p - 1], map: M.map[p - 1] },
-      ...D.map((x, i) => ({ geo: x.geo[p === 3 ? 2 : p - 1], map: x.map[p === 3 ? 2 : p - 1], staw: R.dodatki[dod[i].staw] })),
-    ])));
+    // poziom 4: drobinki na ekranie — ten sam model co 3, ale ze sklejonymi wierzchołkami
+    this.poz = [null, 1, 2, 3, 4].map((p) => { if (p === null) return null; const q = Math.min(p, 3) - 1; return this.poziom(p, [
+      { geo: M.geo[q], map: M.map[q] },
+      ...D.map((x, i) => ({ geo: x.geo[q], map: x.map[q], staw: R.dodatki[dod[i].staw] })),
+    ]); });
     this.D = D;
     this.lod.rodzic(this).add(this.grupa); this.gotowe = true;
   }
@@ -149,8 +161,16 @@ class Warstwa {
       const mat = this.material(cz, p), m = new THREE.InstancedMesh(g, mat, 0);
       m.instanceMatrix = im; m.instanceColor = ic; m.count = 0; m.frustumCulled = false; m.castShadow = this.o.cien && p > 0; m.receiveShadow = !!this.o.lapieCien;
       if (this.o.cien && p === 0) m.castShadow = true;
+      if (p >= 3) {
+        const mn = uproszczony(g, this.R ? 10 : 12), I = g.index.array, pelno = I.length;
+        if (p === 4 && this.R && mn.length) g.setIndex(mn);
+        else if (m.castShadow && mn.length) { // cień z daleka: uproszczony kształt z tej samej geometrii
+          const X = new Uint32Array(pelno + mn.length); X.set(I); X.set(mn, pelno); g.setIndex(new THREE.BufferAttribute(X, 1)); g.setDrawRange(0, pelno);
+          m.onBeforeShadow = () => { g.setDrawRange(pelno, mn.length); }; m.onAfterShadow = () => { g.setDrawRange(0, pelno); };
+        }
+      }
       if (this.R && m.castShadow) m.customDepthMaterial = ozywienie(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.pal, p === 0 ? 2 : 1, false);
-      m.name = `${this.o.model}:${p}`; this.grupa.add(m); L.siatki.push(m); L.tris += g.index.count / 3;
+      m.name = `${this.o.model}:${p}`; this.grupa.add(m); L.siatki.push(m); L.tris += Math.min(g.drawRange.count, g.index.count) / 3;
     }
     return L;
   }
@@ -164,11 +184,15 @@ class Warstwa {
     if (this.pelny) return; this.pelny = 'czeka';
     try {
       const cz = await pelny(this.lod.baza, this.h.plik), oldD = this.D.map((x, i) => ({ geo: x.geo[0], map: x.map[0], staw: this.R.dodatki[this.o.dodatki[i].staw] }));
-      for (const c of cz) for (const k of ['map', 'normalMap']) if (c.m[k]) { c.m[k].anisotropy = 8; this.lod.renderer?.initTexture(c.m[k]); }
-      this.poz[0] = this.poziom(0, [...cz.map((c) => ({ geo: c.geo, map: c.m.map, nor: c.m.normalMap, barwaM: c.m.color })), ...oldD]);
+      // duże tekstury po jednej, z przerwą — wszystkie naraz przycinały obraz
+      for (const c of cz) for (const k of ['map', 'normalMap']) if (c.m[k]) { c.m[k].anisotropy = 8; this.lod.renderer?.initTexture(c.m[k]); await new Promise((r) => { setTimeout(r, 50); }); }
+      const L0 = this.poziom(0, [...cz.map((c) => ({ geo: c.geo, map: c.m.map, nor: c.m.normalMap, barwaM: c.m.color })), ...oldD]);
+      if (this.lod.renderer) await Promise.race([rozgrzej(this.lod.renderer, this.scena(), this.lod.kamera), new Promise((r) => { setTimeout(r, 3000); })]);
+      this.poz[0] = L0;
       this.pelny = cz;
     } catch (e) { console.warn('LOD pełny', this.o.model, e.message); this.pelny = 'brak'; }
   }
+  scena() { let o = this.grupa; while (o.parent) o = o.parent; return o; }
   zwolnijPelny() {
     if (!Array.isArray(this.pelny)) return;
     for (const c of this.pelny) { c.geo.dispose(); for (const v of Object.values(c.m)) if (v?.isTexture) { v.dispose(); v.source?.data?.close?.(); } c.m.dispose(); }
@@ -198,7 +222,7 @@ class Warstwa {
     return out.set(...q, 0, 0, 0, 1);
   }
   rozdziel(camPos, camFwd, pxRad, teraz) {
-    const [T0, T1, T2] = this.o.prog, B = this.lod.zapas, n = this.n, licz = [0, 0, 0, 0];
+    const [T0, T1, T2] = this.o.prog, B = this.lod.zapas, n = this.n, licz = [0, 0, 0, 0, 0];
     const px = (this._px ??= new Float32Array(256)).length < n ? (this._px = new Float32Array(this.cap)) : this._px, lv = (this._lv ??= new Uint8Array(256)).length < n ? (this._lv = new Uint8Array(this.cap)) : this._lv;
     const kand = [], bl = []; const M = this.mac, s = this.srodek, W = this.wym;
     for (let i = 0; i < n; i++) {
@@ -208,7 +232,7 @@ class Warstwa {
       if (d > R * 2 && x * camFwd.x + y * camFwd.y + z * camFwd.z < d * 0.2) { lv[i] = 9; continue; }      // za plecami
       const q = R / Math.max(d - R * 0.4, R * 0.05) * pxRad * B; px[i] = q;
       if (q >= T0) kand.push(i); if (q >= T1) bl.push(i);
-      lv[i] = q >= T1 ? 1 : q >= T2 ? 2 : 3;
+      lv[i] = q >= T1 ? 1 : q >= T2 ? 2 : q >= DROBNE ? 3 : 4;
     }
     const bliz = (a, b) => px[b] - px[a];
     if (bl.length > this.o.maxBlisko) { bl.sort(bliz); for (let k = this.o.maxBlisko; k < bl.length; k++) lv[bl[k]] = 2; }
@@ -219,10 +243,10 @@ class Warstwa {
       if (this.poz[0]) { kand.sort(bliz); for (let k = 0; k < Math.min(maxP, kand.length); k++) lv[kand[k]] = 0; }
     } else if (this.poz[0] && teraz - this.uzyty > ZWOLNIJ_PO) this.zwolnijPelny();
     for (let i = 0; i < n; i++) if (lv[i] < 9) licz[lv[i]]++;
-    for (let p = 0; p < 4; p++) if (this.poz[p]) { this.miejsce(this.poz[p], licz[p]); }
-    const w = [0, 0, 0, 0], { barwa: bB, jasnosc: jB, barwaD = bB, jasnoscD = jB, odn, moc } = this.o;
+    for (let p = 0; p < 5; p++) if (this.poz[p]) { this.miejsce(this.poz[p], licz[p]); }
+    const w = [0, 0, 0, 0, 0], { barwa: bB, jasnosc: jB, barwaD = bB, jasnoscD = jB, odn, moc } = this.o;
     for (let i = 0; i < n; i++) {
-      const p = lv[i]; if (p > 3) continue;
+      const p = lv[i]; if (p > 4) continue;
       const L = this.poz[p], k = w[p]++, im = L.im.array, ic = L.ic.array;
       for (let q = 0, a = k * 16, b = i * 16; q < 16; q++) im[a + q] = M[b + q];
       if (this.o.kolor) this.o.kolor(this.kol, i * 3, ic, k * 3);
@@ -230,7 +254,7 @@ class Warstwa {
       if (L.af) { const A = L.af.array; A[k * 3] = this.ani[i * 3]; A[k * 3 + 1] = this.ani[i * 3 + 1]; A[k * 3 + 2] = this.ani[i * 3 + 2]; if (p > 1 && A[k * 3 + 2] > 0.5) A[k * 3] = A[k * 3 + 1]; }
     }
     let tr = 0;
-    for (let p = 0; p < 4; p++) {
+    for (let p = 0; p < 5; p++) {
       const L = this.poz[p]; if (!L) continue;
       for (const m of L.siatki) { m.count = licz[p]; m.visible = licz[p] > 0; }
       if (licz[p]) { for (const [a, q] of [[L.im, 16], [L.ic, 3], [L.af, 3]]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, licz[p] * q); a.needsUpdate = true; } }
@@ -264,7 +288,9 @@ export class Lod {
   get opis() { return this.on ? 'Modele: szczegółowe' : 'Modele: proste (stare)'; }
 
   update(renderer, camera) {
-    this.renderer = renderer; const teraz = performance.now() / 1000;
+    this.renderer = renderer; this.kamera = camera;
+    if (!this.ciepla && this.on && this.warstwy.length && this.warstwy.every((w) => w.gotowe || w.blad)) { this.ciepla = true; const w = this.warstwy.find((x) => x.gotowe); if (w) rozgrzej(renderer, w.scena(), camera); }
+    const teraz = performance.now() / 1000;
     const xr = renderer.xr?.isPresenting, cam = camera; cam.updateWorldMatrix(true, false);
     const pxRad = xr ? 850 : renderer.domElement.clientHeight / 2 * (cam.projectionMatrix.elements[5] || 1.7);
     this.tris = 0;
@@ -278,7 +304,7 @@ export class Lod {
     }
     for (const w of this.warstwy) {
       if (!w.gotowe) continue;
-      const wid = this.on && w.n > 0; w.grupa.visible = wid; if (!wid) { w.licz = [0, 0, 0, 0]; if (w.poz[0] && teraz - w.uzyty > ZWOLNIJ_PO) w.zwolnijPelny(); continue; }
+      const wid = this.on && w.n > 0; w.grupa.visible = wid; if (!wid) { w.licz = [0, 0, 0, 0, 0]; if (w.poz[0] && teraz - w.uzyty > ZWOLNIJ_PO) w.zwolnijPelny(); continue; }
       const par = w.grupa.parent; par.updateWorldMatrix(true, false); _inv.copy(par.matrixWorld).invert();
       _p.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(_inv); _f.set(0, 0, -1).transformDirection(cam.matrixWorld).transformDirection(_inv);
       this.tris += w.rozdziel(_p, _f, pxRad, teraz);

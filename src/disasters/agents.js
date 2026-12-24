@@ -36,6 +36,10 @@ const DEAD = new THREE.Color(0.35, 0.12, 0.1);
 const BURNT = new THREE.Color(0.1, 0.09, 0.08);
 const UP = new THREE.Vector3(0, 1, 0);
 
+// sąsiednie miejsca, w których człowiek wypatruje wody (pary x, z); pierwsza linia siatki ulic przecięta między a i b
+const OKOLO = [25, 0, -25, 0, 0, 25, 0, -25, 0, 0];
+const przeciete = (linie, a, b) => { for (let i = 0; i < linie.length; i++) { const v = linie[i]; if ((a < v && b >= v) || (a > v && b <= v)) return v; } return undefined; };
+
 export class Agents {
   constructor(world, parent) {
     this.world = world;
@@ -177,7 +181,7 @@ export class Agents {
       if (water) {
         // woda w pobliżu: uciekaj pod górę
         let wet = false;
-        for (const [ox, oz] of [[25, 0], [-25, 0], [0, 25], [0, -25], [0, 0]]) if (water.depthAt(p.x + ox, p.z + oz) > 0.2 && w.heightAt(p.x + ox, p.z + oz) > 1) wet = true;
+        for (let i = 0; i < 5 && !wet; i++) { const ox = OKOLO[i * 2], oz = OKOLO[i * 2 + 1]; wet = water.depthAt(p.x + ox, p.z + oz) > 0.2 && w.heightAt(p.x + ox, p.z + oz) > 1; }
         if (wet || p.uphill > 0) {
           const s = w.slopeAt(p.x, p.z);
           const l = Math.hypot(s.gx, s.gz) || 1;
@@ -203,9 +207,8 @@ export class Agents {
         const ox = p.x, oz = p.z;
         p.x += p.dirX * p.speed * dt; p.z += p.dirZ * p.speed * dt;
         // skrzyżowania: losowy skręt
-        const crossed = (a, b, v) => (a < v && b >= v) || (a > v && b <= v);
-        const nodeX = p.dirX !== 0 ? xs.find((x) => crossed(ox, p.x, x)) : undefined;
-        const nodeZ = p.dirZ !== 0 ? zs.find((z) => crossed(oz, p.z, z)) : undefined;
+        const nodeX = p.dirX !== 0 ? przeciete(xs, ox, p.x) : undefined;
+        const nodeZ = p.dirZ !== 0 ? przeciete(zs, oz, p.z) : undefined;
         const node = nodeX !== undefined || nodeZ !== undefined;
         if (node) {
           if (nodeX !== undefined) p.x = nodeX; if (nodeZ !== undefined) p.z = nodeZ;

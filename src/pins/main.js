@@ -8,6 +8,7 @@ import { PRESETS } from './presets.js';
 import { PROGRAMS, runPrograms, startProgram } from './programs.js';
 import { BRUSH_OPS, brush, press, buildSurface, CurveLine } from './tools.js';
 import { PinHud, PinMenu, CameraMonitor, TOOLS, PROGRAM_KEYS } from './ui.js';
+import { rozgrzej } from '../usprawnienia.js';
 
 const params = new URLSearchParams(location.search);
 const RES_LIST = [150, 200, 250, 300, 400];
@@ -552,6 +553,7 @@ function simStep(dt) {
   physics.step(dt);
 }
 
+rozgrzej(renderer, scene, camera);
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta());
   clockT += dt;

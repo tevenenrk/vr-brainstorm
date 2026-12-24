@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CanvasPanel } from '../hud.js';
 import { Clay, PALETTE, H, N } from './clay.js';
+import { rozgrzej } from '../usprawnienia.js';
 
 // Plastelina VR: bryła na obrotowym talerzu, którą formujesz dłońmi (śledzenie dłoni) albo kontrolerami.
 const V = () => new THREE.Vector3();
@@ -376,6 +377,7 @@ function frame() {
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(frame);
+rozgrzej(renderer, scene, camera);
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
 // ---------- start ----------

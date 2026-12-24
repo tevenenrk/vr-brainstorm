@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../terrain.js';
+import { iglak, lisciaste, zWersjami, cienTerenu, kepy } from '../drzewa.js';
 
 // Kwadratowy miniaturowy świat 2 × 2 km. Jednostki: metry "makiety" (wysokości przesadzone).
 export const W = 2000;
@@ -386,7 +387,7 @@ export class World {
     geo.computeBoundingSphere();
     this.basePos = pos.slice(); this.baseNrm = nrm.slice(); this.baseCol = col.slice();
     this.mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
-    this.mesh.receiveShadow = true; this.mesh.castShadow = true;
+    this.mesh.receiveShadow = true; this.mesh.castShadow = true; cienTerenu(this.mesh, RES, RES);
     this.group.add(this.mesh);
   }
 
@@ -670,11 +671,11 @@ export class World {
       }
     }
     this.trees = [];
-    this.treeMeshes = {};
-    for (const kind of Object.keys(lists)) {
-      const list = lists[kind];
-      const mesh = new THREE.InstancedMesh(geos[kind], new THREE.MeshLambertMaterial({ flatShading: true }), Math.max(1, list.length));
-      mesh.count = list.length;
+    geos.conifer = iglak(geos.conifer, 0.87); geos.decid = lisciaste(geos.decid, 0.87);
+    const mat = new THREE.MeshLambertMaterial({ flatShading: true }), kepa = (t) => Math.floor((t[0] + W / 2) / (W / 3)) + 3 * Math.floor((t[2] + W / 2) / (W / 3));
+    for (const kind of Object.keys(lists)) for (const list of geos[kind].userData.zakresy ? kepy(lists[kind], kepa) : [lists[kind]]) {
+      const mesh = new THREE.InstancedMesh(geos[kind], mat, Math.max(1, list.length));
+      mesh.count = list.length; if (geos[kind].userData.zakresy) zWersjami(mesh, [600, 1600]);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       const base = new THREE.Color(...colors[kind]);
       list.forEach((tr, i) => {
@@ -684,7 +685,6 @@ export class World {
       });
       mesh.castShadow = true; mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
-      this.treeMeshes[kind] = mesh;
       this.group.add(mesh);
     }
     this.treeGrid = new Map();

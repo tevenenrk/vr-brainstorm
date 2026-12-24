@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+const ZLOTY = new THREE.Color(1, 0.85, 0.3), OSMALONY = new THREE.Color(0.25, 0.22, 0.2), WYBRANY = new THREE.Color(0.4, 0.9, 1);
 
 const G = 9.81;
 const DEG = Math.PI / 180;
@@ -74,7 +75,7 @@ export class Group {
       this.planes.push(p);
     }
   }
-  get leader() { return this.planes.find((p) => p.state === 'fly'); }
+  get leader() { const l = this.planes; for (let i = 0; i < l.length; i++) if (l[i].state === 'fly') return l[i]; return undefined; }
 }
 
 export class Airforce {
@@ -329,10 +330,10 @@ export class Airforce {
       this._m.compose(p.pos, p.quaternion(this._q), this._ps);
       m.setMatrixAt(counts[p.type], this._m);
       this._c.copy(p.def.color);
-      if (p.group.player) this._c.lerp(new THREE.Color(1, 0.85, 0.3), 0.6);
+      if (p.group.player) this._c.lerp(ZLOTY, 0.6);
       if (p.state !== 'fly') this._c.multiplyScalar(0.35);
-      else if (p.hp < p.def.hp) this._c.lerp(new THREE.Color(0.25, 0.22, 0.2), 0.4);
-      if (p.selected) this._c.lerp(new THREE.Color(0.4, 0.9, 1), 0.5);
+      else if (p.hp < p.def.hp) this._c.lerp(OSMALONY, 0.4);
+      if (p.selected) this._c.lerp(WYBRANY, 0.5);
       m.setColorAt(counts[p.type], this._c);
       counts[p.type]++;
     }
@@ -353,12 +354,12 @@ export class Airforce {
           const cr = this.predClimb(p, L, y - dy, h);
           if (Math.abs(turned) < 2.1) { yaw += tr * h; turned += tr * h; }
           y = Math.max(y + cr * h, 60);
-          const cp = Math.cos(Math.atan2(cr, p.speed));
+          const cp = p.speed / Math.sqrt(cr * cr + p.speed * p.speed || 1);
           x += Math.sin(yaw) * p.speed * cp * h; z += Math.cos(yaw) * p.speed * cp * h;
           if (k % 2 === 0 && v + 2 <= pos.length / 3) {
             const fade = 1 - t / this.PRED_T * 0.7;
-            pos.set([x0, y0, z0, x, y, z], v * 3);
-            col.set([c.r * fade, c.g * fade, c.b * fade, c.r * fade, c.g * fade, c.b * fade], v * 3);
+            const a = v * 3; pos[a] = x0; pos[a + 1] = y0; pos[a + 2] = z0; pos[a + 3] = x; pos[a + 4] = y; pos[a + 5] = z;
+            col[a] = col[a + 3] = c.r * fade; col[a + 1] = col[a + 4] = c.g * fade; col[a + 2] = col[a + 5] = c.b * fade;
             v += 2;
           }
           const tt = t + h;

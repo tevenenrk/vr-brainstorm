@@ -10,6 +10,7 @@ import { RUCHY } from './walka.js';
 import { Zawodnik, Sparing, dotknij } from './zawodnik.js';
 import { obudz, graj } from './dzwiek.js';
 import { PALCE } from '../../assety-vr/biblioteka/procanim/gesty.js';
+import { rozgrzej } from '../usprawnienia.js';
 
 // Tryb „Postać”: szkielet ze stawami (baza pod animacje z plików ruchu), stanie, chód proceduralny,
 // odtwarzanie plików BVH / JSON / CSV, podgląd oryginalnego szkieletu z pliku i podgląd stawów.
@@ -409,6 +410,7 @@ function frame() {
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(frame);
+rozgrzej(renderer, scene, camera);
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
 // ---------- start ----------

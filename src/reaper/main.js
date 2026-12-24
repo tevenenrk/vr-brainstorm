@@ -7,6 +7,7 @@ import { FirePortal, K_FULL } from './fire.js';
 import { Afterlife, T_LIGHT } from './afterlife.js';
 import { Judgement } from './judgement.js';
 import { ReaperAudio } from './audio.js';
+import { rozgrzej } from '../usprawnienia.js';
 
 const params = new URLSearchParams(location.search);
 const STOP = 1.85;          // odległość, z której kostucha tnie
@@ -82,7 +83,7 @@ let modelState = 'ładowanie';
 loadModel('./assets/reaper/reaper.glb').then((g) => {
   reaper.useModel(g);
   reaper.root.traverse((o) => { if (o.material) reaperMats.add(o.material); });
-  reaperStencil = null; modelState = 'ok';
+  reaperStencil = null; modelState = 'ok'; rozgrzej(renderer, scene, camera);
 }).catch((e) => { console.warn('Model kostuchy niedostępny', e); modelState = 'błąd'; });
 
 // zaciemnienie pokoju (rysowane jako pierwsze, przyciemnia obraz z kamer) i czerń po cięciu

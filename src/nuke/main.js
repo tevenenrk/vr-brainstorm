@@ -6,6 +6,7 @@ import { TableManipulator } from '../table.js';
 import { CanvasPanel } from '../hud.js';
 import { NukeWorld, SIZE, MAP_SCALE } from './world.js';
 import { BOMBS, blastParams, shockR, NukeBlast } from './blast.js';
+import { rozgrzej } from '../usprawnienia.js';
 
 const params = new URLSearchParams(location.search);
 const SHADOWS = params.get('shadows') !== '0';
@@ -396,6 +397,7 @@ function simStep(sdt, dt) {
   effects.update(sdt);
 }
 
+rozgrzej(renderer, scene, camera);
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta());
   clockT += dt;

@@ -10,6 +10,7 @@ import { KaijuAudio } from './audio.js';
 import { Robot } from './robot.js';
 import { Traffic } from './traffic.js';
 import { nowyLod, przyciskModeli, modeleGodzilla } from '../modele.js';
+import { rozgrzej } from '../usprawnienia.js';
 
 const params = new URLSearchParams(location.search);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -1476,6 +1477,7 @@ function frame() {
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(frame);
+rozgrzej(renderer, scene, camera);
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
 // ---------- menu HTML (komputer) i menu główne ----------

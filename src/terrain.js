@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   MAP_W, MAP_D, RES_X, RES_Z, WATER_LEVEL, BASE_Y, HOME, CRATER,
 } from './config.js';
+import { iglak, lisciaste, zWersjami, cienTerenu, kepy } from './drzewa.js';
 
 // ---------- losowość i szum ----------
 export function mulberry32(a) {
@@ -244,6 +245,7 @@ export class Terrain {
     this.mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
     this.mesh.receiveShadow = true;
     this.mesh.castShadow = true;
+    cienTerenu(this.mesh, RES_X, RES_Z);
     this.group.add(this.mesh);
   }
 
@@ -463,8 +465,8 @@ export class Terrain {
       }
     }
     this.trees = [];
-    const mk = (geo, list, base) => {
-      const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ flatShading: true }), list.length);
+    const mk = (geo, mat, list, base) => {
+      const mesh = zWersjami(new THREE.InstancedMesh(geo, mat, list.length));
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
       list.forEach((tr, i) => {
         p.set(tr[0], tr[1], tr[2]); q.setFromAxisAngle(UP, tr[4]); s.setScalar(tr[3]);
@@ -477,8 +479,10 @@ export class Terrain {
       mesh.computeBoundingSphere();
       this.group.add(mesh);
     };
-    mk(conifer, listC, new THREE.Color(0.2, 0.38, 0.2));
-    mk(decid, listD, new THREE.Color(0.33, 0.52, 0.2));
+    const mat = new THREE.MeshLambertMaterial({ flatShading: true }), pas = (t) => Math.floor((t[2] + MAP_D / 2) / 500);
+    const gC = iglak(conifer), gD = lisciaste(decid);
+    for (const l of kepy(listC, pas)) mk(gC, mat, l, new THREE.Color(0.2, 0.38, 0.2));
+    for (const l of kepy(listD, pas)) mk(gD, mat, l, new THREE.Color(0.33, 0.52, 0.2));
     this.treeGrid = new Map();
     for (const t of this.trees) {
       const key = Math.floor(t.x / 50) + ',' + Math.floor(t.z / 50);

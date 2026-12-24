@@ -1,6 +1,9 @@
 // Powrót do menu głównego i sprzątanie pamięci — zwykły skrypt w <head> każdego trybu (po jezyk.js).
 // Każdy tryb to osobna strona: przejście przez menu główne zwalnia całą pamięć poprzedniego trybu.
 (() => {
+  // Math.hypot w przeglądarce jest wolny i przy każdym wywołaniu zostawia śmieci w pamięci; gry liczą nim odległości tysiące razy na klatkę
+  const hyp = Math.hypot; Math.hypot = function (a, b, c) { return arguments.length === 2 ? Math.sqrt(a * a + b * b) : arguments.length === 3 ? Math.sqrt(a * a + b * b + c * c) : hyp.apply(Math, arguments); };
+
   const plotna = new Set(), dzwieki = new Set();
   // zapamiętaj konteksty 3D i dźwięku, żeby przy wyjściu od razu oddać pamięć karty graficznej
   const gc = HTMLCanvasElement.prototype.getContext;

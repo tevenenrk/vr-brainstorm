@@ -8,6 +8,7 @@ import { Smoke } from './smoke.js';
 import { GUNS, POUCH_CAP, AMMO_NAME, rifleMesh, sniperMesh, launcherMesh, pistolMesh, knifeMesh, magMesh, grenadeMesh, ruchBroni, zDaleka, Luski, Items, Minigun, Fx } from './gear.js';
 import { TrenchAudio } from './audio.js';
 import { nowyLod, przyciskModeli, modeleOkopy } from '../modele.js';
+import { rozgrzej } from '../usprawnienia.js';
 
 const params = new URLSearchParams(location.search);
 const EYE_T = 0.52;                    // wysokość oczu stojącego gracza nad gruntem (tuż nad workami)
@@ -82,7 +83,7 @@ function ustawMape(n) {
   if (map.nazwa === n) return;
   usunLodzie(); audio.usunPetle('mg'); audio.usunPetle('sp');
   scene.remove(map.group); zwolnij(map.group); map.zwolnij?.(); scene.remove(stopnie); zwolnij(stopnie); for (const g of guns) scene.remove(g.root);
-  map = new MAPY[n](); podlaczMape();
+  map = new MAPY[n](); podlaczMape(); rozgrzej(renderer, scene, camera);
 }
 function usunLodzie() { for (const l of map.lodzie) l.usun(); map.lodzie.length = 0; audio.usunPetle('lodz'); }
 podlaczMape();

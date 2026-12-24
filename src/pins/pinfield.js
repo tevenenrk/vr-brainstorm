@@ -2,6 +2,9 @@ import * as THREE from 'three';
 
 // Matryca pinów renderowana w całości na GPU: wysokości siedzą w teksturze,
 // a shader ustawia każdy pin (wierzch + ściany dzielone z sąsiadami).
+// Pole jest podzielone na bloki BL × BL pinów: blok, w którym wszystko leży na jednej wysokości, to jeden kwadrat z narysowanymi
+// pinami; dopiero nierówny blok dostaje prawdziwe słupki. Cienie rysują co drugi pin.
+const BL = 10;
 const PIN_GLSL = /* glsl */`
 uniform sampler2D uPinH;
 uniform sampler2D uPinC;
@@ -11,6 +14,9 @@ uniform vec2 uOrigin;
 uniform float uColorMode;
 uniform float uMaxH;
 attribute float aPart;
+attribute vec2 aPin;
+attribute vec2 aBlok;
+uniform float uKrok;
 varying vec2 vPinUV;
 varying float vPart;
 varying float vDepth;
@@ -25,9 +31,9 @@ vec3 pinRamp(float t) {
   return t < 0.33 ? mix(a, b, t / 0.33) : t < 0.66 ? mix(b, c, (t - 0.33) / 0.33) : mix(c, d, (t - 0.66) / 0.34);
 }
 void pinCompute(out vec3 P, out vec3 N) {
-  int id = gl_InstanceID;
-  int c = id % uGrid.x;
-  int r = id / uGrid.x;
+  int c = int(aBlok.x + aPin.x);
+  int r = int(aBlok.y + aPin.y);
+  if (c >= uGrid.x || r >= uGrid.y) { P = vec3(0.0); N = vec3(0.0, 1.0, 0.0); return; }
   float h = pinH(c, r);
   float x0 = uOrigin.x + float(c) * uPitch;
   float z0 = uOrigin.y + float(r) * uPitch;
@@ -35,25 +41,25 @@ void pinCompute(out vec3 P, out vec3 N) {
   vPinCol = texelFetch(uPinC, ivec2(c, r), 0).rgb;
   float hc = h;
   if (aPart < 0.5) {
-    P = vec3(x0 + position.x * uPitch, h, z0 + position.z * uPitch);
+    P = vec3(min(x0 + position.x * uPitch * uKrok, -uOrigin.x), h, min(z0 + position.z * uPitch * uKrok, -uOrigin.y));
     N = vec3(0.0, 1.0, 0.0);
   } else if (aPart < 1.5) {
-    float hn = pinH(c + 1, r);
+    float hn = pinH(c + int(uKrok), r);
     float lo = min(h, hn), hi = max(h, hn);
     float s = h >= hn ? 1.0 : -1.0;
     float a = s > 0.0 ? position.y : 1.0 - position.y;
     float y = mix(lo, hi, a);
-    P = vec3(x0 + uPitch, y, z0 + position.z * uPitch);
+    P = vec3(min(x0 + uPitch * uKrok, -uOrigin.x), y, z0 + position.z * uPitch * uKrok);
     N = vec3(s, 0.0, 0.0);
     vDepth = hi - y; hc = hi;
     if (s < 0.0) vPinCol = texelFetch(uPinC, ivec2(min(c + 1, uGrid.x - 1), r), 0).rgb;
   } else {
-    float hn = pinH(c, r + 1);
+    float hn = pinH(c, r + int(uKrok));
     float lo = min(h, hn), hi = max(h, hn);
     float s = h >= hn ? 1.0 : -1.0;
     float a = s > 0.0 ? position.y : 1.0 - position.y;
     float y = mix(lo, hi, a);
-    P = vec3(x0 + position.x * uPitch, y, z0 + uPitch);
+    P = vec3(x0 + position.x * uPitch * uKrok, y, min(z0 + uPitch * uKrok, -uOrigin.y));
     N = vec3(0.0, 0.0, s);
     vDepth = hi - y; hc = hi;
     if (s < 0.0) vPinCol = texelFetch(uPinC, ivec2(c, min(r + 1, uGrid.y - 1)), 0).rgb;
@@ -87,6 +93,22 @@ void borderCompute(out vec3 P, out vec3 N) {
 }
 `;
 
+// płaskie bloki: kwadrat; kolor i szpary między pinami liczy fragment shader z położenia
+const PLASKI_GLSL = /* glsl */`
+uniform sampler2D uPinH;
+uniform ivec2 uGrid;
+uniform float uPitch;
+uniform vec2 uOrigin;
+attribute vec2 aBlok;
+varying vec2 vPole;
+varying float vWys;
+vec3 plaskiP() {
+  vec2 k = min(aBlok + position.xz * float(${BL}), vec2(uGrid));
+  vWys = texelFetch(uPinH, ivec2(aBlok), 0).r; vPole = k;
+  return vec3(uOrigin.x + k.x * uPitch, vWys, uOrigin.y + k.y * uPitch);
+}
+`;
+
 function pinGeometry() {
   // część 0: wierzch, 1: ściana wschodnia (x=1), 2: ściana południowa (z=1)
   const pos = [], part = [], idx = [];
@@ -94,10 +116,23 @@ function pinGeometry() {
   quad([[0, 0, 0], [0, 0, 1], [1, 0, 0], [1, 0, 1]], 0, [0, 1, 2, 2, 1, 3]);
   quad([[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1]], 1, [0, 1, 2, 2, 1, 3]);
   quad([[0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], 2, [0, 1, 2, 1, 3, 2]);
+  // powielenie na cały blok, potem rzadsza wersja (co drugi pin) do cieni
+  const P = [], C = [], A = [], X = [], ile = part.length, zakresy = [];
+  for (const krok of [1, 2]) {
+    const od = X.length;
+    for (let r = 0; r < BL; r += krok) for (let c = 0; c < BL; c += krok) { const b = A.length; for (let k = 0; k < ile; k++) { P.push(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); A.push(part[k]); C.push(c, r); } for (const i of idx) X.push(b + i); }
+    zakresy.push([od, X.length - od]);
+  }
   const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
-  g.setIndex(idx);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('aPart', new THREE.Float32BufferAttribute(A, 1));
+  g.setAttribute('aPin', new THREE.Float32BufferAttribute(C, 2));
+  g.setIndex(X); g.userData.zakresy = zakresy; g.setDrawRange(...zakresy[0]);
+  return g;
+}
+function plaskaGeometria() {
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]);
   return g;
 }
 
@@ -147,7 +182,10 @@ export class PinField {
     U.uPinH.value = this.heightTex; U.uPinC.value = this.colorTex;
     U.uGrid.value.set(cols, this.rows); U.uPitch.value = this.pitch; U.uOrigin.value.set(this.ox, this.oz);
     if (!this.mesh) this.createMeshes();
-    this.mesh.geometry.instanceCount = n;
+    // bloki: lista nierównych (słupki) i płaskich (kwadraty); brudne = do ponownego sprawdzenia
+    this.bc = Math.ceil(cols / BL); this.br = Math.ceil(this.rows / BL); const nb = this.bc * this.br;
+    this.brudne = new Uint8Array(nb).fill(1); this.nierowne = new Uint8Array(nb).fill(2); this.slupki = 0;
+    for (const m of [this.mesh, this.plaskie]) { const a = m.geometry; a.dispose(); a.setAttribute('aBlok', new THREE.InstancedBufferAttribute(new Float32Array(nb * 2), 2).setUsage(THREE.DynamicDrawUsage)); a.instanceCount = 0; }
     this.border.geometry.instanceCount = cols + this.rows;
     this.dirty = true;
   }
@@ -155,7 +193,7 @@ export class PinField {
   createMeshes() {
     const U = this.uniforms;
     const inject = (sh) => {
-      Object.assign(sh.uniforms, U);
+      Object.assign(sh.uniforms, U, { uKrok: { value: 1 } });
       sh.vertexShader = PIN_GLSL + sh.vertexShader
         .replace('#include <beginnormal_vertex>', 'vec3 pinP; vec3 pinN; pinCompute(pinP, pinN); vec3 objectNormal = pinN;')
         .replace('#include <begin_vertex>', 'vec3 transformed = pinP;');
@@ -170,10 +208,26 @@ export class PinField {
     mat.onBeforeCompile = inject;
     const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     depthMat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, U);
+      Object.assign(sh.uniforms, U, { uKrok: { value: 2 } });
       sh.vertexShader = PIN_GLSL + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 pinP; vec3 pinN; pinCompute(pinP, pinN); vec3 transformed = pinP;');
     };
     this.mesh = new THREE.Mesh(pinGeometry(), mat);
+    this.mesh.onBeforeShadow = (r, o, k, kc, g) => { g.setDrawRange(...g.userData.zakresy[1]); };
+    this.mesh.onAfterShadow = (r, o, k, kc, g) => { g.setDrawRange(...g.userData.zakresy[0]); };
+    const pm = new THREE.MeshLambertMaterial();
+    pm.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, U);
+      sh.vertexShader = PLASKI_GLSL + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = plaskiP();');
+      const rampa = PIN_GLSL.slice(PIN_GLSL.indexOf('vec3 pinRamp'), PIN_GLSL.indexOf('void pinCompute'));
+      sh.fragmentShader = 'uniform sampler2D uPinC;\nuniform ivec2 uGrid;\nuniform float uColorMode;\nuniform float uMaxH;\nvarying vec2 vPole;\nvarying float vWys;\n' + rampa + sh.fragmentShader
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          { vec2 pe = fract(vPole); vec2 sz = fwidth(vPole); pe = min(pe, 1.0 - pe);
+          float pinShade = mix(0.68, 1.0, smoothstep(0.03, 0.12, min(pe.x, pe.y))); pinShade = mix(pinShade, 0.95, smoothstep(0.35, 0.9, max(sz.x, sz.y)));
+          vec3 pc = texelFetch(uPinC, ivec2(clamp(vPole, vec2(0.0), vec2(uGrid) - 0.5)), 0).rgb;
+          if (uColorMode > 0.5) pc = mix(pc, pinRamp(vWys / uMaxH), 0.85);
+          diffuseColor.rgb *= pc * pinShade; }`);
+    };
+    this.plaskie = new THREE.Mesh(plaskaGeometria(), pm); this.plaskie.frustumCulled = false; this.plaskie.receiveShadow = true; this.group.add(this.plaskie);
     this.mesh.customDepthMaterial = depthMat;
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
@@ -260,19 +314,32 @@ export class PinField {
     const { h, vel, target, boost, n } = this;
     const maxH = this.maxH;
     const s0 = this.speed * dt;
-    let moved = false;
+    const { brudne, cols, bc } = this; let moved = false;
     for (let i = 0; i < n; i++) {
-      let t = target[i];
-      if (t < 0) t = 0; else if (t > maxH) t = maxH;
+      const t = Math.min(maxH, Math.max(0, target[i]));
       const d = t - h[i];
       if (d === 0) { if (vel[i] !== 0) vel[i] = 0; continue; }
       const s = boost[i] > 0 ? s0 * boost[i] : s0;
       const st = d > s ? s : d < -s ? -s : d;
       h[i] += st;
       vel[i] = st / dt;
-      moved = true;
+      moved = true; const r = (i / cols) | 0; brudne[((r / BL) | 0) * bc + (((i - r * cols) / BL) | 0)] = 1;
     }
-    if (moved || this.dirty) { this.heightTex.needsUpdate = true; this.dirty = false; }
+    if (moved || this.dirty) { this.heightTex.needsUpdate = true; this.podziel(this.dirty); this.dirty = false; }
     return moved;
+  }
+  // które bloki są płaskie (razem z krawędzią do sąsiadów po prawej i niżej — tam blok rysuje ściany)
+  podziel(wszystko) {
+    const { brudne, nierowne, bc, br, h, cols, rows } = this; let zmiana = wszystko;
+    for (let b = 0; b < br; b++) for (let a = 0; a < bc; a++) {
+      const k = b * bc + a; if (!wszystko && !brudne[k] && !(a + 1 < bc && brudne[k + 1]) && !(b + 1 < br && brudne[k + bc])) continue;
+      const c0 = a * BL, r0 = b * BL, c1 = c0 + BL, r1 = r0 + BL, w = h[r0 * cols + c0]; let nr = 0;
+      for (let r = r0; r <= r1 && r <= rows && !nr; r++) for (let c = c0; c <= c1 && c <= cols; c++) { if (c === c1 && r === r1) continue; const v = c < cols && r < rows ? h[r * cols + c] : 0; if (Math.abs(v - w) > 1e-5) { nr = 1; break; } }
+      if (nierowne[k] !== nr) { nierowne[k] = nr; zmiana = true; }
+    }
+    brudne.fill(0); if (!zmiana) return;
+    const A = this.mesh.geometry.attributes.aBlok, B = this.plaskie.geometry.attributes.aBlok; let na = 0, nb = 0;
+    for (let b = 0; b < br; b++) for (let a = 0; a < bc; a++) if (nierowne[b * bc + a]) { A.array[na * 2] = a * BL; A.array[na * 2 + 1] = b * BL; na++; } else { B.array[nb * 2] = a * BL; B.array[nb * 2 + 1] = b * BL; nb++; }
+    A.needsUpdate = B.needsUpdate = true; this.mesh.geometry.instanceCount = na; this.plaskie.geometry.instanceCount = nb; this.slupki = na;
   }
 }
