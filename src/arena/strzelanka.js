@@ -16,7 +16,7 @@ const gra = { faza: 'pokaz', t: 0, wynik: [0, 0], czas: CZAS, feed: [], tab: fal
 
 // ---------- broń gracza ----------
 // kolba tuż przy oku znika, żeby przy celowaniu nie zasłaniała widoku
-const przyOku = (m) => { if (m.userData.przyOku || !(m.isMeshPhongMaterial || m.isMeshStandardMaterial)) return m; const n = m.clone(); n.userData.przyOku = true; n.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif (vViewPosition.z < 0.17 + 0.05 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453)) discard;'); }; n.customProgramCacheKey = () => 'przyOku'; return n; };
+const przyOku = (m) => { if (m.userData.przyOku || !(m.isMeshPhongMaterial || m.isMeshStandardMaterial)) return m; const n = m.clone(); n.userData.przyOku = true; n.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nif (vViewPosition.z < 0.11) discard;'); }; n.customProgramCacheKey = () => 'przyOku'; return n; };
 const zbr = {}; for (const [id, D] of Object.entries(BRON)) { const mesh = D.mesh(); mesh.visible = false; mesh.traverse((o) => { o.frustumCulled = false; if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(przyOku) : przyOku(o.material); }); S.scena.add(mesh); zbr[id] = { id, D, mesh, mag: D.mag, cd: 0, kick: 0, zam: 0, t: 0, dl: 0 }; }
 let plecak = [U.bron, 'pistolet'], nr = 0, ads = 0, celuje = false, zmiana = 1, wstrzas = 0, melee = 0, rozrz = 0, granTrz = null, celownikZ = 0, unosz = 0, podparta = false; const B = () => zbr[plecak[nr]]; const kolys = { x: 0, y: 0 };
 const granWR = grenadeMesh(); granWR.visible = false; S.scena.add(granWR);

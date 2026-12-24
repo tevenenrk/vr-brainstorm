@@ -91,6 +91,25 @@ Tryby:
 - **Wejdź w VR:** wirtualny pokój.
 - **Mixed Reality:** passthrough, czyli platforma unosi się w Twoim prawdziwym pokoju.
 
+## Tryb: Strzelanka (drużynowa)
+
+`strzelanka.html` — dwie drużyny (Jastrzębie i Skorpiony, 4–8 na 4–8), do 50 trafień albo 10 minut. Grasz razem z botami.
+
+- **Mapy:** Osada (miasteczko z piętrowymi domami) i Port (kontenery, hale, suwnica). `?mapa=port` otwiera od razu Port.
+- **Broń:** karabin, pistolet maszynowy, strzelba, snajperka z działającą lunetą, zawsze pistolet i dwa granaty. Można uderzyć kolbą.
+- **VR:** lewa gałka ruch, prawa obrót / skok / kucnięcie, spust strzał, chwyt drugą dłonią przy lufie, A przeładuj, B zmiana broni, spust drugiej ręki granat, X wyniki, Y menu.
+- **Komputer:** WASD, Shift, Spacja, C, mysz, R, Q, G, V, Tab, Esc.
+
+## Tryb: Walka na ulicy
+
+`walka.html` — bijatyka wręcz: dziesięć fal z dwoma szefami (Żelazny Książę, Smok) albo gra bez końca o rekord.
+
+- **VR:** liczy się prawdziwy ruch pięści (szybciej = mocniej), obie pięści przed twarzą to blok. A kopnięcie, X kolano, B furia, prawa gałka w górę odskok, Y menu.
+- **Komputer:** lewy przycisk myszy seria ciosów, prawy blok, E / Q / F kopnięcia i podbródkowy, Spacja odskok, R furia.
+- Blok w ostatniej chwili to kontra, trafienia ładują furię, w co drugiej fali pojawia się apteczka.
+
+Kod obu trybów jest w `src/arena/`. Mapy są opisane w `mapy.js`, a ich światło jest policzone z góry — po każdej zmianie mapy trzeba uruchomić `node narzedzia/arena-swiatlo.mjs assets/arena <osada|port|zaulek> 80` (inaczej gra ostrzega w konsoli, że światło jest nieaktualne).
+
 ## Tryb: Makieta katastrof
 
 Kwadratowy świat 2 × 2 km (0,8 m × 0,8 m na stole). Są w nim:

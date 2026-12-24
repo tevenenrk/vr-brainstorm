@@ -3,7 +3,9 @@ import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFa
 import { TRYBY } from './tryby.js';
 
 // Sala menu w VR: karty trybów na łuku, promień z kontrolera albo dłoni, spust / szczypta = wybór.
-const W = 512, H = 384, KW = 0.62, KH = KW * H / W, R = 2.1, RZEDY = [5, 4, 4];
+const W = 512, H = 384, KW = 0.62, KH = KW * H / W, R = 2.1;
+// trzy rzędy, pełniejsze u góry — liczone z liczby trybów
+const RZEDY = [2, 1, 0].map((k) => Math.floor((TRYBY.length + k) / 3));
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export function zbuduj(renderer) {
