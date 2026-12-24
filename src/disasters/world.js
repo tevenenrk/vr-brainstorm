@@ -427,7 +427,7 @@ export class World {
     geo.setIndex(idxA);
     const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     m.receiveShadow = true;
-    this.group.add(m);
+    this.group.add(m); (this.krawedz ??= []).push(m);
   }
 
   buildPlatform() {
@@ -440,7 +440,7 @@ export class World {
     this.group.add(rim);
     const bottom = new THREE.Mesh(new THREE.BoxGeometry(W + 20, 8, W + 20), new THREE.MeshLambertMaterial({ color: 0x1c2024 }));
     bottom.position.y = BASE_Y - 39;
-    this.group.add(bottom);
+    this.group.add(bottom); (this.krawedz ??= []).push(slab, rim, bottom);
   }
 
   buildBridges() {
@@ -718,6 +718,7 @@ export class World {
     y = Math.min(y, this.heightAt(t.x, t.z) - 0.5);
     if (t.state === 'buried') y -= 20;
     m.compose(new THREE.Vector3(t.x, y, t.z), q, s);
+    if (t.zbliska) { t.zbliska(t, m, col); m.makeScale(0, 0, 0); }      // tę samą sztukę rysuje dokładniejszy model (okolica.js)
     t.mesh.setMatrixAt(t.i, m);
     t.mesh.setColorAt(t.i, col);
     t.mesh.instanceMatrix.needsUpdate = true; t.mesh.instanceColor.needsUpdate = true;

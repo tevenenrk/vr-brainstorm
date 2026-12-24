@@ -155,6 +155,7 @@ class Warstwa {
     const mat = new THREE.MeshLambertMaterial(o);
     if (this.o.swiatlo && o.map) { mat.emissive.set(0xffffff); mat.emissiveMap = o.map; mat.emissiveIntensity = this.o.swiatlo; }
     if (this.o.dwustronny || this.o.ciecie) mat.side = THREE.DoubleSide;
+    if (this.o.maluj) this.o.maluj(mat, this.srodek, this.wym);
     if (this.R) ozywienie(mat, this.pal, p === 0 ? 4 : p === 1 ? 2 : 1, p < 2, !!this.o.ciecie);
     return mat;
   }

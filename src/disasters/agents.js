@@ -99,6 +99,7 @@ export class Agents {
   // ---------- obrażenia ----------
   killPerson(p, how = 'dead') {
     if (p.state !== 'alive' && p.state !== 'swept') return false;
+    if (p.gracz && p.wieczny) { p.oberwal = how; return false; }      // nieśmiertelny gracz
     p.state = how; p.t = 0; p.fall = Math.random() * Math.PI * 2;
     this.stats.dead++;
     return true;
@@ -150,6 +151,14 @@ export class Agents {
     return n;
   }
 
+  // gracz w skórze mieszkańca: chodzi sam (czlowiek.js), ale woda, lawa i wybuchy działają na niego tak jak na innych
+  gracz(p, dt, water, lava) {
+    p.t += dt; p.lot = null; if (p.state !== 'alive' && p.state !== 'swept') return; if (lava && lava.depthAt(p.x, p.z) > 0.3) { this.killPerson(p, 'burnt'); return; }
+    const v = water.velAt(p.x, p.z), sp = Math.hypot(v.u, v.v); p.wody = v.d; const q = (p.prad ??= { u: 0.5, v: 0.5 }); q.u = v.u; q.v = v.v;
+    if (p.state === 'alive') { if (v.d > 5.5 || (v.d > 2 && sp > 3.5) || (v.d > 1 && sp > 9)) { p.state = 'swept'; p.t = 0; p.plywa = 0; } }
+    else { p.plywa += dt; if (v.d < 1.6 || (v.d < 4 && sp < 1.5)) { p.state = 'alive'; p.t = 0; } else if (p.plywa > (sp > 4 ? 16 : 45)) this.killPerson(p, 'utoniecie'); }
+  }
+
   // ---------- ruch ----------
   // dangers: [{x,z,r}] — ludzie uciekają; fluid — woda (porywa ludzi i auta)
   update(dt, dangers, water, lava) {
@@ -157,6 +166,7 @@ export class Agents {
     this.water = water;
     const { xs, zs } = TOWN;
     for (const p of this.people) {
+      if (p.gracz) { this.gracz(p, dt, water, lava); continue; }
       p.t += dt; if (p.lot) { this.krokLotu(p, dt); continue; }
       if (p.state === 'swept') {
         const v = water.velAt(p.x, p.z);
@@ -271,7 +281,7 @@ export class Agents {
     const mod = this.modeleWl?.() || false, uP = this.pMesh.userData, uC = this.cMesh.userData;
     let n = 0;
     for (const p of this.people) {
-      if (p.state === 'buried') continue;
+      if (p.state === 'buried' || p.gracz) continue;
       const rx = p.mode === 'street' && p.state === 'alive' ? p.x + (p.dirZ !== 0 ? p.side : 0) : p.x;
       const rz = p.mode === 'street' && p.state === 'alive' ? p.z + (p.dirX !== 0 ? p.side : 0) : p.z;
       let y = w.heightAt(rx, rz);

@@ -208,7 +208,7 @@ export class Avalanche extends Scenario {
 export class Flood extends Scenario {
   constructor(ctx) {
     super(ctx, null);
-    this.name = 'Powódź';
+    this.name = 'Powódź'; this.wys = 16 * (ctx.moc || 1);
     this.src = { x: DAM.x + DAM.dx * 60, z: DAM.z + DAM.dz * 60, rate: 0 };
     ctx.water.sources.push(this.src);
     const N = 760;
@@ -226,7 +226,7 @@ export class Flood extends Scenario {
     const raining = t < 70;
     water.rain = raining ? 0.01 : 0;
     this.src.rate = t < 80 ? 2500 : 0;
-    this.seaOffset = t < 8 ? 0 : t < 60 ? lerp(0, 16, smoothstep(8, 60, t)) : t < 85 ? 16 : lerp(16, 0, smoothstep(85, 125, t));
+    this.seaOffset = t < 8 ? 0 : t < 60 ? lerp(0, this.wys, smoothstep(8, 60, t)) : t < 85 ? this.wys : lerp(this.wys, 0, smoothstep(85, 125, t));
     this.ctx.darken(raining ? 0.55 : Math.max(0, 0.55 - (t - 70) / 20));
     for (let i = 0; i < this.drops.length; i++) {
       const d = this.drops[i];
@@ -259,7 +259,7 @@ export class Flood extends Scenario {
 export class Earthquake extends Scenario {
   constructor(ctx, p) {
     super(ctx, p);
-    this.name = 'Trzęsienie ziemi';
+    this.name = 'Trzęsienie ziemi'; this.moc = ctx.moc || 1;
     const w = ctx.world;
     this.cracks = [];
     for (let k = 0; k < 4; k++) {
@@ -274,7 +274,7 @@ export class Earthquake extends Scenario {
     ctx.fx.fala(p, 620, { czas: 5, kopula: false, szer: 13 });
     ctx.msg('TRZĘSIENIE ZIEMI!', '#ffd08a');
   }
-  I() { const t = this.t; return t < 2 ? t / 2 : t < 10 ? 1 : Math.max(0, 1 - (t - 10) / 8); }
+  I() { const t = this.t; return this.moc * (t < 2 ? t / 2 : t < 10 ? 1 : Math.max(0, 1 - (t - 10) / 8)); }
   dangers() { return this.t < 18 ? [{ x: this.p.x, z: this.p.z, r: 380 * this.I() }] : []; }
   update(dt) {
     this.t += dt;
@@ -353,7 +353,7 @@ export class Nuke extends Scenario {
     ctx.msg('WYBUCH JĄDROWY', '#ff6a5a');
     ctx.fx.gruz?.wybuch(p, 40, 95, 4, { kol: 0x4a4038, zar: 0.7, dym: 1, life: 8, r: 30 });
     for (const b of w.buildings) if (Math.hypot(b.x - p.x, b.z - p.z) < 62) w.usun(b);
-    this.zn = new FalaZniszczen(ctx, p, { R: 760, spal: 390, sila: 46, wstrzas: 7 }); ctx.wybuch?.(p, 700, 4);
+    this.zn = new FalaZniszczen(ctx, p, { R: 760 * (ctx.moc || 1), spal: 390 * (ctx.moc || 1), sila: 46, wstrzas: 7 }); ctx.wybuch?.(p, 700, 4);
   }
   dangers() { return this.t < 25 ? [{ x: this.p.x, z: this.p.z, r: 1000 }] : []; }
   update(dt) {
@@ -368,7 +368,7 @@ export class Tsunami extends Scenario {
   // od: od której sekundy zacząć (po uderzeniu w morze nie ma cofania), wys: wysokość fali
   constructor(ctx, o = {}) {
     super(ctx, null);
-    this.name = 'Tsunami'; this.t = o.od || 0; this.A = o.wys || 50; this.cof = o.od ? 0 : -12;
+    this.name = 'Tsunami'; this.t = o.od || 0; this.A = o.wys || 50 * (ctx.moc || 1); this.cof = o.od ? 0 : -12;
     this.fluidSpeed = 1.6;
     this.roar = false;
     if (!o.cicho) ctx.msg('Morze się cofa…', '#9fd0ff');

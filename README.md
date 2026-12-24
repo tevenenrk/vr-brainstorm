@@ -161,7 +161,19 @@ Na komputerze:
 - `Spacja`: pauza;
 - `+`/`-`: tempo;
 - `R`: odbuduj świat;
-- `O`: menu.
+- `O`: menu;
+- `H`: zostań mieszkańcem.
+
+**Zostań mieszkańcem** (przycisk w menu, na komputerze `H`):
+1. Wybierasz katastrofę i jej siłę. Nic się jeszcze nie zaczyna.
+2. Wskazujesz, gdzie ma uderzyć (jeśli dana katastrofa tego wymaga).
+3. Wskazujesz, gdzie chcesz stać. Świat staje się naturalnej wielkości i widzisz go oczami człowieka.
+4. Chodzisz po spokojnym mieście, a katastrofę uruchamiasz przyciskiem **A** (na komputerze `Enter`). Słychać wtedy syrenę.
+
+W skórze mieszkańca: lewa gałka — chodzenie (wciśnięta: bieg), prawa — obrót, **B** — menu (od nowa, inna katastrofa, tempo),
+**X** — nieśmiertelność, lewy **Y** — powrót do makiety. Na komputerze: `WSAD`, `Shift`, przeciąganie myszą, `I`, `R` — od nowa, `Esc`.
+Woda porywa, ogień parzy, walące się domy zasypują, a jeśli dotrwasz do końca, gra powie, że przeżyłeś.
+Po śmierci zaczynasz od nowa w tym samym miejscu, z odbudowanym światem.
 
 ## Tryb: Stół pinów
 
@@ -374,7 +386,8 @@ Przyciski:
 - **B**: menu (dodawanie oddziałów obu stron, gotowe armie, tempo);
 - lewy **Y**: wcielenie w żołnierza.
 
-**Wcielenie w żołnierza:** przejmujesz jednego człowieka z zaznaczonego oddziału, a świat robi się 1:1.
+**Wcielenie w żołnierza** (lewy **Y**, na komputerze `E`): bitwa się zatrzymuje, wskazujesz oddział (niebieski albo czerwony),
+stół przybliża się do niego, a potem wskazujesz konkretnego żołnierza. Spust i świat robi się 1:1, a Ty nim jesteś. **B** cofa wybór.
 - **Ruch:** chodzisz lewą gałką (albo fizycznie po pokoju), a prawą gałką obracasz się skokowo.
 - **Jeździec:** jako kawalerzysta siedzisz wyżej i poruszasz się szybciej. Cios kopią w pędzie to szarża.
 - **Walka:** w VR mieczem, włócznią i kopią nie trzeba klikać. Liczy się fizyczne trafienie: ostrze musi przeciąć
@@ -911,6 +924,7 @@ Kostucha po angielsku mówi „It is time” (`assets/reaper/its_time.mp3`, synt
 - `src/disasters/fluid.js`: symulacja wody i lawy (płytka woda, metoda „wirtualnych rur”).
 - `src/disasters/agents.js`: ludziki i samochody (ruch, ucieczka, porwanie przez wodę).
 - `src/disasters/scenarios.js`: skrypty katastrof i system pożarów.
+- `src/disasters/czlowiek.js`, `src/disasters/okolica.js`: widok oczami mieszkańca oraz niebo, ulice, trawa, drzewa z bliska i okolica za krawędzią makiety.
 - `src/disasters/ui.js`, `src/disasters/main.js`: panel, menu i pętla trybu katastrof.
 - `src/pins/pinfield.js`: matryca pinów renderowana na GPU (wysokości w teksturze), ruch pinów i przecięcie promienia.
 - `src/pins/physics.js`: fizyka brył sztywnych na powierzchni pinów.

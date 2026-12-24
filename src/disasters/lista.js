@@ -6,10 +6,10 @@ import { Godzilla } from './potwor.js';
 const met = (k, krotko) => ({ key: 'meteor_' + k, name: ROZMIARY[k].name, krotko, grupa: 'meteor', target: true, make: (c, p) => new Meteoryt(c, p, ROZMIARY[k]), hint: 'wskaż miejsce uderzenia' });
 export const DISASTERS = [
   { key: 'avalanche', name: 'Lawina', target: true, make: (c, p) => new Avalanche(c, p), hint: 'wskaż zbocze w górach' },
-  { key: 'flood', name: 'Powódź', target: false, make: (c) => new Flood(c), hint: 'ulewa i wezbrana rzeka' },
-  { key: 'quake', name: 'Trzęsienie ziemi', target: true, make: (c, p) => new Earthquake(c, p), hint: 'wskaż epicentrum' },
-  { key: 'nuke', name: 'Bomba atomowa', target: true, make: (c, p) => new Nuke(c, p), hint: 'wskaż cel' },
-  { key: 'tsunami', name: 'Tsunami', target: false, make: (c) => new Tsunami(c), hint: 'fala z morza' },
+  { key: 'flood', name: 'Powódź', target: false, moc: true, make: (c) => new Flood(c), hint: 'ulewa i wezbrana rzeka' },
+  { key: 'quake', name: 'Trzęsienie ziemi', target: true, moc: true, make: (c, p) => new Earthquake(c, p), hint: 'wskaż epicentrum' },
+  { key: 'nuke', name: 'Bomba atomowa', target: true, moc: true, make: (c, p) => new Nuke(c, p), hint: 'wskaż cel' },
+  { key: 'tsunami', name: 'Tsunami', target: false, moc: true, make: (c) => new Tsunami(c), hint: 'fala z morza' },
   { key: 'fire', name: 'Pożar lasu', target: true, make: (c, p) => new ForestFire(c, p), hint: 'wskaż las' },
   { key: 'dam', name: 'Urwanie tamy', target: false, make: (c) => new DamBreak(c), hint: 'zapora w górach' },
   { key: 'volcano', name: 'Superwulkan', target: false, make: (c) => new Supervolcano(c), hint: 'erupcja wulkanu' },

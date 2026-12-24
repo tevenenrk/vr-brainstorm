@@ -81,11 +81,29 @@ const ktoreAuto = (k) => (k < 55 ? 0 : k < 67 ? 1 : k < 78 ? 2 : k < 89 ? 3 : 4)
 // zwykłe auto przejmuje lakier z gry (szara tekstura × kolor), pozostałe mają swoje malowanie; wrak i spalone ciemnieją
 const LAKIER = (S, i, D, k) => { for (let q = 0; q < 3; q++) D[k + q] = 0.12 + S[i + q] * 2.6; };
 const MALOWANE = (S, i, D, k) => { const j = Math.max(S[i], S[i + 1], S[i + 2]) < 0.012 ? 0.08 : 1.05; D[k] = D[k + 1] = D[k + 2] = j; };
-const autaDo = (auto) => AUTA.map((model, n) => ({ ...auto, model, kolor: n ? MALOWANE : LAKIER }));
+// ten model nie ma tekstury: szyby, opony, felgi, światła i zderzaki wynikają z miejsca na nadwoziu (x — bok, y — wysokość, z — długość)
+const AUTO_GLSL = `
+  { vec3 q = vNad, n = abs(normalize(vNadN)); float bok = smoothstep(0.3, 0.36, abs(q.x)), kz = (abs(q.z) - 0.29) * 4.65, ky = (q.y + 0.272) * 1.46, r = length(vec2(kz, ky)), sz = step(0.115, q.y) * step(q.y, 0.42) * step(vNadN.y, 0.78 * length(vNadN));
+    float slup = step(0.6, n.x) * (step(abs(q.z - 0.02), 0.011) + step(abs(q.z - 0.235), 0.011) + step(0.405, q.z) + step(q.y, 0.135));
+    if (sz > 0.5 && slup < 0.5) diffuseColor.rgb = mix(vec3(0.035, 0.045, 0.055), vec3(0.22, 0.29, 0.34), smoothstep(0.1, 0.42, q.y));
+    else if (r < 0.34 && bok > 0.5) diffuseColor.rgb = r < 0.225 ? vec3(0.42) * (0.55 + 0.45 * step(0.0, cos(atan(ky, kz) * 5.0))) : vec3(0.03);
+    else if (q.y < -0.33) diffuseColor.rgb = vec3(0.05);
+    else if (abs(q.z) > 0.415 && q.y > -0.06 && q.y < 0.05 && abs(q.x) > 0.24) diffuseColor.rgb = q.z > 0.0 ? vec3(0.95, 0.95, 0.88) : vec3(0.62, 0.03, 0.03);
+    else if (q.z > 0.44 && q.y > -0.27 && q.y < -0.12 && abs(q.x) < 0.3) diffuseColor.rgb = vec3(0.045);
+  }`;
+const malujAuto = (mat, s, w) => {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uNs = { value: s }; sh.uniforms.uNw = { value: w }; const dlX = w.x > w.z, o = (v) => (dlX ? `${v}.zyx` : v);
+    sh.vertexShader = 'uniform vec3 uNs, uNw; varying vec3 vNad, vNadN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 nd = (position - uNs) / uNw; vNad = ${o('nd')}; vNadN = ${o('normal')};`);
+    sh.fragmentShader = 'varying vec3 vNad, vNadN;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + AUTO_GLSL);
+  };
+  mat.customProgramCacheKey = () => 'auto' + (w.x > w.z);
+};
+const autaDo = (auto) => AUTA.map((model, n) => ({ ...auto, model, kolor: n ? MALOWANE : LAKIER, maluj: n ? null : malujAuto }));
 export function modeleKatastrofy(lod, { world, agents }) {
-  const auto = { maxPelnych: 1, maxBlisko: 8, dopasuj: dopasuj(2.85) };
+  const auto = { maxPelnych: 0, maxBlisko: 6, dopasuj: dopasuj(2.85) };
   lod.podepnij(agents.cMesh, autaDo(auto), (i) => ktoreAuto(agents.cMesh.userData.klip[i] || 0));
-  lod.podepnij(agents.pMesh, { model: 'cywil', ruch: 'cywil', dopasuj: dopasuj(5.05), barwa: 0.3, jasnosc: 2.2, barwaD: 0.8, jasnoscD: 5, maxPelnych: 2, maxBlisko: 24 });
+  lod.podepnij(agents.pMesh, { model: 'cywil', ruch: 'cywil', dopasuj: dopasuj(5.05), barwa: 0.3, jasnosc: 2.2, barwaD: 0.8, jasnoscD: 5, maxPelnych: 0, maxBlisko: 10 });
   // budynki: źródłem jest sześcian 1×1×1 rozciągnięty do wymiarów domu, więc model też sprowadzamy do jednostkowej bryły
   const B = world.buildings, wsp = { barwa: 0.18, jasnosc: 1.15, maxPelnych: 1, maxBlisko: 14, prog: [460, 110, 18] };
   const M = [

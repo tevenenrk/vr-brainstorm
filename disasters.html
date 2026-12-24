@@ -20,7 +20,7 @@
     #hud canvas { width: 300px; height: auto; display: block; }
     #menu { position: fixed; right: 16px; top: 250px; display: none; }
     #menu canvas { width: 300px; height: auto; display: block; cursor: pointer; }
-    body.in-xr #panel, body.in-xr #hud, body.in-xr #menu { display: none !important; }
+    body.in-xr #panel, body.in-xr #hud, body.in-xr #menu, body.w-postaci #panel { display: none !important; }
     @media (max-width: 700px) { #hud canvas, #menu canvas { width: 200px; } #panel { max-width: calc(100% - 250px); } }
   </style>
   <script src="./src/jezyk-en.js"></script>
@@ -40,12 +40,14 @@
       <button id="btn-vr">Wejdź w VR</button>
       <button id="btn-ar" class="alt">Mixed Reality</button>
       <button id="btn-menu" class="alt">Katastrofy</button>
+      <button id="btn-czlowiek" class="alt">Zostań mieszkańcem</button>
     </div>
     <p id="xr-note">Generowanie świata…</p>
     <p><b>Na komputerze:</b> <kbd>1</kbd>–<kbd>8</kbd> — wybór katastrofy, <kbd>9</kbd> — Godzilla,
       <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> <kbd>N</kbd> — meteoryt (mały, średni, wielki, zagłada), <kbd>M</kbd> — deszcz meteorytów, klik — uruchom w miejscu kursora,
       <kbd>Spacja</kbd> — pauza, <kbd>+</kbd>/<kbd>-</kbd> — tempo, <kbd>R</kbd> — odbuduj świat, <kbd>O</kbd> — menu,
       przeciąganie — obrót, kółko — zoom.</p>
+    <p><b>Zostań mieszkańcem</b> (<kbd>H</kbd>): wybierz katastrofę, wskaż miejsce i postaw swoją postać. <kbd>W</kbd> <kbd>S</kbd> <kbd>A</kbd> <kbd>D</kbd> — chodzenie, <kbd>Shift</kbd> — bieg, <kbd>Enter</kbd> — uruchom katastrofę, <kbd>I</kbd> — nieśmiertelność, <kbd>Esc</kbd> — powrót.</p>
   </div>
   <div id="hud"></div>
   <div id="menu"></div>

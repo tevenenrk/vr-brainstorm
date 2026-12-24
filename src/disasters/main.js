@@ -14,6 +14,7 @@ import { WojskoRys } from './potwor.js';
 import { tankGeometry } from '../enemies.js';
 import { dodajDzwieki } from './dzwieki.js';
 import { DisasterHud, DisasterMenu } from './ui.js';
+import { Czlowiek } from './czlowiek.js';
 import { nowyLod, przyciskModeli, modeleKatastrofy, dopasuj } from '../modele.js';
 
 const params = new URLSearchParams(location.search);
@@ -108,6 +109,7 @@ let armed = null;          // indeks wybranej katastrofy
 let timeScale = 1, paused = false;
 let shakeAmp = 0, flashLight = 0, darkTarget = 0, dark = 0;
 let flash = { text: '', until: 0, color: '#ffe9a0' };
+let czlowiek = null;
 let clockT = 0, aim = null, menuHover = false, hazardT = 0, bedT = 0;
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
 
@@ -162,6 +164,11 @@ function startDisaster(k, point) {
 }
 
 function resetWorld() {
+  if (czlowiek?.gracz) { czlowiek.odNowa(); return; }
+  odbuduj();
+  ctx.msg('Świat odbudowany', '#9fe8b0');
+}
+function odbuduj() {
   for (const s of scenarios) s.dispose();
   scenarios = []; ctx.potwor = null; meteory.lista.clear();
   fire.reset();
@@ -170,8 +177,7 @@ function resetWorld() {
   world.damBroken = false;
   initWater();
   agents.spawn();
-  darkTarget = 0;
-  ctx.msg('Świat odbudowany', '#9fe8b0');
+  darkTarget = 0; shakeAmp = 0; armed = null;
 }
 
 function setSpeed(dir) {
@@ -188,6 +194,7 @@ function toggleMenu(v) {
 function menuAction(act) {
   if (act.startsWith('d:')) {
     const k = Number(act.slice(2));
+    if (czlowiek.krok) { czlowiek.wybierz(k); return; }
     startDisaster(k, null);
     toggleMenu(false);
     return;
@@ -200,20 +207,27 @@ function menuAction(act) {
     case 'place': placeTable(); break;
     case 'modele': lod.przelacz(); break;
     case 'menu': window.doMenu(); break;
-    case 'close': toggleMenu(false); break;
-    default: break;
+    case 'close': if (czlowiek.krok === 'wybor') czlowiek.cofnij(); else toggleMenu(false); break;
+    case 'czlowiek': armed = null; czlowiek.zacznij(); break;
+    case 'cz:start': toggleMenu(false); czlowiek.glowny(); break;
+    case 'cz:zmien': czlowiek.zmien(); break;
+    case 'cz:wyjdz': czlowiek.koniec(); break;
+    case 'cz:wieczny': czlowiek.niesmiertelnosc(); break;
+    default: if (act.startsWith('moc:')) czlowiek.plan.moc = Number(act.slice(4)); break;
   }
 }
 
 function onTrigger() {
   sound.resume();
   if (menuHover && menu.hover >= 0) { menuAction(menu.buttons[menu.hover].act); return; }
+  if (czlowiek.wskaz(aim)) return;
   if (armed === null) { ctx.msg('Naciśnij B i wybierz katastrofę', '#cfe8ff'); return; }
   if (!aim) return;
   startDisaster(armed, aim.local);
 }
 
 function placeTable() {
+  if (czlowiek.gracz) return;
   const p = new THREE.Vector3(), q = new THREE.Quaternion();
   camera.getWorldPosition(p); camera.getWorldQuaternion(q);
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q); f.y = 0;
@@ -244,17 +258,17 @@ function attachPanels() {
 }
 const ctrls = [0, 1].map((i) => {
   const c = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i);
-  grip.add(factory.createControllerModel(grip));
+  const model = factory.createControllerModel(grip); grip.add(model);
   scene.add(c, grip);
   const ray = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }));
   ray.scale.z = 2; ray.visible = false; c.add(ray);
   const tip = new THREE.Mesh(new THREE.SphereGeometry(0.004, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
   tip.visible = false; scene.add(tip);
-  const o = { c, grip, ray, tip, source: null, hand: null, prev: [] };
+  const o = { c, grip, model, ray, tip, source: null, hand: null, prev: [] };
   c.addEventListener('connected', (e) => { o.source = e.data; o.hand = e.data.handedness; ray.visible = true; if (!aimCtrl || o.hand === 'right') aimCtrl = o; attachPanels(); });
   c.addEventListener('disconnected', () => { o.source = null; ray.visible = false; tip.visible = false; table.release(grip); if (aimCtrl === o) aimCtrl = ctrls.find((x) => x.source) || null; attachPanels(); });
   c.addEventListener('selectstart', () => { if (!(menuHover && menu.hover >= 0) && aimCtrl !== o) { aimCtrl = o; attachPanels(); aim = computeAim(); } onTrigger(); });
-  c.addEventListener('squeezestart', () => table.grab(grip));
+  c.addEventListener('squeezestart', () => { if (!czlowiek.gracz) table.grab(grip); });
   c.addEventListener('squeezeend', () => table.release(grip));
   return o;
 });
@@ -265,6 +279,7 @@ function pollXRInput(dt) {
     const pressed = gp.buttons.map((b) => b.pressed);
     const down = (i) => pressed[i] && !o.prev[i];
     const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0;
+    if (czlowiek.gracz) { sterujCzlowiekiem(o, down, pressed, ax, ay, dt); o.prev = pressed; continue; }
     if (o.hand === 'right') {
       if (down(4)) paused = !paused;
       if (down(5)) toggleMenu();
@@ -272,7 +287,7 @@ function pollXRInput(dt) {
       if (Math.abs(ay) < 0.35) o.flick = false;
     } else if (o.hand === 'left') {
       if (down(4)) placeTable();
-      if (down(5)) resetWorld();
+      if (down(5)) { if (czlowiek.krok) czlowiek.cofnij(); else resetWorld(); }
       if (Math.abs(ax) > 0.2 || Math.abs(ay) > 0.2) {
         const pivot = aim ? aim.world : tableRoot.getWorldPosition(new THREE.Vector3());
         table.nudge(pivot, Math.exp(-ay * dt * 1.4), -ax * dt * 1.6);
@@ -282,13 +297,26 @@ function pollXRInput(dt) {
   }
 }
 
+// w skórze mieszkańca: lewa gałka chodzi (wciśnięta: bieg), prawa obraca skokami; A start, B menu, X nieśmiertelność, Y powrót do makiety
+function sterujCzlowiekiem(o, down, pressed, ax, ay, dt) {
+  const M = (v) => (Math.abs(v) < 0.15 ? 0 : v);
+  if (o.hand === 'left') {
+    if (down(3)) czlowiek.bieg = !czlowiek.bieg; if (!M(ax) && !M(ay)) czlowiek.bieg = false;
+    if (M(ax) || M(ay)) czlowiek.idz(M(ax), -M(ay), dt, czlowiek.bieg || pressed[1]);
+    if (down(4)) czlowiek.niesmiertelnosc(); if (down(5)) { if (czlowiek.gra) czlowiek.koniec(); else czlowiek.cofnij(); }
+  } else if (o.hand === 'right') {
+    if (down(4)) czlowiek.glowny(); if (down(5)) { if (czlowiek.gra) toggleMenu(); else czlowiek.cofnij(); }
+    if (Math.abs(ax) > 0.7 && !o.skok) { o.skok = true; czlowiek.obrot(-Math.sign(ax) * Math.PI / 6); } if (Math.abs(ax) < 0.35) o.skok = false;
+  }
+}
+
 // ---------- komputer ----------
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.minDistance = 0.05; controls.maxDistance = 8;
 const mouse = new THREE.Vector2();
 let mouseInside = false, downAt = null;
 const raycaster = new THREE.Raycaster();
-renderer.domElement.addEventListener('pointermove', (e) => { mouse.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1); mouseInside = true; });
+renderer.domElement.addEventListener('pointermove', (e) => { mouse.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1); mouseInside = true; if (czlowiek.gracz && e.buttons) { const L = czlowiek.look; L.yaw += e.movementX * 0.0045; L.pitch = THREE.MathUtils.clamp(L.pitch + e.movementY * 0.0045, -1.35, 1.35); } });
 renderer.domElement.addEventListener('pointerleave', () => { mouseInside = false; });
 renderer.domElement.addEventListener('pointerdown', (e) => { sound.resume(); downAt = { x: e.clientX, y: e.clientY, b: e.button }; });
 renderer.domElement.addEventListener('pointerup', (e) => {
@@ -297,6 +325,13 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 });
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
+  if (czlowiek.gracz) {
+    czlowiek.kl.add(k); if (k.startsWith('arrow') || k === ' ' || k === 'enter') e.preventDefault(); if (e.repeat) return;
+    if (k === 'enter') { sound.resume(); czlowiek.glowny(); } if (k === ' ') paused = !paused; if (k === 'q') czlowiek.obrot(Math.PI / 6); if (k === 'e') czlowiek.obrot(-Math.PI / 6);
+    if (k === 'o' || k === 'b') { if (czlowiek.gra) toggleMenu(); else czlowiek.cofnij(); } if (k === 'escape' || k === 'h') { if (czlowiek.gra) czlowiek.koniec(); else czlowiek.cofnij(); } if (k === 'r') czlowiek.odNowa(); if (k === 'i') czlowiek.niesmiertelnosc(); if (czlowiek.krok === 'wybor' && k in KLAWISZE) czlowiek.wybierz(KLAWISZE[k]); return;
+  }
+  if (czlowiek.krok) { if (k in KLAWISZE && !e.ctrlKey && !e.metaKey) { czlowiek.wybierz(KLAWISZE[k]); return; } if (k === 'escape' || k === 'b' || k === 'o') { czlowiek.cofnij(); return; } if (k === 'h') { czlowiek.koniec(); return; } if (k === 'r' || k === 'y') return; }
+  if (k === 'h') { armed = null; czlowiek.zacznij(); return; }
   if (k in KLAWISZE && !e.ctrlKey && !e.metaKey) startDisaster(KLAWISZE[k], null);
   if (k === ' ') { paused = !paused; e.preventDefault(); }
   if (k === 'r' || k === 'y') resetWorld();
@@ -305,12 +340,15 @@ window.addEventListener('keydown', (e) => {
   if (k === '-') setSpeed(-1);
   if (k === 'v') resetView();
 });
+window.addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); czlowiek.kl.delete(k); }); window.addEventListener('blur', () => czlowiek.kl.clear());
+document.getElementById('btn-czlowiek').onclick = () => { sound.resume(); if (czlowiek.krok) czlowiek.koniec(); else { armed = null; czlowiek.zacznij(); } };
 document.getElementById('btn-menu').onclick = () => toggleMenu();
 const menuPx = (e) => [e.offsetX * (menu.canvas.width / menu.canvas.clientWidth), e.offsetY * (menu.canvas.height / menu.canvas.clientHeight)];
 menu.canvas.addEventListener('pointermove', (e) => { const [x, y] = menuPx(e); menu.hover = menu.hit(x, y); });
 menu.canvas.addEventListener('pointerleave', () => { menu.hover = -1; });
 menu.canvas.addEventListener('click', (e) => { const [x, y] = menuPx(e); const i = menu.hit(x, y); if (i >= 0) menuAction(menu.buttons[i].act); });
 function resetView() {
+  if (czlowiek?.gracz) return;
   camera.position.set(0.55, 1.65, 0.75);
   tableRoot.position.set(0, TABLE.height, -0.55); tableRoot.rotation.set(0, 0, 0); tableRoot.scale.setScalar(TABLE.scale);
   controls.target.set(0, TABLE.height, -0.55); controls.update();
@@ -353,15 +391,20 @@ marker.add(new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 220, 6).translate
 marker.renderOrder = 5;
 world.group.add(marker);
 
+// ---------- mieszkaniec (widok oczami człowieka) ----------
+czlowiek = new Czlowiek({ scene, camera, renderer, controls, tableRoot, mapGroup, world, water, agents, ctx, ctrls, sound, env, lod, table,
+  scenariusze: () => scenarios, start: startDisaster, odbuduj, pulse, menu: toggleMenu, celownik: (mapa) => { if (mapa) return aim; if (!aimRay()) return null; raycaster.set(_o, _d); return raycaster; } });
+
 // ---------- sesja XR ----------
 let xrFrames = 0;
 async function startXR(mode) {
   try {
-    sound.resume();
+    sound.resume(); czlowiek.koniec();
     const session = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
     const ar = mode === 'immersive-ar';
     env.visible = !ar; scene.background = ar ? null : SKY.clone(); scene.fog = ar ? null : new THREE.Fog(SKY.clone(), 10, 45);
     session.addEventListener('end', () => {
+      czlowiek.koniec();
       env.visible = true; scene.background = SKY.clone(); scene.fog = new THREE.Fog(SKY.clone(), 10, 45);
       document.body.classList.remove('in-xr'); hud.mesh.visible = true; resetView();
     });
@@ -385,6 +428,10 @@ setupButtons();
 const clock = new THREE.Clock();
 const tmpV = new THREE.Vector3();
 function updateSun() {
+  if (czlowiek.gracz) { // cień dokładny blisko człowieka
+    const c = camera.getWorldPosition(tmpV), k = sun.shadow.camera, R = 58, q = 2 * R / 2048 * 8; c.x = Math.round(c.x / q) * q; c.z = Math.round(c.z / q) * q; c.y = 0; sun.position.copy(c).addScaledVector(SUN_DIR, 160); sun.target.position.copy(c); sun.target.updateMatrixWorld();
+    k.left = -R; k.right = R; k.top = R; k.bottom = -R; k.near = 5; k.far = 330; k.updateProjectionMatrix(); sun.shadow.normalBias = 0.05; return;
+  }
   const c = tableRoot.getWorldPosition(tmpV), s = tableRoot.scale.x;
   sun.position.copy(c).addScaledVector(SUN_DIR, 2 * s); sun.target.position.copy(c); sun.target.updateMatrixWorld();
   const cam = sun.shadow.camera, r = 0.62 * s;
@@ -395,7 +442,7 @@ function updateSun() {
 function updateRays(menuHit) {
   for (const o of ctrls) {
     if (!o.source) continue;
-    const isAim = o === aimCtrl;
+    const isAim = o === aimCtrl; if (czlowiek.gra) { const t = !menuHit && isAim && czlowiek.wTablice(); o.ray.visible = isAim && (!!menuHit || menu.mesh.visible || czlowiek.tab.mesh.visible); o.model.visible = !czlowiek.cialo; o.ray.material.opacity = 0.7; o.tip.visible = !!menuHit; o.ray.scale.z = menuHit ? menuHit.distance : t ? 2 : 3; if (menuHit) o.tip.position.copy(menuHit.point); continue; } o.ray.visible = o.model.visible = true;
     o.ray.material.opacity = isAim ? 0.75 : 0.2; o.tip.visible = false; o.ray.scale.z = 1.5;
     if (!isAim) continue;
     if (menuHit) { o.ray.scale.z = menuHit.distance; o.tip.visible = true; o.tip.position.copy(menuHit.point); }
@@ -430,7 +477,7 @@ function hudState() {
     buildings: world.stats.buildings, cars: agents.stats.cars, trees: world.stats.trees,
     armed: armed !== null ? DISASTERS[armed].name : null, armedTarget: armed !== null && DISASTERS[armed].target,
     active, speed: timeScale, paused,
-    msg: flash.until > clockT ? flash.text : '', msgColor: flash.color,
+    msg: flash.until > clockT ? flash.text : '', msgColor: flash.color, czl: czlowiek.stan(),
   };
 }
 
@@ -472,13 +519,13 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta());
   clockT += dt;
   const xr = renderer.xr.isPresenting;
-  controls.enabled = !xr;
+  controls.enabled = !xr && !czlowiek.gracz;
   if (xr) { xrFrames++; if (xrFrames === 3) placeTable(); pollXRInput(dt); }
   table.update();
   mapGroup.position.set(0, 0, 0);
   scene.updateMatrixWorld();
   const menuHit = updateMenuHover();
-  aim = computeAim();
+  aim = czlowiek.gra ? null : computeAim();
 
   const sdt = paused ? 0 : dt * timeScale;
   shakeAmp = 0;
@@ -488,14 +535,16 @@ renderer.setAnimationLoop(() => {
   water.updateMesh();
   if (lava.mesh.visible || lava.sources.length) lava.updateMesh();
 
-  // wstrząsy, błysk, zaciemnienie nieba
+  czlowiek.update(dt, sdt, dark, flashLight);
+  // wstrząsy, błysk, zaciemnienie nieba; oczami człowieka ziemia drga najwyżej o parę centymetrów
+  if (czlowiek.gracz && shakeAmp > 0) { if (sdt > 0 && Math.random() < dt * 9) ctx.haptic(Math.min(0.7, shakeAmp * 0.1), 60); shakeAmp = Math.min(0.16, shakeAmp * 0.022); }
   if (shakeAmp > 0) mapGroup.position.set((Math.random() - 0.5) * shakeAmp * MAP_SCALE, (Math.random() - 0.5) * shakeAmp * 0.5 * MAP_SCALE, (Math.random() - 0.5) * shakeAmp * MAP_SCALE);
   flashLight = Math.max(0, flashLight - dt * 0.9);
   dark += (darkTarget - dark) * Math.min(1, dt * 0.8);
   hemi.intensity = 1.6 * (1 - 0.55 * dark) * (1 + 6 * flashLight * flashLight);
   sun.intensity = 2.6 * (1 - 0.7 * dark);
-  if (scene.background) scene.background.copy(SKY).lerp(SKY_DARK, dark);
-  if (scene.fog) scene.fog.color.copy(SKY).lerp(SKY_DARK, dark);
+  if (!czlowiek.gracz && scene.background) scene.background.copy(SKY).lerp(SKY_DARK, dark);
+  if (!czlowiek.gracz && scene.fog) scene.fog.color.copy(SKY).lerp(SKY_DARK, dark);
   env.userData.sky.uniforms.dark.value = dark;
 
   // obłoki: gdy gogle nie nadążają, nowych powstaje mniej (co najmniej 45%)
@@ -508,10 +557,10 @@ renderer.setAnimationLoop(() => {
   updateRays(menuHit);
   world.glowMaterial.color.setHex(table.active ? 0xffe0b0 : 0xffa34f);
   hud.draw(hudState());
-  menu.draw({ armed, speed: timeScale, paused, modele: przyciskModeli(lod) });
-  if (!xr) controls.update();
+  menu.draw({ armed, speed: timeScale, paused, modele: przyciskModeli(lod), czl: czlowiek.krok ? { ...czlowiek.stan(), czas: 0, moc: czlowiek.plan.moc } : null });
+  if (!xr && !czlowiek.gracz) controls.update();
   lod.update(renderer, camera);
   renderer.render(scene, camera);
 });
 
-window.__dis = { lod, renderer, simulate, THREE, world, water, lava, agents, scenarios: () => scenarios, startDisaster, resetWorld, camera, controls, ctx, effects, fire, coastX, BASE_Y, menu, hud, menuAction, nr: (k) => DISASTERS.findIndex((d) => d.key === k), uspokoj: () => { flashLight = 0; dark = darkTarget; } };
+window.__dis = { scene, czlowiek, ctrls, lod, DISASTERS, renderer, simulate, THREE, world, water, lava, agents, scenarios: () => scenarios, startDisaster, resetWorld, camera, controls, ctx, effects, fire, coastX, BASE_Y, menu, hud, menuAction, nr: (k) => DISASTERS.findIndex((d) => d.key === k), uspokoj: () => { flashLight = 0; dark = darkTarget; } };
