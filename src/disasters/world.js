@@ -776,7 +776,7 @@ export class World {
   }
 
   // ---------- modyfikacje terenu ----------
-  markDirty(j0, j1) { this.dirty[0] = Math.min(this.dirty[0], Math.max(0, j0)); this.dirty[1] = Math.max(this.dirty[1], Math.min(RES, j1)); }
+  markDirty(j0, j1) { j0 = Math.max(0, j0); j1 = Math.min(RES, j1); if (j1 < j0) return; this.dirty[0] = Math.min(this.dirty[0], j0); this.dirty[1] = Math.max(this.dirty[1], j1); }
 
   forVerts(x, z, r, fn) {
     const N = this.N;

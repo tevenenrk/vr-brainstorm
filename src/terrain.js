@@ -492,7 +492,8 @@ export class Terrain {
   }
 
   // ---------- zniszczenia ----------
-  markDirty(j0, j1) { this.dirtyJ0 = Math.min(this.dirtyJ0, j0); this.dirtyJ1 = Math.max(this.dirtyJ1, j1); }
+  markDirty(j0, j1) { j0 = Math.max(0, j0); j1 = Math.min(RES_Z, j1); if (j1 < j0) return;      // trafienie poza makietą
+    this.dirtyJ0 = Math.min(this.dirtyJ0, j0); this.dirtyJ1 = Math.max(this.dirtyJ1, j1); }
 
   // lej po pocisku: wgłębienie z wałem dookoła
   crater(x, z, R = CRATER.r, D = CRATER.depth) {
@@ -636,8 +637,7 @@ export class Terrain {
     const count = (this.dirtyJ1 - this.dirtyJ0 + 1) * this.nx * 3;
     const g = this.mesh.geometry.attributes;
     for (const a of [g.position, g.normal, g.color]) {
-      a.clearUpdateRanges();
-      a.addUpdateRange(start, count);
+      a.addUpdateRange(start, count);      // three.js czyści zakresy po wysłaniu
       a.needsUpdate = true;
     }
     this.dirtyJ0 = Infinity; this.dirtyJ1 = -1;

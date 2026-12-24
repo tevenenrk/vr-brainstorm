@@ -73,7 +73,6 @@ export class Effects {
     this.ground = (x, z) => terrain.surfaceAt(x, z);
     this.smokers = [];
     this.fireZones = [];
-    this.nukes = [];
     this.parent = parent;
   }
 
@@ -179,8 +178,6 @@ export class Effects {
     this.fireZones.push({ p: p.clone(), R, t: 0, dur, acc: 0 });
   }
 
-  nuke(p) { this.nukes.push(new NukeFx(this.parent, p, this)); }
-
   // źródło dymu (płonący dom, zniszczony most)
   addSmoker(p, dur, fire = true) { this.smokers.push({ p: p.clone(), t: 0, dur, acc: 0, fire }); }
 
@@ -219,7 +216,6 @@ export class Effects {
         }
       }
     }
-    for (let i = this.nukes.length - 1; i >= 0; i--) if (!this.nukes[i].update(dt)) this.nukes.splice(i, 1);
     for (let i = this.smokers.length - 1; i >= 0; i--) {
       const s = this.smokers[i];
       s.t += dt; s.acc += dt;
@@ -246,123 +242,13 @@ export class Effects {
 
   clear() {
     this.fire.clear(); this.smoke.clear(); this.smokers.length = 0; this.fireZones.length = 0;
-    for (const n of this.nukes) n.dispose();
-    this.nukes.length = 0;
   }
 }
 
-// ---------- grzyb atomowy i fala uderzeniowa ----------
+// ---------- zasięg fali uderzeniowej bomby atomowej (sam grzyb: disasters/czastki.js) ----------
 export function shockRadius(t, max) {
   const k = Math.min(1, t / 3.5);
   return max * (1 - (1 - k) * (1 - k) * (1 - k));
-}
-
-class NukeFx {
-  constructor(parent, p, fx) {
-    this.fx = fx;
-    this.p = p.clone();
-    this.t = 0;
-    this.life = 34;
-    this.g = new THREE.Group();
-    this.g.position.copy(p);
-    parent.add(this.g);
-    this.mats = [];
-    const mat = (o) => { const m = new THREE.MeshLambertMaterial({ transparent: true, ...o }); this.mats.push(m); return m; };
-    const basic = (o) => { const m = new THREE.MeshBasicMaterial({ transparent: true, toneMapped: false, depthWrite: false, ...o }); this.mats.push(m); return m; };
-    // błysk
-    this.flash = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), basic({ color: 0xffffff, blending: THREE.AdditiveBlending }));
-    this.g.add(this.flash);
-    // kula ognia (później główka grzyba)
-    this.ball = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), mat({ color: 0x4a3a30, emissive: 0xff7a20, flatShading: true }));
-    this.g.add(this.ball);
-    // pierścień (kołnierz) grzyba
-    this.cap = new THREE.Mesh(new THREE.TorusGeometry(1, 0.5, 12, 28), mat({ color: 0x6a5a50, emissive: 0xff5010, flatShading: true }));
-    this.cap.rotation.x = Math.PI / 2;
-    this.g.add(this.cap);
-    // trzon
-    this.stem = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1, 1, 14, 4, true).translate(0, 0.5, 0), mat({ color: 0x7a6a5e, emissive: 0xff6010, flatShading: true, side: THREE.DoubleSide }));
-    this.g.add(this.stem);
-    // obłok pyłu u podstawy
-    this.base = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.15, 1, 24, 1).translate(0, 0.5, 0), mat({ color: 0x8a7a68 }));
-    this.g.add(this.base);
-    // fala uderzeniowa: pierścień przy ziemi + półprzezroczysta kopuła
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 96).rotateX(-Math.PI / 2), basic({ color: 0xffffff, side: THREE.DoubleSide }));
-    this.ring.position.y = 8;
-    this.g.add(this.ring);
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), basic({ color: 0xdfefff, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-    this.g.add(this.dome);
-  }
-
-  update(dt) {
-    const t = (this.t += dt);
-    if (t > this.life) { this.dispose(); return false; }
-    const fade = 1 - Math.max(0, (t - (this.life - 10)) / 10);
-    // błysk
-    const fl = Math.max(0, 1 - t / 1.2);
-    this.flash.scale.setScalar(40 + 260 * Math.min(1, t / 0.35));
-    this.flash.material.opacity = fl * fl;
-    this.flash.visible = fl > 0;
-    // kula ognia unosi się i stygnie
-    const rise = 1 - Math.exp(-t / 5);
-    const h = 40 + 560 * rise;
-    const br = 55 + 95 * Math.min(1, t / 6);
-    this.ball.position.y = h;
-    this.ball.scale.set(br * 1.2, br * (0.85 + 0.15 * Math.min(1, t / 6)), br * 1.2);
-    this.ball.rotation.y += dt * 0.15;
-    const heat = Math.max(0, 1 - t / 7);
-    this.ball.material.emissive.setRGB(1.0 * heat, 0.45 * heat * heat, 0.1 * heat * heat);
-    this.ball.material.color.setRGB(0.22 + 0.3 * (1 - heat), 0.18 + 0.3 * (1 - heat), 0.16 + 0.3 * (1 - heat));
-    // kołnierz
-    this.cap.position.y = h - br * 0.35;
-    const cr = br * (1.0 + 0.5 * Math.min(1, t / 8));
-    this.cap.scale.set(cr, cr, br * 1.25);
-    this.cap.rotation.z += dt * 0.25;
-    this.cap.material.emissive.copy(this.ball.material.emissive).multiplyScalar(0.8);
-    this.cap.material.color.copy(this.ball.material.color);
-    // trzon
-    const sr = 34 + 26 * Math.min(1, t / 6);
-    this.stem.scale.set(sr, Math.max(1, h - br * 0.5), sr);
-    this.stem.material.emissive.copy(this.ball.material.emissive).multiplyScalar(0.5);
-    // podstawa
-    const brd = 60 + 300 * (1 - Math.exp(-t / 3));
-    this.base.scale.set(brd, 18 + 25 * Math.min(1, t / 4), brd);
-    // fala uderzeniowa
-    const sh = shockRadius(t, 760);
-    const sf = Math.max(0, 1 - t / 4.5);
-    this.ring.scale.setScalar(Math.max(1, sh));
-    this.ring.material.opacity = sf;
-    this.ring.visible = sf > 0;
-    this.dome.scale.set(sh, sh * 0.45, sh);
-    this.dome.material.opacity = 0.22 * Math.max(0, 1 - t / 3.2);
-    this.dome.visible = t < 3.2;
-    for (const m of [this.ball.material, this.cap.material, this.stem.material]) m.opacity = fade;
-    this.base.material.opacity = 0.85 * fade * Math.max(0.3, 1 - t / 25);
-    // kłęby dymu dla objętości
-    for (let n = 0; n < 2; n++) if (t < 16 && Math.random() < 0.7) {
-      const a = Math.random() * Math.PI * 2;
-      const fx = this.fx;
-      fx.smoke.spawn({
-        p: new THREE.Vector3(this.p.x + Math.cos(a) * cr * 1.1, this.p.y + h - br * 0.2 + rnd(br * 0.4), this.p.z + Math.sin(a) * cr * 1.1),
-        v: new THREE.Vector3(Math.cos(a) * 8, 4 + Math.random() * 6, Math.sin(a) * 8),
-        life: 5 + Math.random() * 4, s0: 22, s1: 50, c0: heat > 0.3 ? 0x7a3a1a : 0x6e625a, c1: 0xa49a90, drag: 0.7,
-      });
-      if (t < 6) {
-        const b = Math.random() * Math.PI * 2, r = brd * (0.8 + Math.random() * 0.3);
-        fx.smoke.spawn({
-          p: new THREE.Vector3(this.p.x + Math.cos(b) * r, this.p.y + 8, this.p.z + Math.sin(b) * r),
-          v: new THREE.Vector3(Math.cos(b) * 25, 6, Math.sin(b) * 25),
-          life: 4 + Math.random() * 3, s0: 10, s1: 30, c0: 0x8a7a68, c1: 0xb0a594, drag: 0.6,
-        });
-      }
-    }
-    return true;
-  }
-
-  dispose() {
-    this.g.parent?.remove(this.g);
-    this.g.traverse((o) => o.geometry?.dispose());
-    for (const m of this.mats) m.dispose();
-  }
 }
 
 // ---------- dźwięk (generowany proceduralnie, przestrzenny) ----------

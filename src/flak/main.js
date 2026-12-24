@@ -3,7 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { MAP_SCALE, SEED, TABLE_DEFAULT } from '../config.js';
 import { Terrain } from '../terrain.js';
-import { Effects, Sound } from '../effects.js';
+import { Sound } from '../effects.js';
+import { EfektyKatastrof } from '../disasters/czastki.js';
 import { TableManipulator } from '../table.js';
 import { CanvasPanel } from '../hud.js';
 import { Flak } from './guns.js';
@@ -63,7 +64,7 @@ mapGroup.scale.setScalar(MAP_SCALE);
 tableRoot.add(mapGroup);
 const terrain = new Terrain(SEED);
 mapGroup.add(terrain.group);
-const effects = new Effects(mapGroup, terrain, { fire: 1800, smoke: 2400 });
+const effects = new EfektyKatastrof(mapGroup, terrain, 3000);
 const sound = new Sound(camera, scene);
 const flak = new Flak(terrain, mapGroup, effects);
 const air = new Airforce(terrain, mapGroup, effects);
@@ -619,6 +620,7 @@ renderer.setAnimationLoop(() => {
   if (!xr && !state.pilot) controls.update();
   if (pip && xr) renderPipToTarget(); else monitor.visible = false;
   lod.update(renderer, camera);
+  effects.klatka(camera, mapGroup, dt, xr, SUN_DIR);
   renderer.render(scene, camera);
   // na komputerze: podgląd w rogu ekranu
   if (pip && !xr) {

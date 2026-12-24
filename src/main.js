@@ -6,7 +6,8 @@ import {
   ANGLE_MIN, ANGLE_MAX, GUNS_MAX, CRATER, WATER_LEVEL, AMMO, AMMO_ORDER, ammoKey, NUKE,
 } from './config.js';
 import { Terrain } from './terrain.js';
-import { Effects, Sound, shockRadius } from './effects.js';
+import { Sound, shockRadius } from './effects.js';
+import { EfektyKatastrof } from './disasters/czastki.js';
 import { Battery } from './artillery.js';
 import { Enemies } from './enemies.js';
 import { TableManipulator } from './table.js';
@@ -76,7 +77,7 @@ tableRoot.add(mapGroup);
 
 const terrain = new Terrain(SEED);
 mapGroup.add(terrain.group);
-const effects = new Effects(mapGroup, terrain);
+const effects = new EfektyKatastrof(mapGroup, terrain, 2400);
 const sound = new Sound(camera, scene);
 const battery = new Battery(terrain, mapGroup, effects);
 const enemies = new Enemies(terrain, mapGroup);
@@ -674,6 +675,7 @@ renderer.setAnimationLoop(() => {
 
   if (!xr) controls.update();
   lod.update(renderer, camera);
+  effects.klatka(camera, mapGroup, dt, xr, SUN_DIR);
   renderer.render(scene, camera);
 });
 

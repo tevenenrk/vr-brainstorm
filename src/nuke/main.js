@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
-import { Effects, Sound } from '../effects.js';
+import { Sound } from '../effects.js';
+import { EfektyKatastrof } from '../disasters/czastki.js';
 import { TableManipulator } from '../table.js';
 import { CanvasPanel } from '../hud.js';
 import { NukeWorld, SIZE, MAP_SCALE } from './world.js';
@@ -120,7 +121,7 @@ mapGroup.scale.setScalar(MAP_SCALE);
 tableRoot.add(mapGroup);
 const world = new NukeWorld();
 mapGroup.add(world.group);
-const effects = new Effects(mapGroup, world, { fire: 1200, smoke: 1600 });
+const effects = new EfektyKatastrof(mapGroup, world, 2600);
 const sound = new Sound(camera, scene);
 const table = new TableManipulator(tableRoot);
 const hud = new NukeHud(), menu = new NukeMenu();
@@ -434,6 +435,7 @@ renderer.setAnimationLoop(() => {
   });
   menu.draw({ bomb: state.bomb, air: state.air, speed: Math.round(state.speed * 100) / 100, paused: state.paused, cine: state.cine, rings: state.rings });
   if (!xr) controls.update();
+  effects.klatka(camera, mapGroup, dt, xr, SUN_DIR);
   renderer.render(scene, camera);
 });
 window.__nuke = { simStep, detonate, resetCity, state, world, camera, controls, menuAction, THREE, get blast() { return blast; } };

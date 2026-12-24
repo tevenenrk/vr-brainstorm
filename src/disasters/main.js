@@ -500,9 +500,7 @@ renderer.setAnimationLoop(() => {
   env.userData.sky.uniforms.dark.value = dark;
 
   // obłoki: gdy gogle nie nadążają, nowych powstaje mniej (co najmniej 45%)
-  if (xr) { sredni += (dt - sredni) * 0.03; const g = effects.obloki; if (sredni > 1 / 62) g.gestosc = Math.max(0.45, g.gestosc - dt * 0.25); else if (sredni < 1 / 68) g.gestosc = Math.min(1, g.gestosc + dt * 0.08); }
-  camera.getWorldPosition(tmpP); world.group.worldToLocal(tmpP); effects.obloki.uni.slonce.value.copy(SUN_DIR);
-  effects.obloki.rysuj(tmpP, { niebo: hemi.intensity / 1.6, slonce: sun.intensity / 2.6 });
+  effects.klatka(camera, world.group, dt, xr, SUN_DIR, hemi.intensity / 1.6, sun.intensity / 2.6);
 
   // znacznik celu
   marker.visible = !!(aim && armed !== null && DISASTERS[armed].target);

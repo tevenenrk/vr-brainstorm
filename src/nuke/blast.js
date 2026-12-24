@@ -68,17 +68,40 @@ export class NukeBlast {
     const basic = (o) => { const m = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...o }); this.mats.push(m); return m; };
     this.flash = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), basic({ color: 0xffffff, blending: THREE.AdditiveBlending }));
     this.ball = new THREE.Mesh(noisy(new THREE.IcosahedronGeometry(1, 4)), lam({ color: 0x302820, emissive: 0xffffff }));
-    this.cap = new THREE.Mesh(noisy(new THREE.IcosahedronGeometry(1, 3)), lam({ color: 0x5a4a40, emissive: 0x000000, flatShading: false }));
-    this.ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.42, 14, 40), lam({ color: 0x5e5048 }));
-    this.ring.rotation.x = Math.PI / 2;
-    this.stem = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1, 1, 20, 6, true).translate(0, 0.5, 0), lam({ color: 0x6e5e50, side: THREE.DoubleSide }));
-    this.skirt = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.2, 1, 40, 1, true).translate(0, 0.5, 0), lam({ color: 0x8a7a64, side: THREE.DoubleSide }));
     this.shockRing = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 128).rotateX(-Math.PI / 2), basic({ color: 0xffffff, side: THREE.DoubleSide }));
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2), basic({ color: 0xdde8ff, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
     this.wilson = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), basic({ color: 0xffffff, side: THREE.DoubleSide }));
-    for (const o of [this.flash, this.ball, this.cap, this.ring, this.stem, this.skirt, this.shockRing, this.dome, this.wilson]) { o.visible = false; g.add(o); }
+    for (const o of [this.flash, this.ball, this.shockRing, this.dome, this.wilson]) { o.visible = false; g.add(o); }
     this.r = 0; this.burnt = false; this.flashK = 1;
     this.phase = '';
+    // chmura z miękkich kłębów: wirujący pierścień, czub, trzon zasysający pył, obłok przy ziemi, obręcz pary
+    const L = (n, f) => Array.from({ length: n }, (_, i) => ({ f: Math.random() * 6.283, kl: (Math.random() * 3) | 0, rot: Math.random() * 6, ...f(i) })), R = Math.random;
+    this.kap = L(120, () => ({ th: R() * 6.283, r: 0.6 + R() * 0.55, s: 0.2 + 0.26 * R() ** 1.6 })); this.czub = L(44, () => ({ r: Math.sqrt(R()), s: 0.22 + R() * 0.2 }));
+    this.trz = L(84, () => ({ u: R(), s: 0.7 + R() * 0.7 })); this.baz = L(110, () => ({ r: 0.2 + Math.sqrt(R()) * 0.85, s: 0.7 + R() * 0.8 })); this.par = L(44, (i) => ({ f: (i / 44) * 6.283 }));
+    this.wir = 0; this.zyje = true; fx.obloki.zrodla.push(this);
+  }
+  krok() { return this.zyje; }
+  rysuj(ob) {
+    const p = this.p, t = this.t, tf = p.tFb; if (t < tf * 0.8) return;
+    const { x, y, z } = this.gz, cr = this.cr, capY = this.capY, heat = this.heat, q = 1 - heat, wej = sm(tf * 0.9, tf * 2, t);
+    const R = 0.17 + 0.43 * q, G = 0.13 + 0.42 * q, B = 0.11 + 0.4 * q, RT = cr * 0.6, rt = cr * 0.42, sp = 0.62 + 0.2 * heat;      // sp: spłaszczenie czapy
+    for (const c of this.kap) {
+      const th = c.th - this.wir, wn = 0.5 - 0.5 * Math.cos(th), r = RT + rt * c.r * Math.cos(th), f = c.f + this.wir * 0.03, j = 0.8 + 0.24 * Math.sin(th);
+      ob.daj(x + Math.cos(f) * r, y + capY + rt * sp * c.r * Math.sin(th), z + Math.sin(f) * r, cr * c.s, c.rot + this.wir * 0.12, c.kl, R * j, G * j, B * j, 0.94 * wej, heat * (0.4 + 1.1 * wn));
+    }
+    for (const c of this.czub) ob.daj(x + Math.cos(c.f) * c.r * cr * 0.72, y + capY + cr * (0.3 - 0.24 * c.r * c.r) * sp * 1.3, z + Math.sin(c.f) * c.r * cr * 0.72, cr * c.s, c.rot + this.wir * 0.05, c.kl, R * 1.06, G * 1.06, B * 1.06, 0.94 * wej, heat * 0.6);
+    // trzon rośnie za kulą ognia; w środku kłęby płyną w górę
+    const tk = sm(tf, tf * 3 + 3, t), sr = Math.max(cr * (0.15 + 0.05 * Math.min(1, t / p.tauC)), p.fireball * 0.5), H = capY * tk;
+    if (tk > 0) for (const c of this.trz) {
+      const u = (c.u + this.wir * 0.07) % 1, r = sr * (0.62 + 1.5 * (1 - u) ** 5 + 0.7 * u ** 4), j = 0.8 + 0.2 * u;
+      ob.daj(x + Math.cos(c.f + u * 4) * r * 0.6, y + u * H, z + Math.sin(c.f + u * 4) * r * 0.6, r * c.s, c.rot, c.kl, R * j, G * j * 0.96, B * j * 0.9, 0.92 * tk * Math.min(1, u * 8 + 0.4), heat * (0.25 + 0.8 * u));
+    }
+    // pył zmieciony przez falę, potem powoli opada
+    const rr = Math.min(this.sr, p.psi5 * 1.15), s = p.cloudTop * 0.045 * Math.min(1, t / (p.tauC * 0.5) + 0.35), ab = 0.72 * wej * (1 - sm(p.tauC * 2, p.tauC * 6, t));
+    if (ab > 0.01) for (const c of this.baz) { const bx = x + Math.cos(c.f) * rr * c.r, bz = z + Math.sin(c.f) * rr * c.r, e = s * c.s * (1.35 - c.r * 0.6); ob.daj(bx, this.world.surfaceAt(bx, bz) + e * 0.35, bz, e, c.rot, c.kl, 0.46, 0.39, 0.31, ab, heat * 0.5 * Math.max(0, 0.8 - c.r)); }
+    // obręcz skroplonej pary wokół trzonu
+    const e = sm(p.tauC * 0.35, p.tauC * 0.7, t) * (1 - sm(p.tauC * 1.6, p.tauC * 2.6, t));
+    if (e > 0.01) for (const c of this.par) { const r = cr * 0.82; ob.daj(x + Math.cos(c.f) * r, y + capY * 0.6, z + Math.sin(c.f) * r, cr * 0.17, c.rot, c.kl, 0.95, 0.97, 1, 0.24 * e); }
   }
 
   // wysokość szczytu chmury i promień "czapy" w czasie
@@ -106,39 +129,17 @@ export class NukeBlast {
     this.ball.position.y = ballY;
     this.ball.scale.set(ballR, ballR * (t < tf ? 1 : 0.72), ballR);
     wobble(this.ball.geometry, t * 0.6 / Math.max(0.3, tf), t < tf ? 0.03 : 0.09, 3.2);
-    const heat = t < tf ? 1 : Math.max(0, 1 - (t - tf) / (7 * tf + 20));
+    const heat = t < tf ? 1 : Math.max(0, 1 - (t - tf) / (9 * tf + 34));
     const em = this.ball.material.emissive;
     if (t < tf * 0.4) em.setRGB(1, 1, 0.92);
     else em.setRGB(1 * Math.min(1, heat * 1.3), 0.75 * heat * heat, 0.35 * heat * heat * heat);
     this.ball.material.color.setRGB(0.18 + 0.4 * (1 - heat), 0.15 + 0.37 * (1 - heat), 0.13 + 0.35 * (1 - heat));
-    // czapa grzyba i pierścień wiru
-    const rise = t > tf;
-    this.cap.visible = this.ring.visible = rise;
-    if (rise) {
-      this.cap.position.y = capY + cr * 0.08;
-      this.cap.scale.set(cr * 0.95, cr * 0.5, cr * 0.95);
-      wobble(this.cap.geometry, t / p.tauC * 6, 0.07, 4.5);
-      this.ring.position.y = capY - cr * 0.12;
-      this.ring.scale.set(cr * 0.95, cr * 0.95, cr * 0.45);
-      this.ring.rotation.z += realDt * 0.05;
-      for (const m of [this.cap.material, this.ring.material]) {
-        m.color.copy(this.ball.material.color);
-        m.emissive.setRGB(0.9 * heat * heat, 0.35 * heat * heat * heat, 0.05 * heat);
-      }
-    }
-    // trzon
-    const stemOn = t > tf * 1.5;
-    this.stem.visible = stemOn;
-    if (stemOn) {
-      const sr = cr * (0.11 + 0.05 * Math.min(1, (t - tf) / p.tauC));
-      const k = Math.min(1, (t - tf * 1.5) / (tf * 6 + 8));
-      this.stem.scale.set(sr, Math.max(1, (capY - cr * 0.25) * k + p.burstH * (1 - k) * 0), sr);
-      this.stem.material.opacity = 0.85 * k;
-      this.stem.material.emissive.setRGB(0.6 * heat * heat, 0.2 * heat * heat, 0);
-    }
+    // dalej prowadzą miękkie kłęby (rysuj); gładka kula znika, gdy zaczyna stygnąć
+    const gas = 1 - sm(tf * 1.1, tf * 2.6, t); this.ball.material.opacity = gas; this.ball.visible = gas > 0;
+    this.heat = heat; this.cr = Math.max(cr, rf); this.capY = Math.max(ballY, capY); this.wir += realDt * (0.12 + 0.75 * Math.exp(-t / (p.tauC * 1.5)));
     // fala uderzeniowa
     const sr = shockR(p, t);
-    const sOn = sr < p.psi1 * 1.15;
+    this.sr = sr; const sOn = sr < p.psi1 * 1.15;
     this.shockRing.visible = sOn;
     if (sOn) {
       this.shockRing.scale.setScalar(sr);
@@ -156,30 +157,12 @@ export class NukeBlast {
       this.wilson.scale.setScalar(sr * 0.98);
       this.wilson.material.opacity = 0.45 * Math.sin(Math.PI * Math.min(1, k)) ;
     }
-    // pył przy ziemi
-    const skOn = t > tf * 0.8;
-    this.skirt.visible = skOn;
-    if (skOn) {
-      const rr = Math.min(sr, p.psi5 * 1.25);
-      this.skirt.scale.set(rr, p.cloudTop * 0.05 * Math.min(1, (t - tf) / (p.tauC * 0.5) + 0.2), rr);
-      this.skirt.material.opacity = 0.75 * (1 - sm(p.tauC * 2, p.tauC * 6, t));
-    }
-    // kłęby dymu dla objętości
-    if (rise && t < p.tauC * 5) {
-      for (let k = 0; k < 3; k++) {
-        const a = Math.random() * Math.PI * 2;
-        this.fx.smoke.spawn({
-          p: new THREE.Vector3(this.gz.x + Math.cos(a) * cr * (0.75 + Math.random() * 0.3), this.gz.y + capY + (Math.random() - 0.5) * cr * 0.5, this.gz.z + Math.sin(a) * cr * (0.75 + Math.random() * 0.3)),
-          v: new THREE.Vector3(Math.cos(a) * cr * 0.01, cr * 0.004, Math.sin(a) * cr * 0.01),
-          life: p.tauC * 1.5, s0: cr * 0.18, s1: cr * 0.38, c0: heat > 0.3 ? 0x7a4a30 : 0x6e665e, c1: 0xb0a8a0, drag: 0.99,
-        });
-      }
-    }
     this.phase = t < tf * 0.3 ? 'Błysk' : t < tf * 2 ? 'Kula ognia' : sr < p.psi1 ? 'Fala uderzeniowa' : top < p.cloudTop * 0.9 ? 'Grzyb się wznosi' : 'Chmura osiąga szczyt';
     return { sr, top, cr };
   }
 
   dispose() {
+    this.zyje = false;
     this.g.parent?.remove(this.g);
     this.g.traverse((o) => o.geometry?.dispose());
     for (const m of this.mats) m.dispose();

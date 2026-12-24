@@ -273,7 +273,7 @@ class Grzyb {
       ob.daj(x, ter.surfaceAt(x, z) + s * 0.45, z, s, c.rot + t * 0.15, c.kl, 0.5 + w * 0.36, 0.43 + w * 0.46, 0.35 + w * 0.58, ab, zz * 0.5 * (1.1 - c.r));
     }
     // obręcz skroplonej pary wokół trzonu
-    if (this.pie.length && tt > 2.2 && tt < 13) { const e = Math.min(1, (tt - 2.2) / 2) * Math.min(1, (13 - tt) / 4), r = br * (0.95 + (tt - 2) * 0.05); for (const c of this.pie) ob.daj(p.x + Math.cos(c.f) * r, p.y + H * 0.56, p.z + Math.sin(c.f) * r, 24 * k, c.rot, c.kl, 0.95, 0.97, 1, 0.4 * e); }
+    if (this.pie.length && tt > 2.2 && tt < 13) { const e = Math.min(1, (tt - 2.2) / 2) * Math.min(1, (13 - tt) / 4), r = br * (0.95 + (tt - 2) * 0.05); for (const c of this.pie) ob.daj(p.x + Math.cos(c.f) * r, p.y + H * 0.56, p.z + Math.sin(c.f) * r, 38 * k, c.rot, c.kl, 0.95, 0.97, 1, 0.2 * e); }
   }
   zgas() { if (this.blysk) { this.blysk.parent?.remove(this.blysk); this.blysk.geometry.dispose(); this.blysk.material.dispose(); this.blysk = null; } }
   koniec() { this.zgas(); }
@@ -320,7 +320,7 @@ export class Piorun {
   dispose() { this.mesh.parent?.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
 
-// Zestaw efektów trybu katastrof: te same metody co Effects, ale z nowym wyglądem
+// Miękkie efekty dla makiet: te same metody co Effects, ale z nowym wyglądem
 export class EfektyKatastrof extends Effects {
   constructor(parent, terrain, ile = 2400) {
     super(parent, terrain, { fire: 1, smoke: 1 });
@@ -346,5 +346,10 @@ export class EfektyKatastrof extends Effects {
   // słup wody
   bryzg(p, ile, S) { for (let i = 0; i < ile; i++) this.smoke.spawn({ p: new V3(p.x + rnd(6 * S), p.y, p.z + rnd(6 * S)), v: new V3(rnd(12 * S), (18 + Math.random() * 34) * Math.sqrt(S), rnd(12 * S)), life: 1.4 + Math.random() * 1.2, s0: 3 * S, s1: 8 * S, c0: 0xffffff, c1: 0xcfe4f0, g: 30, drag: 0.6, a: 0.8, ground: this.ground }); }
   update(dt) { super.update(dt); this.obloki.update(dt); this.gruz.update(dt); }
+  // raz na klatkę przed rysowaniem; uklad — grupa makiety. Gdy gogle nie nadążają, nowych obłoków powstaje mniej (co najmniej 45%)
+  klatka(camera, uklad, dt, xr, kier, niebo = 1, slonce = 1) {
+    const g = this.obloki; if (xr) { const s = this.sredni = (this.sredni ?? 1 / 72) + (dt - (this.sredni ?? 1 / 72)) * 0.03; if (s > 1 / 62) g.gestosc = Math.max(0.45, g.gestosc - dt * 0.25); else if (s < 1 / 68) g.gestosc = Math.min(1, g.gestosc + dt * 0.08); }
+    camera.getWorldPosition(this._oko ??= new V3()); uklad.worldToLocal(this._oko); g.uni.slonce.value.copy(kier); g.rysuj(this._oko, { niebo, slonce });
+  }
   clear() { for (const d of this.duze) d.koniec?.(); this.duze.length = 0; super.clear(); this.obloki.clear(); this.gruz.clear(); }
 }
