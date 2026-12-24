@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Strzelanka VR</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #14181c; overflow: hidden; font-family: system-ui, sans-serif; color: #ece6d6; }
+    #app canvas { display: block; }
+    #panel { position: fixed; left: 16px; top: 16px; max-width: 400px; max-height: calc(100vh - 70px); overflow-y: auto; background: rgba(16, 20, 26, 0.86); border: 1px solid rgba(120, 170, 220, 0.4); border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,.45); z-index: 3; }
+    #panel h1 { margin: 0 0 6px; font-size: 22px; color: #f4ecd4; }
+    #panel p { margin: 6px 0; font-size: 13px; line-height: 1.45; color: #c8d0d4; }
+    .btns { display: flex; gap: 8px; margin: 10px 0 6px; flex-wrap: wrap; }
+    button { font: 600 15px system-ui, sans-serif; padding: 10px 14px; border-radius: 10px; border: 0; background: #f0c860; color: #201808; cursor: pointer; }
+    button.alt { background: #cfe0e8; color: #102233; }
+    button.wyb { background: #34485a; color: #eef4f8; font-size: 14px; padding: 8px 12px; }
+    button:disabled { background: #33383c; color: #868c90; cursor: not-allowed; }
+    #xr-note { color: #ffcf8a; min-height: 1em; }
+    kbd { background: #2c363e; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+    #cross { --r: 14px; display: none; position: fixed; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 2px #000; pointer-events: none; }
+    #cross i { position: absolute; background: rgba(255,255,255,.92); box-shadow: 0 0 2px #000; left: 0.5px; top: 0.5px; }
+    #cross i:nth-child(1) { width: 9px; height: 2px; transform: translate(calc(var(--r)), 0); } #cross i:nth-child(2) { width: 9px; height: 2px; transform: translate(calc(-1 * var(--r) - 7px), 0); }
+    #cross i:nth-child(3) { width: 2px; height: 9px; transform: translate(0, calc(var(--r))); } #cross i:nth-child(4) { width: 2px; height: 9px; transform: translate(0, calc(-1 * var(--r) - 7px)); }
+    #scope { display: none; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0, rgba(0,0,0,0) 40vmin, #000 41.5vmin); }
+    #scope::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; background: rgba(0,0,0,.85); }
+    #scope::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1.5px; background: rgba(0,0,0,.85); }
+    #laduje { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: rgba(16,20,26,.86); border-radius: 10px; padding: 10px 18px; font-weight: 600; }
+    #menu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; background: rgba(16, 20, 26, 0.94); border: 1px solid rgba(120, 170, 220, 0.5); border-radius: 14px; padding: 16px 22px; z-index: 4; }
+    #menu button { display: block; width: 280px; margin: 7px 0; }
+    body.in-xr #panel, body.in-xr #cross, body.in-xr #scope, body.in-xr #menu, body.in-xr .hud-panel { display: none !important; }
+  </style>
+  <script src="./src/jezyk-en.js"></script>
+  <script src="./src/jezyk.js"></script>
+  <script src="./src/powrot.js"></script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="panel">
+    <a class="menu-glowne" href="./index.html">☰ Menu główne</a>
+    <h1>Strzelanka drużynowa</h1>
+    <p>Dwie drużyny, jedna mapa. Grasz w drużynie Jastrzębi razem z żołnierzami sterowanymi przez komputer. Wygrywa drużyna, która pierwsza zbierze 50 trafień, albo ta, która prowadzi po 10 minutach.</p>
+    <div class="btns">
+      <button id="btn-vr">Wejdź w VR</button>
+      <button class="alt" data-act="graj">Graj na komputerze</button>
+    </div>
+    <p id="xr-note"></p>
+    <div class="btns">
+      <button class="wyb" data-act="mapa" data-wybor="mapa"></button>
+      <button class="wyb" data-act="ile" data-wybor="ile"></button>
+      <button class="wyb" data-act="tr" data-wybor="tr"></button>
+      <button class="wyb" data-act="bron" data-wybor="bron"></button>
+      <button class="wyb" data-act="auto" data-wybor="auto"></button>
+      <button class="wyb" data-act="lewa" data-wybor="lewa"></button>
+      <button class="wyb" data-act="obrot" data-wybor="obrot"></button>
+      <button class="wyb" data-act="niesm" data-wybor="niesm"></button>
+    </div>
+    <p><b>VR:</b> lewa gałka — chodzenie (wciśnij, żeby biec), prawa gałka — obrót, w górę skok, w dół kucnięcie. Spust — strzał, chwyt drugiej dłoni przy lufie — trzymasz broń oburącz. <b>A</b> — przeładuj, <b>B</b> — zmiana broni, spust drugiej ręki — granat (zamachnij się i puść), <b>X</b> — tabela wyników, <b>Y</b> — menu. Z bliska możesz uderzyć samą bronią. Na nadgarstku masz życie, amunicję i mapkę.</p>
+    <p><b>Komputer:</b> <kbd>WASD</kbd> ruch, <kbd>Shift</kbd> bieg, <kbd>Spacja</kbd> skok, <kbd>C</kbd> kucnij, lewy przycisk myszy — strzał, prawy — celowanie, <kbd>R</kbd> przeładuj, <kbd>Q</kbd> lub kółko — zmiana broni, <kbd>G</kbd> granat, <kbd>V</kbd> cios kolbą, <kbd>Tab</kbd> wyniki, <kbd>Esc</kbd> menu.</p>
+  </div>
+  <div id="cross"><i></i><i></i><i></i><i></i></div>
+  <div id="scope"></div>
+  <div id="laduje">Wczytuję mapę…</div>
+  <div id="menu">
+    <button data-act="graj">Wróć do gry</button>
+    <button data-act="nowy">Nowy mecz</button>
+    <button class="wyb" data-act="mapa" data-wybor="mapa"></button>
+    <button class="wyb" data-act="ile" data-wybor="ile"></button>
+    <button class="wyb" data-act="tr" data-wybor="tr"></button>
+    <button class="wyb" data-act="bron" data-wybor="bron"></button>
+    <button class="wyb" data-act="auto" data-wybor="auto"></button>
+    <button class="wyb" data-act="niesm" data-wybor="niesm"></button>
+    <button data-act="menu">☰ Menu główne</button>
+  </div>
+  <script type="module" src="./src/arena/strzelanka.js"></script>
+</body>
+</html>

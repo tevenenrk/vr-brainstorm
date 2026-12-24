@@ -59,16 +59,30 @@ export class Teren {
   _spad(a, b) { return this.podloga(this.X[b], this.Y[a], this.Z[b], 0.2, 0.1) <= this.Y[b] + 0.05; }
   oznaczDostepne(p) { const s = this.wezel(p.x, p.y, p.z); if (s < 0) return 0; const st = [s]; let n = 0; this.dost[s] = 1; while (st.length) { const a = st.pop(); n++; for (let q = 0; q < 8; q++) { const b = this.S[a * 8 + q]; if (b >= 0 && !this.dost[b]) { this.dost[b] = 1; st.push(b); } } } this.lista = []; for (let i = 0; i < this.n; i++) if (this.dost[i]) this.lista.push(i); return n; }
   wezel(x, y, z, zas = 4) { const i = Math.floor((x - this.g[0]) / this.R), j = Math.floor((z - this.g[1]) / this.R); let b = -1, bd = 9e9; for (let r = 0; r <= zas && b < 0; r++) for (let v = -r; v <= r; v++) for (let u = -r; u <= r; u++) { if (Math.max(Math.abs(u), Math.abs(v)) !== r) continue; const L = i + u >= 0 && j + v >= 0 && i + u < this.nx && j + v < this.nz ? this.kom[(j + v) * this.nx + i + u] : null; if (L) for (const q of L) { const d = Math.abs(this.Y[q] - y) * 3 + Math.hypot(this.X[q] - x, this.Z[q] - z); if (d < bd && Math.abs(this.Y[q] - y) < 1.6) { bd = d; b = q; } } } return b; }
-  // droga z a do b: lista punktów { x, y, z } (bez startu) albo null; unikaj(i) → dodatkowy koszt pola
-  droga(a, b, unikaj = null) {
-    const s = this.wezel(a.x, a.y, a.z), c = this.wezel(b.x, b.y, b.z); if (s < 0 || c < 0) return null; if (s === c) return [{ x: b.x, y: this.Y[c], z: b.z }];
-    const { X, Y, Z, S, gz, pop, zn, zam, kosz } = this, nr = ++this.nrA, H = this._h ??= [], P = this._p ??= []; H.length = P.length = 0; const h = (i) => Math.hypot(X[i] - X[c], Z[i] - Z[c], (Y[i] - Y[c]) * 1.5) * 1.08;
-    const daj = (i, f) => { let k = H.length; H.push(i); P.push(f); while (k > 0) { const q = (k - 1) >> 1; if (P[q] <= f) break; H[k] = H[q]; P[k] = P[q]; k = q; } H[k] = i; P[k] = f; }, wez = () => { const r = H[0], i = H.pop(), f = P.pop(), n = H.length; if (n) { let k = 0; for (;;) { let q = k * 2 + 1; if (q >= n) break; if (q + 1 < n && P[q + 1] < P[q]) q++; if (P[q] >= f) break; H[k] = H[q]; P[k] = P[q]; k = q; } H[k] = i; P[k] = f; } return r; };
-    gz[s] = 0; zn[s] = nr; pop[s] = -1; daj(s, h(s)); let il = 0; while (H.length) { const i = wez(); if (i === c) break; if (zam[i] === nr) continue; zam[i] = nr; if (++il > 14000) return null; for (let q = 0; q < 8; q++) { const j = S[i * 8 + q]; if (j < 0 || zam[j] === nr) continue; const g = gz[i] + (q < 4 ? 0.4 : 0.566) * kosz[j] + (Y[i] - Y[j] > 0.4 ? 1.5 : 0) + (unikaj ? unikaj(j) : 0); if (zn[j] !== nr || g < gz[j]) { zn[j] = nr; gz[j] = g; pop[j] = i; daj(j, g + h(j)); } } }
-    if (zn[c] !== nr) return null; const w = []; for (let i = c; i >= 0; i = pop[i]) w.push(i); w.reverse();
-    // prostowanie: pomija punkty, między którymi da się iść po prostej
-    const out = []; let i = 0; while (i < w.length - 1) { let j = Math.min(w.length - 1, i + 22); while (j > i + 1 && !this.prosto(w[i], w[j])) j--; out.push({ x: X[w[j]], y: Y[w[j]], z: Z[w[j]] }); i = j; } return out;
+  // Prośba o drogę z a do b; wynik (lista punktów { x, y, z } bez startu albo null) dostaje fn. Liczy się po kawałku w pracuj(),
+  // żeby długa droga nie przycięła obrazu. unikaj(i) → dodatkowy koszt pola
+  popros(a, b, fn, unikaj = null) { const z = { a: { ...a }, b: { ...b }, fn, unikaj }; (this.kolejka ??= []).push(z); return z; }
+  pracuj(ms = 1.2) {
+    const K = this.kolejka; if (!K?.length) return; const kon = performance.now() + ms; do { if (!this.szuk) { const z = K.shift(); if (!z) return; if (z.anuluj || !this._zacznij(z)) continue; } if (this._szukaj(kon)) this.szuk = null; } while (performance.now() < kon);
   }
+  droga(a, b, unikaj = null) { let w = null; const st = this.szuk; this.szuk = null; if (this._zacznij({ a, b, unikaj, fn: (d) => { w = d; } })) this._szukaj(Infinity); this.szuk = st ? null : st; if (st) this.kolejka.unshift(st.z); return w; }
+  _zacznij(z) {
+    const s = this.wezel(z.a.x, z.a.y, z.a.z), c = this.wezel(z.b.x, z.b.y, z.b.z); if (s < 0 || c < 0) { z.fn(null); return false; } if (s === c) { z.fn([{ x: this.X[c], y: this.Y[c], z: this.Z[c] }]); return false; }
+    const nr = ++this.nrA; (this._h ??= []).length = 0; (this._p ??= []).length = 0; this.gz[s] = 0; this.zn[s] = nr; this.pop[s] = -1; this._daj(s, 0); this.szuk = { z, s, c, il: 0 }; return true;
+  }
+  _daj(i, f) { const H = this._h, P = this._p; let k = H.length; H.push(i); P.push(f); while (k > 0) { const q = (k - 1) >> 1; if (P[q] <= f) break; H[k] = H[q]; P[k] = P[q]; k = q; } H[k] = i; P[k] = f; }
+  _wez() { const H = this._h, P = this._p, r = H[0], i = H.pop(), f = P.pop(), n = H.length; if (n) { let k = 0; for (;;) { let q = k * 2 + 1; if (q >= n) break; if (q + 1 < n && P[q + 1] < P[q]) q++; if (P[q] >= f) break; H[k] = H[q]; P[k] = P[q]; k = q; } H[k] = i; P[k] = f; } return r; }
+  _szukaj(kon) {      // true = skończone
+    const { X, Y, Z, S, gz, pop, zn, zam, kosz, _h: H, szuk } = this, { c, z } = szuk, nr = this.nrA, un = z.unikaj; let q0 = 0; while (H.length) {
+      if ((++q0 & 63) === 0 && performance.now() > kon) return false; const i = this._wez(); if (i === c) break; if (zam[i] === nr) continue; zam[i] = nr; if (++szuk.il > 16000) { z.fn(null); return true; }
+      for (let q = 0; q < 8; q++) { const j = S[i * 8 + q]; if (j < 0 || zam[j] === nr) continue; const g = gz[i] + (q < 4 ? 0.4 : 0.566) * kosz[j] + (Y[i] - Y[j] > 0.46 ? 1.5 : 0) + (un ? un(j) : 0); if (zn[j] !== nr || g < gz[j]) { zn[j] = nr; gz[j] = g; pop[j] = i; this._daj(j, g + Math.hypot(X[j] - X[c], Z[j] - Z[c], (Y[j] - Y[c]) * 1.5) * 1.35); } }
+    }
+    if (zn[c] !== nr) { z.fn(null); return true; } const w = []; for (let i = c; i >= 0; i = pop[i]) w.push(i); w.reverse();
+    // prostowanie: pomija punkty, między którymi da się iść po prostej
+    const out = []; let i = 0; while (i < w.length - 1) { let j = Math.min(w.length - 1, i + 22); while (j > i + 1 && !this.prosto(w[i], w[j])) j--; out.push({ x: X[w[j]], y: Y[w[j]], z: Z[w[j]] }); i = j; } z.fn(out); return true;
+  }
+  // czy da się stanąć w tym miejscu (na podobnej wysokości)
+  wolne(x, y, z) { const i = Math.floor((x - this.g[0]) / this.R), j = Math.floor((z - this.g[1]) / this.R); if (i < 0 || j < 0 || i >= this.nx || j >= this.nz) return false; const L = this.kom[j * this.nx + i]; if (!L) return false; for (const q of L) if (Math.abs(this.Y[q] - y) < 0.6) return true; return false; }
   prosto(a, b) { const { X, Y, Z } = this, dx = X[b] - X[a], dz = Z[b] - Z[a], n = Math.ceil(Math.hypot(dx, dz) / 0.2); let y = Y[a]; for (let i = 1; i < n; i++) { const x = X[a] + dx * i / n, z = Z[a] + dz * i / n, L = this.kom[Math.floor((z - this.g[1]) / this.R) * this.nx + Math.floor((x - this.g[0]) / this.R)]; if (!L) return false; let ok = false; for (const q of L) if (Math.abs(Y[q] - y) < 0.46 && this.kosz[q] < 1.8) { y = Y[q]; ok = true; break; } if (!ok) return false; } return Math.abs(Y[b] - y) < 0.4; }
 }
 const ROGI = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];

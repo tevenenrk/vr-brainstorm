@@ -56,7 +56,7 @@ export function zDaleka(mesh, typ, daleko) { const U = mesh.userData; if (!DALEK
 function siatki(geo) { const g = new THREE.Group(); for (const k of ['m', 'd']) if (geo[k]) g.add(new THREE.Mesh(geo[k], MAT[k])); return g; }
 const czesc = (B) => B.geo();
 // nabój: łuska i pocisk, czubkiem do przodu
-function naboj(B, x, y, f, r, l, poc = 0.4) { const L = l * (1 - poc), s = r * 0.62; B.tocz([[f - l / 2, 0], [f - l / 2, r], [f - l / 2 + r * 0.3, r], [f - l / 2 + r * 0.4, r * 0.86], [f - l / 2 + r * 0.7, r], [f - l / 2 + L * 0.8, r * 0.94], [f - l / 2 + L, s * 1.1]], x, y, K.mosiadz, 9); B.tocz([[f - l / 2 + L, s], [f - l / 2 + L + l * poc * 0.45, s * 0.92], [f + l / 2, 0]], x, y, K.miedz, 9); return B; }
+export function naboj(B, x, y, f, r, l, poc = 0.4) { const L = l * (1 - poc), s = r * 0.62; B.tocz([[f - l / 2, 0], [f - l / 2, r], [f - l / 2 + r * 0.3, r], [f - l / 2 + r * 0.4, r * 0.86], [f - l / 2 + r * 0.7, r], [f - l / 2 + L * 0.8, r * 0.94], [f - l / 2 + L, s * 1.1]], x, y, K.mosiadz, 9); B.tocz([[f - l / 2 + L, s], [f - l / 2 + L + l * poc * 0.45, s * 0.92], [f + l / 2, 0]], x, y, K.miedz, 9); return B; }
 
 // ---------- magazynki, naboje, granat ----------
 const MAGI = {
@@ -83,13 +83,13 @@ function licznik(x, y, z, sk = 1) {
   return m;
 }
 // składa broń: część stała, ruchomy zamek (cofa się po strzale), magazynek w gnieździe, licznik
-function bron(typ, fn, { skok = 0, mag = null, well = null, cnt }) {
+export function bron(typ, fn, { skok = 0, mag = null, well = null, cnt }) {
   const z = zestaw(typ, () => { const S = new Bryla(), R = new Bryla(); fn(S, R); return { s: czesc(S), r: czesc(R) }; }), g = siatki(z.s), za = siatki(z.r); g.add(za); const U = g.userData; U.zamek = za; U.skok = skok;
   if (mag) { const m = magMesh(mag); m.position.copy(well); g.add(m); U.magazyn = m; }
   if (cnt) { U.counter = licznik(...cnt); g.add(U.counter); } return g;
 }
 export function ruchBroni(mesh, zam, jestMag) { const U = mesh.userData; if (U.zamek) U.zamek.position.z = U.skok * zam; if (U.magazyn) U.magazyn.visible = jestMag; }
-const spust = (S, f, y) => { S.prof([[f + 0.004, y], [f - 0.003, y], [f - 0.002, y - 0.012], [f + 0.006, y - 0.024], [f + 0.009, y - 0.022], [f + 0.004, y - 0.011]], 0.007, K.jasny, 'm', 0.001); S.drut([[0, y + 0.002, f + 0.036], [0, y - 0.022, f + 0.036], [0, y - 0.031, f + 0.024], [0, y - 0.032, f - 0.006], [0, y - 0.025, f - 0.018], [0, y + 0.002, f - 0.022]], 0.0024, K.stal, 20, 5); };
+export const spust = (S, f, y) => { S.prof([[f + 0.004, y], [f - 0.003, y], [f - 0.002, y - 0.012], [f + 0.006, y - 0.024], [f + 0.009, y - 0.022], [f + 0.004, y - 0.011]], 0.007, K.jasny, 'm', 0.001); S.drut([[0, y + 0.002, f + 0.036], [0, y - 0.022, f + 0.036], [0, y - 0.031, f + 0.024], [0, y - 0.032, f - 0.006], [0, y - 0.025, f - 0.018], [0, y + 0.002, f - 0.022]], 0.0024, K.stal, 20, 5); };
 
 // ---------- karabin ----------
 export function rifleMesh() {
