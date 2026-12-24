@@ -49,12 +49,12 @@ export class Silnik {
   drgnij(h, m, ms) { h?.zr?.gamepad?.hapticActuators?.[0]?.pulse?.(m, ms); }
   // ---------- panele: w VR siatki przed oczami / na nadgarstku, na komputerze te same obrazki na stronie ----------
   panel(nazwa, w, h, szer, { css, poz, reka = false, tlo = true } = {}) {
-    const p = new CanvasPanel(w, h, szer); p.nazwa = nazwa; p.mesh.material.toneMapped = false; p.mesh.material.fog = false; p.mesh.material.transparent = true; p.mesh.renderOrder = 9800; p.mesh.material.depthTest = false; p.mesh.material.depthWrite = false; p.naReke = reka; p.poz = poz; p.klucz = null; p.wid = true; p.tlo = tlo;
+    const p = new CanvasPanel(w, h, szer); p.nazwa = nazwa; p.mesh.material.toneMapped = false; p.mesh.material.fog = false; p.mesh.material.transparent = true; p.mesh.renderOrder = 9800; p.mesh.material.depthTest = reka; p.mesh.material.depthWrite = false; p.naReke = reka; p.poz = poz; p.klucz = null; p.wid = true; p.tlo = tlo;
     p.canvas.style.cssText = `position:fixed;pointer-events:none;${css}`; p.canvas.className = 'hud-panel'; document.body.appendChild(p.canvas); if (!reka) { p.mesh.position.set(...poz); p.mesh.lookAt(0, poz[1] * 0.2, 0); this.kamera.add(p.mesh); } p.mesh.visible = false; this.P_.push(p);
     // rysuje tylko, gdy zmieniła się treść
     p.pokaz = (klucz, rys) => { if (klucz === p.klucz) return; p.klucz = klucz; p.ctx.clearRect(0, 0, w, h); if (klucz !== '') rys(p.ctx, w, h); p.tex.needsUpdate = true; }; return p;
   }
-  _przypnij() { const h = this.rece.find((x) => x.strona === (this.lewa ? 'right' : 'left')); if (h) this.P_.filter((p) => p.naReke).forEach((p) => { h.g.add(p.mesh); p.mesh.position.set(...p.poz); p.mesh.rotation.set(-1.1, 0, 0); }); }
+  _przypnij() { const h = this.rece.find((x) => x.strona === (this.lewa ? 'right' : 'left')); if (h) this.P_.filter((p) => p.naReke).forEach((p) => { h.g.add(p.mesh); const z = this.lewa ? 1 : -1; p.mesh.position.set(p.poz[0] + z * (0.045 + p.mesh.geometry.parameters.width / 2), p.poz[1] + 0.03, p.poz[2]); p.mesh.rotation.set(-1.0, 0, 0); }); }
   _panele() {
     this.P_ = []; const kam = this.kamera;
     this.pMsg = this.panel('msg', 1024, 150, 1.0, { css: 'left:50%;top:21%;transform:translateX(-50%);width:min(760px,80vw)', poz: [0, 0.2, -1.5], tlo: false });
