@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../terrain.js';
+import { sklej } from '../usprawnienia.js';
 
 // Mapa obrony okopów (metry). Wróg nadciąga od północy (−Z) przez ziemię niczyją,
 // nasza linia frontu leży przy z ≈ 0, za nią labirynt łączników, okop wspierający i ziemianka z arsenałem.
@@ -481,7 +482,7 @@ export class TrenchMap {
     // ławka i stół
     dug.add(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 0.8).translate(-2.2, DUG_FLOOR + 0.75, 21.2), new THREE.MeshLambertMaterial({ color: 0x5a4430 })));
     for (const [x, z] of [[-3.3, 20.9], [-1.1, 20.9], [-3.3, 21.5], [-1.1, 21.5]]) dug.add(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.75, 0.06).translate(x, DUG_FLOOR + 0.375, z), new THREE.MeshLambertMaterial({ color: 0x3a2a1c })));
-    this.group.add(dug);
+    this.group.add(sklej(dug));
     // drabinki (dwa ramiona + szczeble), oparte o ścianę okopu
     const wood = new THREE.MeshLambertMaterial({ color: 0x6a5034 });
     for (const L of this.ladders) {
@@ -491,7 +492,7 @@ export class TrenchMap {
       for (let y = 0.25; y < h - 0.1; y += 0.3) g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.48, 6).rotateZ(Math.PI / 2).translate(0, y, 0), wood));
       g.position.set(L.x, L.floor, L.wallZ - L.side * (lean + 0.06));
       g.rotation.x = L.side * Math.atan2(lean, h);        // górą do ściany
-      this.group.add(g);
+      this.group.add(sklej(g));
     }
   }
 }

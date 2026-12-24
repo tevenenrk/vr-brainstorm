@@ -109,7 +109,8 @@ export class CameraMonitor extends CanvasPanel {
     const w = Math.floor(f.cols / step), h = Math.floor(f.rows / step);
     if (this.small.width !== w) { this.small.width = w; this.small.height = h; this.img = this.sctx.createImageData(w, h); }
     const d = this.img.data;
-    const depth = new Float32Array(w * h), mask = new Uint8Array(w * h);
+    if (this._gl?.length !== w * h) { this._gl = new Float32Array(w * h); this._ma = new Uint8Array(w * h); }
+    const depth = this._gl, mask = this._ma.fill(0);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) depth[y * w + x] = f.h[(y * step) * f.cols + x * step];
     bodies.forEach((b, bi) => {
       const [c0, c1, r0, r1] = f.range(b.pos.x - b.radius, b.pos.x + b.radius, b.pos.z - b.radius, b.pos.z + b.radius);

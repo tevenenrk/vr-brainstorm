@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sklej } from './usprawnienia.js';
 import {
   G, MAX_V, LETHAL_RADIUS, DISPERSION, BATTERY_Z, MAP_W, MAP_D, BASE_Y, WATER_LEVEL,
   OPTS, shellTimeScale, AMMO, ammoKey, NUKE_COOLDOWN,
@@ -76,7 +77,13 @@ const MATS = {
   crate: new THREE.MeshLambertMaterial({ color: 0x5d4a2a }),
 };
 
+// Działo budowane raz, każde następne dzieli z nim kształty (3 rysowania zamiast 19)
+let wzorDziala = null;
 export function makeGunModel() {
+  if (!wzorDziala) { const w = zbudujDzialo(); for (const g of [w.root, w.yaw, w.recoil]) sklej(g); for (const [k, g] of [['yaw', w.yaw], ['pitch', w.pitch], ['recoil', w.recoil]]) g.name = k; wzorDziala = w.root; }
+  const root = wzorDziala.clone(true); return { root, yaw: root.getObjectByName('yaw'), pitch: root.getObjectByName('pitch'), recoil: root.getObjectByName('recoil') };
+}
+function zbudujDzialo() {
   const { olive, dark, black, sand } = MATS;
   const root = new THREE.Group();
   const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../terrain.js';
 import { iglak, lisciaste, zWersjami, cienTerenu, kepy } from '../drzewa.js';
+import { sklej } from '../usprawnienia.js';
 
 // Kwadratowy miniaturowy świat 2 × 2 km. Jednostki: metry "makiety" (wysokości przesadzone).
 export const W = 2000;
@@ -455,6 +456,7 @@ export class World {
       add(new THREE.BoxGeometry(16, 2.5, len), deck, 0, -1.2, 0);
       for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.8, 2.2, len), rail, s * 7.6, 1, 0);
       for (let k = 1; k < 3; k++) add(new THREE.CylinderGeometry(2.4, 2.8, y + 12, 7), rail, 0, -(y + 12) / 2 - 2, -len / 2 + (k * len) / 3);
+      sklej(g);
       this.group.add(g);
     }
   }
@@ -739,9 +741,11 @@ export class World {
       this.group.add(m); return m;
     };
     // molo
+    const molo = new THREE.Group();
     const pz = 200, px0 = coastX(pz) - 10;
-    add(new THREE.BoxGeometry(200, 2, 12).translate(100, 0, 0), 0x8a6a48, px0, 5, pz);
-    for (let k = 0; k < 6; k++) add(new THREE.CylinderGeometry(1, 1, 30, 6), 0x5a4a38, px0 + 20 + k * 34, -10, pz);
+    molo.add(add(new THREE.BoxGeometry(200, 2, 12).translate(100, 0, 0), 0x8a6a48, px0, 5, pz));
+    for (let k = 0; k < 6; k++) molo.add(add(new THREE.CylinderGeometry(1, 1, 30, 6), 0x5a4a38, px0 + 20 + k * 34, -10, pz));
+    this.group.add(sklej(molo));
     // latarnia morska na przylądku
     const lh = this.heightAt(CAPE.x, CAPE.z);
     const light = new THREE.Group();
@@ -752,7 +756,7 @@ export class World {
     }
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 5, 10), new THREE.MeshBasicMaterial({ color: 0xffe9a0, toneMapped: false }));
     lamp.position.y = 48; light.add(lamp);
-    this.group.add(light);
+    this.group.add(sklej(light));
     this.buildings.push({ x: CAPE.x, z: CAPE.z, y: lh, w: 12, d: 12, h: 50, kind: 'lighthouse', state: 'ok', mesh: light, color: new THREE.Color(1, 1, 1), base: { color: new THREE.Color(1, 1, 1) }, i: -1 });
     // parasole plażowe
     const umb = [];

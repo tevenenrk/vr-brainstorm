@@ -14,6 +14,7 @@ import { rozgrzej } from './usprawnienia.js';
 //   w pętli, tuż przed render(): lod.update(renderer, camera);
 
 const PROG = [420, 105, 32];                 // rozmiar w pikselach: ≥ pełny, ≥ poziom 1, ≥ poziom 2, mniej = poziom 3
+const _kl = [0, 0, 0];
 const DROBNE = 20;          // poniżej tylu pikseli wysokości: najprostszy kształt
 const ZWOLNIJ_PO = 25;                       // s bez użycia, po których pełny model znika z pamięci
 const _inv = new THREE.Matrix4(), _p = new THREE.Vector3(), _f = new THREE.Vector3();
@@ -108,6 +109,8 @@ function uproszczony(geo, naile) {
   for (let i = 0; i < I.length; i += 3) { const a = z[I[i]], c = z[I[i + 1]], d = z[I[i + 2]]; if (a === c || c === d || a === d) continue; const s = [a, c, d].sort((x, y) => x - y).join(); if (byly.has(s)) continue; byly.add(s); o.push(a, c, d); }
   return o;
 }
+
+const wyslij = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n); a.needsUpdate = true; };
 
 // ---------- jeden rodzaj rzeczy w grze ----------
 class Warstwa {
@@ -218,13 +221,13 @@ class Warstwa {
   }
   // macierz dodatkowego stawu (np. dłoni) w jednostkach źródła
   staw(nazwa, clip, t, out) {
-    const [a] = this.klatka(clip, t), j = this.R.dodatki[nazwa], q = this.palD.subarray((a * this.R.stawy + j) * 12, (a * this.R.stawy + j) * 12 + 12);
-    return out.set(...q, 0, 0, 0, 1);
+    const a = this.klatka(clip, t, _kl)[0], j = this.R.dodatki[nazwa], q = this.palD, o = (a * this.R.stawy + j) * 12;
+    return out.set(q[o], q[o + 1], q[o + 2], q[o + 3], q[o + 4], q[o + 5], q[o + 6], q[o + 7], q[o + 8], q[o + 9], q[o + 10], q[o + 11], 0, 0, 0, 1);
   }
   rozdziel(camPos, camFwd, pxRad, teraz) {
-    const [T0, T1, T2] = this.o.prog, B = this.lod.zapas, n = this.n, licz = [0, 0, 0, 0, 0];
+    const [T0, T1, T2] = this.o.prog, B = this.lod.zapas, n = this.n, licz = (this._licz ??= [0, 0, 0, 0, 0]).fill(0);
     const px = (this._px ??= new Float32Array(256)).length < n ? (this._px = new Float32Array(this.cap)) : this._px, lv = (this._lv ??= new Uint8Array(256)).length < n ? (this._lv = new Uint8Array(this.cap)) : this._lv;
-    const kand = [], bl = []; const M = this.mac, s = this.srodek, W = this.wym;
+    const kand = (this._kand ??= []), bl = (this._bl ??= []); kand.length = bl.length = 0; const M = this.mac, s = this.srodek, W = this.wym;
     for (let i = 0; i < n; i++) {
       const o = i * 16, sc = Math.hypot(M[o + 4], M[o + 5], M[o + 6]); if (sc < 1e-6) { lv[i] = 9; continue; }
       const x = M[o] * s.x + M[o + 4] * s.y + M[o + 8] * s.z + M[o + 12] - camPos.x, y = M[o + 1] * s.x + M[o + 5] * s.y + M[o + 9] * s.z + M[o + 13] - camPos.y, z = M[o + 2] * s.x + M[o + 6] * s.y + M[o + 10] * s.z + M[o + 14] - camPos.z;
@@ -244,7 +247,7 @@ class Warstwa {
     } else if (this.poz[0] && teraz - this.uzyty > ZWOLNIJ_PO) this.zwolnijPelny();
     for (let i = 0; i < n; i++) if (lv[i] < 9) licz[lv[i]]++;
     for (let p = 0; p < 5; p++) if (this.poz[p]) { this.miejsce(this.poz[p], licz[p]); }
-    const w = [0, 0, 0, 0, 0], { barwa: bB, jasnosc: jB, barwaD = bB, jasnoscD = jB, odn, moc } = this.o;
+    const w = (this._w ??= [0, 0, 0, 0, 0]).fill(0), { barwa: bB, jasnosc: jB, barwaD = bB, jasnoscD = jB, odn, moc } = this.o;
     for (let i = 0; i < n; i++) {
       const p = lv[i]; if (p > 4) continue;
       const L = this.poz[p], k = w[p]++, im = L.im.array, ic = L.ic.array;
@@ -257,7 +260,7 @@ class Warstwa {
     for (let p = 0; p < 5; p++) {
       const L = this.poz[p]; if (!L) continue;
       for (const m of L.siatki) { m.count = licz[p]; m.visible = licz[p] > 0; }
-      if (licz[p]) { for (const [a, q] of [[L.im, 16], [L.ic, 3], [L.af, 3]]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, licz[p] * q); a.needsUpdate = true; } }
+      if (licz[p]) { wyslij(L.im, licz[p] * 16); wyslij(L.ic, licz[p] * 3); if (L.af) wyslij(L.af, licz[p] * 3); }
       tr += L.tris * licz[p];
     }
     this.licz = licz; this.tris = tr; return tr;

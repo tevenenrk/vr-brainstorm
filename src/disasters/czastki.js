@@ -120,7 +120,7 @@ export class Obloki {
   // jeden obłok do narysowania w tej klatce
   daj(x, y, z, s, rot, kl, r, g, b, a, zar = 0, dod = 0, dx = 0, dy = 0, dz = 0) {
     const n = this.n; if (n >= this.ile || a <= 0.01) return; this.n++;
-    const [A, B, C, D] = this.b, i = n * 4;
+    const T = this.b, A = T[0], B = T[1], C = T[2], D = T[3], i = n * 4;
     A[i] = x; A[i + 1] = y; A[i + 2] = z; A[i + 3] = s; B[i] = r; B[i + 1] = g; B[i + 2] = b; B[i + 3] = a; C[i] = rot; C[i + 1] = kl; C[i + 2] = zar; C[i + 3] = dod; D[n * 3] = dx; D[n * 3 + 1] = dy; D[n * 3 + 2] = dz;
   }
   // raz na klatkę: układa obłoki od najdalszych (kubełkowo) — oko: położenie w układzie makiety

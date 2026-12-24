@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { sklej } from '../usprawnienia.js';
 
 // Modele statków (własne projekty). Przód: −Z, góra: +Y. Kolory w atrybucie wierzchołków.
 const C = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
@@ -82,7 +83,7 @@ export function cruiserA() {
   const eng = glowMat(0x7ac8ff);
   for (const [x, r] of [[-40, 18], [40, 18], [0, 24]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20), eng); m.position.set(x, 0, 295.5); lights.add(m); }
   for (let k = 0; k < 40; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(2, 1.2, 0.4), win); const s = R() < 0.5 ? -1 : 1; m.position.set(s * 63.4, -10 + R() * 22, -95 + R() * 190); m.rotation.y = Math.PI / 2; lights.add(m); }
-  const core = reactorCore(0, 30, 20, 0x8ae0ff); lights.add(core);
+  sklej(lights); const core = reactorCore(0, 30, 20, 0x8ae0ff); lights.add(core);
   return {
     group: g, parts, lights, length: 640, core, reactor: [0, 37.6, 20], podY: -55,
     boxes: [[0, 0, -225, 70, 34, 115], [0, 2, 0, 63, 32, 110], [0, 5, 190, 65, 46, 105]],     // [cx, cy, cz, hx, hy, hz]
@@ -121,7 +122,7 @@ export function cruiserB() {
   for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 0.5), win); m.position.set(-15 + k * 5, 132, 139.6); lights.add(m); }
   for (const [x, y] of [[-36, -22], [36, -22], [-36, 22], [36, 22]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(16, 18), eng); m.position.set(x, y, 277.5); lights.add(m); }
   for (let k = 0; k < 36; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 0.4), win); const a = R() * Math.PI * 2, z = [-90, 0, 90][(R() * 3) | 0]; m.position.set(Math.cos(a) * 78.6, Math.sin(a) * 78.6, z + (R() - 0.5) * 26); m.lookAt(0, 0, m.position.z); m.rotateY(Math.PI); lights.add(m); }
-  const core = reactorCore(0, 37, -45, 0xffa050); lights.add(core);
+  sklej(lights); const core = reactorCore(0, 37, -45, 0xffa050); lights.add(core);
   return {
     group: g, parts, lights, length: 620, core, reactor: [0, 44.6, -45], podY: -105,
     boxes: [[0, 0, -250, 60, 20, 95], [0, 0, 0, 40, 40, 150], [0, 0, -90, 78, 78, 17], [0, 0, 0, 78, 78, 17], [0, 0, 90, 78, 78, 17], [0, 10, 200, 66, 60, 60], [0, -60, 0, 15, 20, 60]],

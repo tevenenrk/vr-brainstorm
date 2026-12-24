@@ -134,7 +134,7 @@ export class Fluid {
 
   depthAt(x, z) { return this.D[this.cell(x, z)]; }
   levelAt(x, z) { const k = this.cell(x, z); return this.D[k] > 0.15 ? this.B[k] + this.D[k] : null; }
-  velAt(x, z) { const k = this.cell(x, z); return { u: this.U[k], v: this.V[k], d: this.D[k], t: this.T[k] }; }
+  velAt(x, z) { const k = this.cell(x, z), o = (this._prad ??= { u: 0.5, v: 0.5, d: 0.5, t: 0.5 }); o.u = this.U[k]; o.v = this.V[k]; o.d = this.D[k]; o.t = this.T[k]; return o; }      // wspólny obiekt: użyj od razu, nie przechowuj
 
   // wypchnięcie wody z koła o promieniu r (uderzenie w morze, krok olbrzyma): dziura w środku, wał dookoła
   wypchnij(x, z, r, ile) {

@@ -8,7 +8,7 @@ import { Smoke } from './smoke.js';
 import { GUNS, POUCH_CAP, AMMO_NAME, rifleMesh, sniperMesh, launcherMesh, pistolMesh, knifeMesh, magMesh, grenadeMesh, ruchBroni, zDaleka, Luski, Items, Minigun, Fx } from './gear.js';
 import { TrenchAudio } from './audio.js';
 import { nowyLod, przyciskModeli, modeleOkopy } from '../modele.js';
-import { rozgrzej } from '../usprawnienia.js';
+import { rozgrzej, sklej } from '../usprawnienia.js';
 
 const params = new URLSearchParams(location.search);
 const EYE_T = 0.52;                    // wysokość oczu stojącego gracza nad gruntem (tuż nad workami)
@@ -98,7 +98,7 @@ const crates = [['rifle', -3.2], ['sniper', -1.6], ['gl', 0], ['pistol', 1.6], [
   const wood = new THREE.MeshLambertMaterial({ color: 0x6a5034 }), W2 = 0.74;
   g.add(new THREE.Mesh(new THREE.BoxGeometry(W2, 0.06, 0.6).translate(0, 0.03, 0), wood));
   for (const [w, d, px, pz] of [[W2, 0.04, 0, 0.28], [W2, 0.04, 0, -0.28], [0.04, 0.6, W2 / 2 - 0.02, 0], [0.04, 0.6, -W2 / 2 + 0.02, 0]]) g.add(new THREE.Mesh(new THREE.BoxGeometry(w, 0.55, d).translate(px, 0.3, pz), wood));
-  const fill = new THREE.Group(); g.add(fill);
+  sklej(g); const fill = new THREE.Group(); g.add(fill);
   for (let k = 0; k < 8; k++) {
     const m = type === 'grenade' ? grenadeMesh() : magMesh(type);
     m.position.set(-0.24 + (k % 4) * 0.16, type === 'grenade' || type === 'gl' ? 0.5 : 0.58, -0.12 + Math.floor(k / 4) * 0.22);

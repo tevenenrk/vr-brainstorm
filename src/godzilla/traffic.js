@@ -17,14 +17,14 @@ export class Traffic {
   }
   clear() { this.list.length = 0; }
   // d: { ax: 0 → jedzie wzdłuż z (x = linia), 1 → wzdłuż x; c: linia ulicy; dir: ±1; s: pozycja wzdłuż }
-  lanePos(d) { const off = d.dir * LANE * (d.ax === 0 ? -1 : 1); return d.ax === 0 ? [d.c + off, d.s] : [d.s, d.c + off]; }
+  lanePos(d) { const off = d.dir * LANE * (d.ax === 0 ? -1 : 1); const o = (this._pas ??= { x: 0.5, z: 0.5 }); if (d.ax === 0) { o.x = d.c + off; o.z = d.s; } else { o.x = d.s; o.z = d.c + off; } return o; }
   spawn(n) {
     this.clear();
     for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) {
       const d = { ax: Math.random() < 0.5 ? 0 : 1, c: LINES[(Math.random() * LINES.length) | 0], dir: Math.random() < 0.5 ? -1 : 1, s: rnd(-EDGE + 12, EDGE - 12), v: 0, want: rnd(8, 13), blockT: 0, yaw: 0 };
       if (LINES.some((l) => Math.abs(l - d.s) < 12)) continue;
       if (this.list.some((o) => o.ax === d.ax && o.c === d.c && o.dir === d.dir && Math.abs(o.s - d.s) < 16)) continue;
-      const [x, z] = this.lanePos(d);
+      const { x, z } = this.lanePos(d);
       d.yaw = this.yawOf(d); d.vx = x; d.vz = z;
       d.i = this.cars.spawn({ p: new THREE.Vector3(x, 0.8, z), s: [4.4, 1.6, 2.0], q: _q.setFromAxisAngle(_y, d.yaw).clone(), color: this.colors[(Math.random() * this.colors.length) | 0], kind: 5, mass: 0.5, sleep: true, w: [0, 0, 0] });
       if (d.i < 0) break;
@@ -36,7 +36,7 @@ export class Traffic {
   turn(d, l, flee) {
     const nax = 1 - d.ax, ns = d.c, ndir = (() => {
       if (Math.abs(ns) >= EDGE - 1) return ns > 0 ? -1 : 1;
-      if (flee) { const [x, z] = this.lanePos(d), away = nax === 1 ? x - flee.x : z - flee.z; return away >= 0 ? 1 : -1; }
+      if (flee) { const { x, z } = this.lanePos(d), away = nax === 1 ? x - flee.x : z - flee.z; return away >= 0 ? 1 : -1; }
       return Math.random() < 0.5 ? -1 : 1;
     })();
     d.ax = nax; d.c = l; d.dir = ndir; d.s = ns + ndir * (LANE + 0.5);
@@ -52,7 +52,7 @@ export class Traffic {
     }
     for (const l of lanes.values()) { l.sort((a, b) => (a.s - b.s) * a.dir); for (let k = 0; k < l.length; k++) l[k].ahead = l[k + 1] || null; }
     for (const d of L) {
-      const [x, z] = this.lanePos(d);
+      const { x, z } = this.lanePos(d);
       // zagrożenie: ucieczka (szybciej, skręt od potwora)
       let flee = null, fd = 1e9;
       for (const t of threats) { const dd = Math.hypot(t.x - x, t.z - z); if (dd < t.r * 1.3 && dd < fd) { fd = dd; flee = t; } }
@@ -74,7 +74,7 @@ export class Traffic {
         }
       }
       if (d.blockT > 2.5) { d.dir = -d.dir; d.blockT = 0; d.v = 0; }      // zawraca
-      const [px, pz] = this.lanePos(d);
+      const { x: px, z: pz } = this.lanePos(d);
       const k = Math.min(1, dt * 5);
       d.vx += (px - d.vx) * k; d.vz += (pz - d.vz) * k;
       const ty = this.yawOf(d); d.yaw += Math.atan2(Math.sin(ty - d.yaw), Math.cos(ty - d.yaw)) * Math.min(1, dt * 4);
