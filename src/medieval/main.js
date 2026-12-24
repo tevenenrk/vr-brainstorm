@@ -10,6 +10,7 @@ import { Field, MW, MD, MAP_SCALE, UNIT_K } from './world.js';
 import { Army, SIDES, TYPES, ARROW_V, RIDER_EYE } from './army.js';
 import { bakeKnight } from './knight.js';
 import { nowyLod, przyciskModeli, modeleSredniowiecze } from '../modele.js';
+import { rozgrzej } from '../usprawnienia.js';
 
 const params = new URLSearchParams(location.search);
 const SHADOWS = params.get('shadows') !== '0';
@@ -26,7 +27,7 @@ class MHud extends CanvasPanel {
     const c = this.ctx, W = this.canvas.width;
     this.background(s.avatar ? 'rgba(255,210,120,0.8)' : 'rgba(210,190,150,0.7)');
     c.textAlign = 'left'; c.fillStyle = '#f4ead8'; c.font = 'bold 32px system-ui, sans-serif';
-    c.fillText(s.avatar ? 'W SZEREGU' : 'BITWA', 30, 52);
+    c.fillText(s.avatar ? 'W SZEREGU' : s.wybor ? 'KIM CHCESZ BYĆ?' : 'BITWA', 30, 52);
     c.textAlign = 'right'; c.font = 'bold 26px system-ui, sans-serif'; c.fillStyle = s.status.startsWith('PAUZA') || s.status.startsWith('ROZ') ? '#ffd08a' : '#cfe8ff';
     c.fillText(s.status, W - 30, 50);
     c.textAlign = 'left'; c.font = '24px system-ui, sans-serif';
@@ -39,25 +40,34 @@ class MHud extends CanvasPanel {
       c.fillStyle = s.hp > 40 ? '#7dffb0' : '#ff6a5a'; c.fillRect(30, 182, (W - 60) * s.hp / 100, 14);
       c.font = '24px system-ui, sans-serif'; c.fillStyle = '#e8dcc8';
       c.fillText(`Mój oddział: ${s.squad} · rozkaz: ${s.order}`, 30, 230);
+    } else if (s.wybor) {
+      c.fillText(s.wybor === 1 ? '1. Wskaż oddział i naciśnij spust' : '2. Wskaż żołnierza i naciśnij spust', 30, 170);
+      c.font = '24px system-ui, sans-serif'; c.fillStyle = '#e8dcc8';
+      c.fillText(s.kto || 'Wskaż kogoś promieniem', 30, 206);
     } else {
       c.fillText(s.sel ? `▶ ${s.sel}` : 'Wskaż swój oddział (sztandar) spustem', 30, 170);
       c.font = '24px system-ui, sans-serif'; c.fillStyle = '#e8dcc8';
       c.fillText(s.sel ? `rozkaz: ${s.order}` : '', 30, 206);
     }
     c.font = 'bold 26px system-ui, sans-serif'; c.fillStyle = s.msgColor || '#9fe8b0';
-    if (s.msg) c.fillText(s.msg, 30, 276);
+    if (s.msg) c.fillText(s.msg, 30, 276, W - 60);
     c.font = '20px system-ui, sans-serif'; c.fillStyle = '#a89c88';
     (s.avatar ? [
       'Lewa gałka: chód · prawa gałka ←→: obrót · B: menu',
       'Spust / zamach prawą ręką: cios (łuk: trzymaj i puść)',
       'Lewy spust na wroga: oddział atakuje biegiem · na ziemię: „tam!”',
       'Oddział idzie za Tobą · X: „za mną!” · Y: „do ataku!”',
+    ] : s.wybor ? [
+      'Bitwa czeka, aż wybierzesz',
+      'Możesz wybrać niebieskich albo czerwonych',
+      'Uchwyty (grip) i lewa gałka: przesuwanie i powiększanie stołu',
+      'B lub lewy Y: cofnij (na komputerze: Esc)',
     ] : [
       'Przeciągnij spustem po ziemi: zaznacz oddziały prostokątem',
       'Spust na oddział: dodaj/usuń · na ziemię: marsz, 2× — biegiem',
       'Skręt kontrolera obraca linię · na wroga: atak · gałka: odznacz',
       'A: start · B: menu · lewy Y: wciel się w żołnierza',
-    ]).forEach((l, i) => c.fillText(l, 30, 326 + i * 30));
+    ]).forEach((l, i) => c.fillText(l, 30, 326 + i * 30, W - 60));
     this.tex.needsUpdate = true;
   }
 }
@@ -95,7 +105,7 @@ class MMenu extends CanvasPanel {
     btn(510, y, 180, 54, 'Przed siebie', 'place'); y += 70;
     row([['☰ Menu główne', 'menu', '#5a2a4a'], ['Zamknij', 'close']], y); y += 76;
     c.font = '20px system-ui, sans-serif'; c.fillStyle = '#f4ead8';
-    ['Rozstawianie: przed startem zaznacz oddział i wskaż miejsce —', 'oddział od razu tam staje (przeciągnięcie ustawia front).', 'Po wcieleniu dowodzisz tylko swoim oddziałem; reszta walczy sama.'].forEach((l, i) => c.fillText(l, 30, y + i * 26));
+    ['Rozstawianie: przed startem zaznacz oddział i wskaż miejsce —', 'oddział od razu tam staje (przeciągnięcie ustawia front).', 'Wcielenie: wskazujesz oddział, potem żołnierza; reszta walczy sama.'].forEach((l, i) => c.fillText(l, 30, y + i * 26, 660));
     this.tex.needsUpdate = true;
   }
 }
@@ -201,10 +211,10 @@ function menuAction(act) {
   const [k, a, b] = act.split(':');
   switch (k) {
     case 'add': { const sq = army.addSquad(Number(a), b); sel = new Set([sq]); msg(`Dodano: ${TYPES[b].name} (${SIDES[a].name})`); break; }
-    case 'run': runToggle(); toggleMenu(false); break;
-    case 'preset': preset(); break;
-    case 'clear': army.clear(); state.started = false; state.paused = true; sel.clear(); break;
-    case 'avatar': if (state.avatar) exitAvatar(); else enterAvatar(); toggleMenu(false); break;
+    case 'run': if (state.wybor) koniecWyboru(false); runToggle(); toggleMenu(false); break;
+    case 'preset': if (state.wybor) koniecWyboru(false); preset(); break;
+    case 'clear': if (state.wybor) koniecWyboru(false); army.clear(); state.started = false; state.paused = true; sel.clear(); break;
+    case 'avatar': if (state.avatar) exitAvatar(); else zacznijWybor(); toggleMenu(false); break;
     case 'speed-': case 'speed+': state.speed = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(state.speed) + (k === 'speed+' ? 1 : -1)))]; break;
     case 'place': placeTable(); break;
     case 'modele': lod.przelacz(); break;
@@ -352,19 +362,92 @@ const weapons = {};
   Object.assign(weapons, { sword: sw, spear: sp, bow, arrow, cav: lance });
   for (const w of Object.values(weapons)) w.visible = false;
 }
-function enterAvatar() {
+// ---------- wybór żołnierza: najpierw oddział (na stole), potem konkretny człowiek (makieta rośnie i podjeżdża do gracza) ----------
+const znacznik = new THREE.Group(), etykieta = new CanvasPanel(560, 150, 0.2), KOL_WYB = [0x7dc4ff, 0xff9a86];
+{
+  const m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  znacznik.add(new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40).rotateX(-Math.PI / 2), m), new THREE.Mesh(new THREE.ConeGeometry(0.55 * UNIT_K, 1.3 * UNIT_K, 4).rotateX(Math.PI), m));
+  znacznik.visible = false; mapGroup.add(znacznik); for (const o of znacznik.children) o.frustumCulled = false;
+  etykieta.mesh.visible = false; etykieta.mesh.material.depthTest = false; etykieta.mesh.renderOrder = 998; scene.add(etykieta.mesh);
+}
+const KTO = { sword: 'Miecznik', bow: 'Łucznik', spear: 'Włócznik', cav: 'Jeździec' };
+let wskazany = null;
+function zacznijWybor() {
   if (state.avatar) return;
+  if (state.wybor) { koniecWyboru(false); return; }
+  if (!army.squads.some((q) => !TYPES[q.type].siege && army.alive(q).length)) { msg('Brak oddziału do wcielenia', '#ff8a7a'); return; }
+  state.wybor = { krok: 1, pauza: state.paused, jazda: null }; state.paused = true; drag = null; wskazany = null;
+  saved = { pos: tableRoot.position.clone(), quat: tableRoot.quaternion.clone(), scale: tableRoot.scale.x, cam: camera.position.clone(), target: controls.target.clone() };
+}
+function koniecWyboru(wstecz) {
+  const w = state.wybor; if (!w) return;
+  if (wstecz && w.krok === 2) { w.krok = 1; w.jazda = null; wskazany = null; wrocStol(); return; }
+  if (w.krok === 2) wrocStol();
+  state.wybor = null; state.paused = w.pauza; wskazany = null; znacznik.visible = etykieta.mesh.visible = false;
+}
+function wrocStol() {
+  tableRoot.position.copy(saved.pos); tableRoot.quaternion.copy(saved.quat); tableRoot.scale.setScalar(saved.scale);
+  if (!renderer.xr.isPresenting) { camera.position.copy(saved.cam); controls.target.copy(saved.target); controls.update(); }
+  if (table.active) table.begin();
+}
+// oddział wybrany: makieta powiększa się tak, że ludziki mają kilka centymetrów i stoją tuż przed graczem
+function przyblizOddzial(sq) {
+  const [cx, cz] = army.center(sq), y = field.heightAt(cx, cz), P = (n) => new THREE.Vector3(...n), glowa = new THREE.Vector3(), f = new THREE.Vector3(0, 0, -1);
+  if (renderer.xr.isPresenting) { camera.getWorldPosition(glowa); f.applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize(); }
+  else { glowa.set(0, 1.5, 0); camera.position.copy(glowa); controls.target.set(0, 0.86, -0.85); controls.update(); }
+  const cel = P([glowa.x + f.x * 0.85, Math.max(0.55, glowa.y - 0.62), glowa.z + f.z * 0.85]);
+  state.wybor.krok = 2; state.wybor.jazda = { t: 0, p: new THREE.Vector3(cx, y, cz), od: new THREE.Vector3(cx, y, cz).applyMatrix4(mapGroup.matrixWorld), cel, s0: tableRoot.scale.x, s1: 11.9 }; wskazany = null;
+}
+function jazdaStolu(dt) {
+  const j = state.wybor?.jazda; if (!j) return;
+  j.t = Math.min(1, j.t + dt / 0.55); const u = j.t * j.t * (3 - 2 * j.t); tableRoot.scale.setScalar(j.s0 * (j.s1 / j.s0) ** u); tableRoot.updateMatrixWorld();
+  const teraz = j.p.clone().applyMatrix4(mapGroup.matrixWorld); tableRoot.position.add(j.od.clone().lerp(j.cel, u).sub(teraz)); if (j.t >= 1) { state.wybor.jazda = null; if (table.active) table.begin(); }
+}
+// kogo wskazuje promień: najbliższy promieniowi żołnierz (stopy–głowa), z zapasem rosnącym z odległością
+function podPromieniem(o) {
+  const org = new THREE.Vector3(), dir = new THREE.Vector3();
+  if (o) { o.c.getWorldPosition(org); dir.set(0, 0, -1).applyQuaternion(o.c.getWorldQuaternion(new THREE.Quaternion())); }
+  else { if (!mouseInside) return null; raycaster.setFromCamera(mouse, camera); org.copy(raycaster.ray.origin); dir.copy(raycaster.ray.direction); }
+  _inv.copy(mapGroup.matrixWorld).invert(); org.applyMatrix4(_inv); dir.transformDirection(_inv);
+  const g = field.raycast(org, dir), dal = g ? g.distanceTo(org) + 6 : 1e9; let best = null, bd = Infinity;
+  for (const s of army.soldiers) {
+    if (s.state !== 'alive' || TYPES[s.type].siege) continue; const h = (TYPES[s.type].mount ? 2.5 : 1.75) * UNIT_K, y = field.heightAt(s.x, s.z), dx = s.x - org.x, dy = y + h * 0.5 - org.y, dz = s.z - org.z, t = dx * dir.x + dy * dir.y + dz * dir.z; if (t < 0 || t > dal) continue;
+    const ex = org.x + dir.x * t - s.x, ey = org.y + dir.y * t - y, ez = org.z + dir.z * t - s.z, wy = ey < 0 ? -ey : ey > h ? ey - h : 0, d = Math.hypot(ex, ez, wy) / (TYPES[s.type].mount ? 1.8 : 1), r = state.wybor.krok === 1 ? 9 + t * 0.012 : 1.1 * UNIT_K + t * 0.008; if (d < r && d < bd) { bd = d; best = s; }
+  }
+  return best;
+}
+function wybierz(s) {
+  if (!s || state.wybor?.jazda) return;
+  if (state.wybor.krok === 1) { przyblizOddzial(s.sq); return; }
+  const w = state.wybor; state.wybor = null; znacznik.visible = etykieta.mesh.visible = false; wskazany = null; void w; enterAvatar(s);
+}
+function rysujWybor() {
+  const w = state.wybor; if (!w) return;
+  const xr = renderer.xr.isPresenting, s = w.jazda ? null : xr ? (aimCtrl?.source && !menuHover ? podPromieniem(aimCtrl) : null) : podPromieniem(null);
+  if (s !== wskazany && s && xr && (w.krok === 2 || s.sq !== wskazany?.sq)) pulse(aimCtrl, 0.25, 15);
+  wskazany = s; znacznik.visible = etykieta.mesh.visible = !!s; if (!s) return;
+  const [ring, strz] = znacznik.children, k1 = w.krok === 1, [x, z] = k1 ? army.center(s.sq) : [s.x, s.z], y = field.heightAt(x, z), h = (TYPES[s.type].mount ? 2.6 : 1.9) * UNIT_K, r = k1 ? Math.max(9, TYPES[s.type].cols * 1.9 * UNIT_K * 0.7) : (TYPES[s.type].mount ? 1.9 : 1.05) * UNIT_K;
+  ring.material.color.setHex(KOL_WYB[s.side]); ring.position.set(x, y + (k1 ? 0.8 : 0.25), z); ring.scale.setScalar(r); strz.position.set(x, y + h + (k1 ? 7 : 1.1) + Math.sin(clockT * 5) * (k1 ? 0.8 : 0.25), z); strz.rotation.y = clockT * 2; strz.scale.setScalar(k1 ? 3 : 1);
+  const klucz = `${k1}${s.type}${s.side}${army.alive(s.sq).length}`; if (klucz !== etykieta.last) {
+    etykieta.last = klucz; const c = etykieta.ctx; etykieta.background(SIDES[s.side].css); c.textAlign = 'center'; c.fillStyle = '#fff'; c.font = 'bold 44px system-ui, sans-serif'; c.fillText(k1 ? TYPES[s.type].name : KTO[s.type], 280, 60); c.font = '28px system-ui, sans-serif'; c.fillStyle = '#ffe08a';
+    c.fillText(k1 ? `${SIDES[s.side].name} · ${army.alive(s.sq).length} ludzi` : 'Spust: zostań tym żołnierzem', 280, 110); c.textAlign = 'left'; etykieta.tex.needsUpdate = true;
+  }
+  const E = etykieta.mesh, oko = camera.getWorldPosition(new THREE.Vector3()), p = new THREE.Vector3(x, y + h + (k1 ? 14 : 3), z).applyMatrix4(mapGroup.matrixWorld), d = p.distanceTo(oko); E.position.copy(p); E.position.y += 0.05 * d; E.scale.setScalar(d * 1.15); E.quaternion.copy(camera.getWorldQuaternion(new THREE.Quaternion()));
+}
+function enterAvatar(kto = null) {
+  if (state.avatar) return;
+  if (state.wybor) koniecWyboru(false);
   const pr = primary();
-  let sq = pr && pr.side === 0 && !TYPES[pr.type].siege ? pr : army.squads.find((q) => q.side === 0 && !TYPES[q.type].siege && army.alive(q).length);
+  let sq = kto ? kto.sq : pr && pr.side === 0 && !TYPES[pr.type].siege ? pr : army.squads.find((q) => q.side === 0 && !TYPES[q.type].siege && army.alive(q).length);
   if (!sq) { msg('Brak oddziału do wcielenia', '#ff8a7a'); return; }
   const alive = army.alive(sq);
-  player = alive.reduce((a, b) => (Math.abs(b.slot[0]) + Math.abs(b.slot[1]) < Math.abs(a.slot[0]) + Math.abs(a.slot[1]) ? b : a));
+  player = kto || alive.reduce((a, b) => (Math.abs(b.slot[0]) + Math.abs(b.slot[1]) < Math.abs(a.slot[0]) + Math.abs(a.slot[1]) ? b : a));
   player.isPlayer = true; player.hp = Math.max(player.hp, TYPES[player.type].hp);
   playerHp = 100;
-  for (const q of army.squads) if (q.side === 0 && q !== sq) { q.auto = true; if (q.order && !q.order.auto) q.order = null; }
+  for (const q of army.squads) if ((q.side === 0 || q.side === sq.side) && q !== sq) { q.auto = true; if (q.order && !q.order.auto) q.order = null; }
   army.order(sq, { type: 'follow', soldier: player });
   sel = new Set([sq]);
-  saved = { pos: tableRoot.position.clone(), quat: tableRoot.quaternion.clone(), scale: tableRoot.scale.x, cam: camera.position.clone(), target: controls.target.clone() };
+  if (!kto || !saved) saved = { pos: tableRoot.position.clone(), quat: tableRoot.quaternion.clone(), scale: tableRoot.scale.x, cam: camera.position.clone(), target: controls.target.clone() };
   state.avatar = true;
   if (!state.started) runToggle(); else state.paused = false;
   const s = 1 / (MAP_SCALE * UNIT_K);
@@ -409,7 +492,7 @@ function exitAvatar(reason) {
 const _inv = new THREE.Matrix4();
 function updateAvatar(dt) {
   if (!state.avatar || !player) return;
-  if (player.state !== 'alive') { exitAvatar('Polegałeś w bitwie…'); return; }
+  if (player.state !== 'alive') { exitAvatar('Polegałeś… Y: wybierz następnego'); return; }
   scene.updateMatrixWorld();
   const head = camera.getWorldPosition(new THREE.Vector3());
   _inv.copy(mapGroup.matrixWorld).invert();
@@ -552,6 +635,7 @@ const ctrls = [0, 1].map((i) => {
       if (player?.type === 'bow') { drawStart = clockT; return; }
       return;      // broń biała w VR: liczy się fizyczne trafienie ostrzem (bez klikania)
     }
+    if (state.wybor) { aimCtrl = o; wybierz(podPromieniem(o)); return; }
     pointerDown(groundHit(o));
   });
   c.addEventListener('selectend', () => {
@@ -588,12 +672,12 @@ function pollXRInput(dt) {
     if (state.avatar && o.hand === 'right' && player && player.type !== 'bow') meleeContact(o, dt);
     void vdir;
     if (o.hand === 'right') {
-      if (down(5)) toggleMenu();
+      if (down(5)) { if (state.wybor) koniecWyboru(true); else toggleMenu(); }
       if (state.avatar) {
         if (Math.abs(ax) > 0.75 && !o.flick) { o.flick = true; snapTurn(ax > 0 ? Math.PI / 6 : -Math.PI / 6); }
         if (Math.abs(ax) < 0.35) o.flick = false;
       } else {
-        if (down(4)) runToggle();
+        if (down(4) && !state.wybor) runToggle();
         if (down(3)) { sel.clear(); rotOff = 0; }
         if (Math.abs(ax) > 0.25 && sel.size) rotOff -= ax * dt * 1.6;      // dokręcenie linii prawą gałką
       }
@@ -603,8 +687,8 @@ function pollXRInput(dt) {
         if (down(4)) squadCommand('follow');
         if (down(5)) squadCommand('charge');
       } else {
-        if (down(4)) placeTable();
-        if (down(5)) enterAvatar();
+        if (down(4) && !state.wybor) placeTable();
+        if (down(5)) { if (state.wybor) koniecWyboru(true); else { toggleMenu(false); zacznijWybor(); } }
         if (Math.abs(ax) > 0.2 || Math.abs(ay) > 0.2) table.nudge(tableRoot.getWorldPosition(new THREE.Vector3()), Math.exp(-ay * dt * 1.4), -ax * dt * 1.6);
       }
     }
@@ -624,6 +708,7 @@ function updateMenuHover() {
 }
 function placeTable() {
   if (state.avatar) return;
+  if (state.wybor) koniecWyboru(false);
   const p = new THREE.Vector3(), q = new THREE.Quaternion();
   camera.getWorldPosition(p); camera.getWorldQuaternion(q);
   const f = new THREE.Vector3(0, 0, -1).applyQuaternion(q); f.y = 0;
@@ -654,13 +739,14 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   sound.resume();
   downAt = { x: e.clientX, y: e.clientY, b: e.button, shift: e.shiftKey };
   if (state.avatar) { if (e.button === 0) { if (player?.type === 'bow') drawStart = clockT; else playerAttack(new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion)); } return; }
-  if (e.button === 0 && e.shiftKey) { const p = groundHit(null); if (p) { controls.enabled = false; pointerDown(p); } }
+  if (e.button === 0 && e.shiftKey && !state.wybor) { const p = groundHit(null); if (p) { controls.enabled = false; pointerDown(p); } }
 });
 renderer.domElement.addEventListener('pointerup', (e) => {
   if (state.avatar) {
     if (e.button === 0 && player?.type === 'bow' && drawStart !== null) { const power = Math.min(1, (clockT - drawStart) / 0.9); drawStart = null; playerShoot(camera.getWorldPosition(new THREE.Vector3()), new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), power); }
     downAt = null; return;
   }
+  if (state.wybor) { if (downAt && downAt.b === 0 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) wybierz(podPromieniem(null)); downAt = null; return; }
   const p = groundHit(null);
   if (drag) { pointerUp(p); controls.enabled = true; }
   else if (downAt && downAt.b === 0 && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) { pointerDown(p); if (drag) pointerUp(p); }
@@ -669,11 +755,12 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   keys.add(k);
-  if (k === ' ') { runToggle(); e.preventDefault(); }
+  if (k === ' ') { if (state.wybor) wybierz(podPromieniem(null)); else runToggle(); e.preventDefault(); }
   if (k === 'o' || k === 'b') toggleMenu();
-  if (k === 'e' && !state.avatar) enterAvatar();
-  if ((k === 'escape' || k === 'q') && state.avatar) exitAvatar();
-  if (k === 'escape' && !state.avatar) sel.clear();
+  if (k === 'e' && !state.avatar && !e.repeat) zacznijWybor();
+  else if ((k === 'escape' || k === 'q') && state.avatar) exitAvatar();
+  else if ((k === 'escape' || k === 'q') && state.wybor) koniecWyboru(true);
+  else if (k === 'escape' && !state.avatar) sel.clear();
   if (k === 'z') rotOff += Math.PI / 12;
   if (k === 'x') rotOff -= Math.PI / 12;
   if (k === '1') menuAction('add:0:sword'); if (k === '2') menuAction('add:0:bow'); if (k === '3') menuAction('add:0:spear');
@@ -707,11 +794,11 @@ let xrFrames = 0, arMode = false;
 async function startXR(mode) {
   try {
     sound.resume();
-    if (state.avatar) exitAvatar();
+    if (state.avatar) exitAvatar(); if (state.wybor) koniecWyboru(false);
     const session = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
     arMode = mode === 'immersive-ar';
     env.visible = !arMode; scene.background = arMode ? null : SKY; scene.fog = arMode ? null : new THREE.Fog(SKY, 10, 45);
-    session.addEventListener('end', () => { if (state.avatar) exitAvatar(); arMode = false; env.visible = true; scene.background = SKY; scene.fog = new THREE.Fog(SKY, 10, 45); document.body.classList.remove('in-xr'); hud.mesh.visible = true; resetView(); });
+    session.addEventListener('end', () => { if (state.avatar) exitAvatar(); if (state.wybor) koniecWyboru(false); arMode = false; env.visible = true; scene.background = SKY; scene.fog = new THREE.Fog(SKY, 10, 45); document.body.classList.remove('in-xr'); hud.mesh.visible = true; resetView(); });
     await renderer.xr.setSession(session);
     document.body.classList.add('in-xr');
     xrFrames = 0;
@@ -756,11 +843,12 @@ function selText() {
   if (l.length === 1) return `${TYPES[l[0].type].name} (${SIDES[l[0].side].name}) · ${army.alive(l[0]).length} ludzi`;
   return `${l.length} oddziały · ${l.reduce((a, q) => a + army.alive(q).length, 0)} ludzi`;
 }
+const _zm = new THREE.Matrix4(), _zv = new THREE.Vector3();
 function updateMarkers() {
-  const list = state.avatar ? [] : selList();
+  const list = state.avatar || state.wybor ? [] : selList();
   selRing.visible = orderLine.visible = targetFlag.visible = false;
   ringPool.forEach((r, i) => {
-    const sq = list[i]; r.visible = !!sq;
+    const sq = list[i]; r.visible = r.matrixAutoUpdate = !!sq;
     if (!sq) { linePool[i].visible = false; return; }
     const [cx, cz] = army.center(sq), rad = Math.max(8, TYPES[sq.type].cols * 1.7 * UNIT_K * 0.7);
     r.position.set(cx, field.heightAt(cx, cz) + 0.5, cz); r.scale.setScalar(rad);
@@ -771,27 +859,33 @@ function updateMarkers() {
     if (l.visible) { l.geometry.setFromPoints([new THREE.Vector3(cx, field.heightAt(cx, cz) + 2, cz), new THREE.Vector3(tx, field.heightAt(tx, tz) + 2, tz)]); l.material.color.setHex(o.type === 'attack' ? 0xff6a5a : 0xffe08a); }
   });
   // zarys szyku w punkcie docelowym (kursor albo przytrzymany spust)
-  ghost.count = 0; ghostArrow.visible = false;
+  let zarys = false;
   const xr = renderer.xr.isPresenting;
-  const cur = state.avatar ? null : xr ? (aimCtrl?.source && !menuHover ? groundHit(aimCtrl) : null) : groundHit(null);
+  const cur = state.avatar || state.wybor ? null : xr ? (aimCtrl?.source && !menuHover ? groundHit(aimCtrl) : null) : groundHit(null);
   if (drag && cur) drag.cur = cur.clone();
   const boxing = !!drag && Math.hypot(drag.cur.x - drag.start.x, drag.cur.z - drag.start.z) > BOX_MIN;
   const at = drag ? drag.start : cur;
   if (list.length && at && !boxing) {
     const enemy = soldierAt(at, 5);
     if (!(enemy && state.started && list.every((q) => q.side !== enemy.side))) {
-      let facing = aimFacing();
-      const m = new THREE.Matrix4(), v = new THREE.Vector3();
+      const facing = aimFacing(), G = ghost.userData; zarys = true;
+      // zarys liczony od nowa tylko, gdy cel się ruszył (i najwyżej 12 razy na sekundę)
+      const stary = !G.p || G.ile !== list.length || (clockT - G.t > 0.08 && (Math.hypot(G.p.x - at.x, G.p.z - at.z) > 0.4 || Math.abs(G.f - facing) > 0.01)) || clockT - G.t > 1;
+      if (stary) {
+      const m = _zm, v = _zv; G.p = at.clone(); G.f = facing; G.t = clockT; G.ile = list.length;
       let n = 0;
       for (const a of groupFormation(list, at, facing)) {
         const tmp = { ax: a.x, az: a.z, facing }, col = GHOST_COL[ROLE(a.sq.type)];
         for (const s of army.alive(a.sq)) { if (n >= 2000) break; const [x, z] = army.slotPos(tmp, s); m.makeTranslation(v.set(x, field.heightAt(x, z) + 0.35 * UNIT_K, z)); ghost.setMatrixAt(n, m); ghost.setColorAt(n, col); n++; }
       }
-      ghost.count = n; ghost.instanceMatrix.needsUpdate = true; ghost.instanceColor.needsUpdate = true;
+      ghost.count = n; for (const a of [ghost.instanceMatrix, ghost.instanceColor]) if (n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
       const ax = at.x + Math.sin(facing) * 14, az = at.z + Math.cos(facing) * 14;
-      ghostArrow.visible = true; ghostArrow.position.set(ax, field.heightAt(ax, az) + 3 * UNIT_K, az); ghostArrow.rotation.set(0, facing, 0);
+      ghostArrow.position.set(ax, field.heightAt(ax, az) + 3 * UNIT_K, az); ghostArrow.rotation.set(0, facing, 0);
+      }
     }
   }
+  if (!zarys) ghost.userData.p = null;
+  ghost.visible = ghostArrow.visible = zarys;
   // prostokąt zaznaczania
   boxLine.visible = boxing;
   if (boxLine.visible) {
@@ -808,10 +902,11 @@ renderer.setAnimationLoop(() => {
   controls.enabled = !xr && !state.avatar && !drag;
   if (xr) { xrFrames++; if (xrFrames === 3) placeTable(); pollXRInput(dt); }
   else if (state.avatar) desktopAvatar(dt);
-  table.update();
+  jazdaStolu(dt); table.update();
   scene.updateMatrixWorld();
   const menuHit = updateMenuHover();
-  const sdt = dt * state.speed, n = Math.ceil(sdt / 0.04);
+  // najwyżej 2 kroki na klatkę: gdy gogle nie nadążają, trzeci krok tylko pogłębiał zacięcie
+  const sdt = dt * state.speed, n = Math.min(2, Math.ceil(sdt / 0.045));
   for (let i = 0; i < n; i++) simStep(sdt / n);
   updateAvatar(dt);
   sound.update(dt, { army, field, kamera: camera, swiat: (p) => p.applyMatrix4(mapGroup.matrixWorld), gra: state.started && !state.paused, speed: state.speed, avatar: state.avatar, K: UNIT_K });
@@ -835,28 +930,44 @@ renderer.setAnimationLoop(() => {
   army.lod = state.avatar || tableRoot.scale.x > 12 || (!xr && camera.position.distanceTo(controls.target) < 0.12) ? 'hi' : 'lo';
   army.render(state.avatar ? null : sel, state.avatar);
   rysujTeren(dt);
-  updateMarkers();
+  updateMarkers(); rysujWybor();
   // łuk: naciąganie widać po strzale cofanej do twarzy
   if (state.avatar && player?.type === 'bow' && weapons.arrow.visible) weapons.arrow.position.z = drawStart !== null ? Math.min(0.5, (clockT - drawStart) * 0.6) : 0;
   for (const o of ctrls) if (o.source) o.ray.scale.z = menuHit && o === aimCtrl ? menuHit.distance : state.avatar ? (o.hand === 'left' && aimDist ? aimDist : 0.5) : 2;
   if (!state.avatar) updateSun();
   field.glowMaterial.color.setHex(table.active ? 0xffe8b0 : 0xffc860);
+  // tablica w dłoni: przerysowanie i wysłanie obrazka do karty kosztuje, więc zwykłe liczby odświeżają się 3 razy na sekundę
+  const hk = `${state.avatar}${state.wybor?.krok}${flash.until > clockT ? flash.text : ''}${sel.size}${state.paused}${state.speed}${wskazany?.type}${wskazany?.side}`;
+  if (hk !== hudK || clockT - hudT > 0.33) { hudK = hk; hudT = clockT; rysujHud(); }
+  if (menu.mesh.visible || !menu.last) menu.draw({ started: state.started, paused: state.paused, avatar: state.avatar, speed: state.speed, modele: przyciskModeli(lod) });
+  if (!xr && !state.avatar) controls.update();
+  lod.update(renderer, camera);
+  if (!ciepla && lod.ciepla && army.knight) rozgrzejPostac();
+  renderer.render(scene, camera);
+});
+let hudK = '', hudT = -9, ciepla = false;
+// Widok żołnierza nie ma cieni z makiety, a to dla karty graficznej osobne wersje wszystkich materiałów.
+// Uczy się ich zawczasu, zaraz po wczytaniu gry — inaczej wejście w postać zatrzymywało obraz na chwilę.
+function rozgrzejPostac() {
+  ciepla = true; const L = Object.values(weapons).filter((w) => !w.parent); for (const w of L) scene.add(w);
+  sun.castShadow = false; rozgrzej(renderer, scene, camera); sun.castShadow = SHADOWS && !state.avatar; for (const w of L) scene.remove(w);
+}
+// nieruchome rzeczy na makiecie nie muszą co klatkę przeliczać swojego położenia
+field.group.traverse((o) => { if (o !== field.group && !o.userData.rusza) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
+for (const l of linePool) l.matrixAutoUpdate = false;
+function rysujHud() {
   const blue = army.sideAlive(0), red = army.sideAlive(1);
-  const status = !state.started ? 'ROZSTAWIANIE' : state.paused ? 'PAUZA' : `${state.speed}× · ${Math.floor(army.time / 60)}:${String(Math.floor(army.time % 60)).padStart(2, '0')}`;
+  const status = state.wybor ? 'WYBÓR' : !state.started ? 'ROZSTAWIANIE' : state.paused ? 'PAUZA' : `${state.speed}× · ${Math.floor(army.time / 60)}:${String(Math.floor(army.time % 60)).padStart(2, '0')}`;
   let m = flash.until > clockT ? flash.text : '';
   if (!m && state.started && army.squads.length && (blue === 0 || red === 0)) m = blue ? 'ZWYCIĘSTWO NIEBIESKICH!' : red ? 'Zwyciężyli czerwoni…' : 'Obie armie poległy';
   const psq = player?.sq;
   hud.draw({
-    avatar: state.avatar, status, blue, red,
+    avatar: state.avatar, wybor: state.wybor?.krok || 0, kto: wskazany ? `${TYPES[wskazany.type].name} (${SIDES[wskazany.side].name})` : '', status, blue, red,
     blueSq: army.squads.filter((q) => q.side === 0 && army.alive(q).length).length, redSq: army.squads.filter((q) => q.side === 1 && army.alive(q).length).length,
     sel: selText(), order: orderText(state.avatar ? psq : primary()),
     type: player ? TYPES[player.type].name : '', hp: playerHp, squad: psq ? `${army.alive(psq).length} ludzi` : '',
     msg: m, msgColor: flash.until > clockT ? flash.color : '#ffe08a',
   });
-  menu.draw({ started: state.started, paused: state.paused, avatar: state.avatar, speed: state.speed, modele: przyciskModeli(lod) });
-  if (!xr && !state.avatar) controls.update();
-  lod.update(renderer, camera);
-  renderer.render(scene, camera);
-});
+}
 preset();
-window.__med = { rysujTeren, effects, sound, lod, renderer, tableRoot, mapGroup, simStep, army, state, camera, controls, menuAction, enterAvatar, exitAvatar, THREE, field, get selected() { return primary(); }, set selected(v) { sel = new Set(v ? [v] : []); }, get sel() { return sel; }, set sel(v) { sel = v; }, groupFormation, issueGroup, pointerDown, pointerUp, aimFacing, meleeContact, mapGroup, scene, updateAvatar, get player() { return player; } };
+window.__med = { rysujTeren, effects, sound, lod, renderer, tableRoot, mapGroup, simStep, zacznijWybor, koniecWyboru, wybierz, podPromieniem, get wskazany() { return wskazany; }, ctrls, mouse, army, state, camera, controls, menuAction, enterAvatar, exitAvatar, THREE, field, get selected() { return primary(); }, set selected(v) { sel = new Set(v ? [v] : []); }, get sel() { return sel; }, set sel(v) { sel = v; }, groupFormation, issueGroup, pointerDown, pointerUp, aimFacing, meleeContact, mapGroup, scene, updateAvatar, get player() { return player; } };

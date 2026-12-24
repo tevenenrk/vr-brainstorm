@@ -159,7 +159,7 @@ class Warstwa {
     return mat;
   }
   poziom(p, czesci) {
-    const cap = 16, im = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16).setUsage(THREE.DynamicDrawUsage), ic = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
+    const cap = this.o.miejsc || 16, im = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16).setUsage(THREE.DynamicDrawUsage), ic = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage);
     const af = this.R ? new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage) : null;
     const L = { p, cap, im, ic, af, siatki: [], tris: 0 };
     for (const cz of czesci) {
@@ -176,6 +176,9 @@ class Warstwa {
         else if (m.castShadow && mn.length) { // cień z daleka: uproszczony kształt z tej samej geometrii
           const X = new Uint32Array(pelno + mn.length); X.set(I); X.set(mn, pelno); g.setIndex(new THREE.BufferAttribute(X, 1)); g.setDrawRange(0, pelno);
           m.onBeforeShadow = () => { g.setDrawRange(pelno, mn.length); }; m.onAfterShadow = () => { g.setDrawRange(0, pelno); };
+        }
+        if (p === 4 && this.R && m.castShadow) {      // drobinki: cień jeszcze prostszy
+          const M = g.index.array, c2 = uproszczony(g, 6); if (c2.length > 60 && c2.length < M.length) { const X = new Uint32Array(M.length + c2.length), ile = M.length; X.set(M); X.set(c2, ile); g.setIndex(new THREE.BufferAttribute(X, 1)); g.setDrawRange(0, ile); m.onBeforeShadow = () => { g.setDrawRange(ile, c2.length); }; m.onAfterShadow = () => { g.setDrawRange(0, ile); }; }
         }
       }
       if (this.R && m.castShadow) m.customDepthMaterial = ozywienie(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.pal, p === 0 ? 2 : 1, false);

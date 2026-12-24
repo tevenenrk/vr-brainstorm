@@ -154,11 +154,11 @@ export class Field {
     }
     const n = R.length; for (let i = 0; i < M; i++) for (let k = 0; k < n - 1; k++) { const a = i * n + k, b = ((i + 1) % M) * n + k; idx.push(a, b, a + 1, b, b + 1, a + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const G = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.frustumCulled = false; G.add(m); this.kopula = niebo(); G.add(this.kopula); return G;
+    const G = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.frustumCulled = false; G.add(m); this.kopula = niebo(); this.kopula.userData.rusza = true; G.add(this.kopula); return G;
   }
   // malowanie ziemi na karcie graficznej (raz, przy starcie) — bez obciążania procesora gogli
   wypiecz(renderer) { this.grunt.map = wypieczTeren(renderer, this.tDane, { MW, MD, POLA, POND }); this.grunt.needsUpdate = true; }
   // co klatkę; oko: położenie kamery na mapie, blisko: widok 1:1 (trawa pod nogami, dokładne drzewa)
   update(oko, blisko, dt) { this.czas = (this.czas || 0) + dt; this.woda.uniforms.t.value = this.czas; this.okolica.visible = blisko; if (blisko) this.kopula.position.copy(oko); this.przyroda.update(oko, blisko, dt, this.czas); this.budowle.update(dt); }
-  odepchnij(s) { for (const [x, z, r] of this.przeszkody) { const dx = s.x - x, dz = s.z - z; if (Math.abs(dx) > r || Math.abs(dz) > r) continue; const d = Math.hypot(dx, dz) || 1; if (d < r) { s.x = x + (dx / d) * r; s.z = z + (dz / d) * r; } } }
+  odepchnij(s) { const P = this.przeszkody; for (let i = 0; i < P.length; i++) { const x = P[i][0], z = P[i][1], r = P[i][2]; const dx = s.x - x, dz = s.z - z; if (Math.abs(dx) > r || Math.abs(dz) > r) continue; const d = Math.hypot(dx, dz) || 1; if (d < r) { s.x = x + (dx / d) * r; s.z = z + (dz / d) * r; } } }
 }

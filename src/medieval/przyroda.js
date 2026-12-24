@@ -55,6 +55,7 @@ function kafLisci() {
   for (let i = 0; i < 1500; i++) { const px = los() * R, py = los() * R, a = los() * 6.3, l = 5 + los() * 6, j = 60 + (i / 1500) * 150 * (0.6 + los() * 0.5); for (const dx of [-R, 0, R]) for (const dy of [-R, 0, R]) { if (px + dx < -12 || px + dx > R + 12 || py + dy < -12 || py + dy > R + 12) continue; x.fillStyle = `rgb(${j},${j},${j})`; x.beginPath(); x.ellipse(px + dx, py + dy, l, l * 0.42, a, 0, 6.3); x.fill(); } }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
+const wyslij = (s) => { if (s.count) for (const a of [s.instanceMatrix, s.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, s.count * a.itemSize); a.needsUpdate = true; } };
 const ZASIEG = 34, KROK_T = 1.05;      // trawa: promień wokół oka i gęstość (m mapy)
 export class Przyroda {
   constructor(field, o) {
@@ -72,7 +73,7 @@ export class Przyroda {
     const B = { swierk: [swierk, 1], dab: [dab, 1], brzoza: [brzoza, 1], krzak: [krzak, 1], glaz: [glaz, 0] }, mat = new THREE.MeshLambertMaterial({ vertexColors: true }), matL = wiatr(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.0011, this.czas, kafLisci()), c = new THREE.Color(); this.R = [];
     for (const [k, [bud, lisc]] of Object.entries(B)) {
       const l = L[k], n = l.length, M = new Float32Array(n * 16), C = new Float32Array(n * 3), m = new THREE.Matrix4(), q = new THREE.Quaternion(); l.forEach((t, i) => { m.compose(V(t[0], t[1], t[2]), q.setFromEuler(new THREE.Euler((t[6] - 0.5) * 0.1, t[4], (t[6] * 7 % 1 - 0.5) * 0.1)), V(t[3], t[3] * t[5], t[3])).toArray(M, i * 16); c.setRGB(1, 1, 1).offsetHSL(0, 0, 0); const j = 0.8 + t[6] * 0.42, cie = (t[6] * 13) % 1; c.setRGB(j * (0.92 + cie * 0.22), j, j * (1.04 - cie * 0.16)).toArray(C, i * 3); });
-      const mk = (det, cap) => { const g = bud(det, mulberry32(5)), s = new THREE.InstancedMesh(g, det && lisc ? matL : mat, cap); s.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); s.castShadow = true; s.receiveShadow = k !== 'krzak'; s.frustumCulled = false; s.count = 0; s.name = k + det; G.add(s); return s; }; this.R.push({ k, l, n, M, C, lo: mk(0, n), hi: mk(1, Math.min(n, 150)), R: k === 'glaz' || k === 'krzak' ? 38 : 58 });
+      const mk = (det, cap) => { const g = bud(det, mulberry32(5)), s = new THREE.InstancedMesh(g, det && lisc ? matL : mat, cap); s.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); s.castShadow = k !== 'krzak'; s.receiveShadow = k !== 'krzak'; s.frustumCulled = false; s.count = 0; s.name = k + det; G.add(s); return s; }; this.R.push({ k, l, n, M, C, lo: mk(0, n), hi: mk(1, Math.min(n, 150)), R: k === 'glaz' || k === 'krzak' ? 38 : 58 });
     }
     // trawa, zboże, trzciny
     const mt = wiatr(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.09, this.czas), mk = (g, cap) => { const s = new THREE.InstancedMesh(g, mt, cap); s.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); s.instanceMatrix.setUsage(THREE.DynamicDrawUsage); s.frustumCulled = false; s.receiveShadow = true; s.count = 0; G.add(s); return s; };
@@ -82,24 +83,31 @@ export class Przyroda {
     this.rozdziel(null);
   }
   // które drzewa rysować dokładnie, które prosto
-  rozdziel(oko) {
-    for (const r of this.R) { let a = 0, b = 0; const R2 = r.R * r.R; for (let i = 0; i < r.n; i++) { const o = i * 16, dx = oko ? r.M[o + 12] - oko.x : 1e9, dz = oko ? r.M[o + 14] - oko.z : 0, hi = dx * dx + dz * dz < R2 && b < r.hi.instanceMatrix.count, s = hi ? r.hi : r.lo, n = hi ? b++ : a++, T = s.instanceMatrix.array, C = s.instanceColor.array; for (let k = 0; k < 16; k++) T[n * 16 + k] = r.M[o + k]; for (let k = 0; k < 3; k++) C[n * 3 + k] = r.C[i * 3 + k]; }
-      r.lo.count = a; r.hi.count = b; for (const s of [r.lo, r.hi]) { s.instanceMatrix.needsUpdate = true; s.instanceColor.needsUpdate = true; } }
+  rozdziel(oko, tylko = -1) {
+    for (const r of tylko < 0 ? this.R : [this.R[tylko]]) { let a = 0, b = 0; const R2 = r.R * r.R; for (let i = 0; i < r.n; i++) { const o = i * 16, dx = oko ? r.M[o + 12] - oko.x : 1e9, dz = oko ? r.M[o + 14] - oko.z : 0, hi = dx * dx + dz * dz < R2 && b < r.hi.instanceMatrix.count, s = hi ? r.hi : r.lo, n = hi ? b++ : a++, T = s.instanceMatrix.array, C = s.instanceColor.array; for (let k = 0; k < 16; k++) T[n * 16 + k] = r.M[o + k]; for (let k = 0; k < 3; k++) C[n * 3 + k] = r.C[i * 3 + k]; }
+      r.lo.count = a; r.hi.count = b; wyslij(r.lo); wyslij(r.hi); }
   }
-  siejTrawe(oko) {
-    const f = this.f, o = this.o, T = this.trawa, Z = this.zboze, A = T.instanceMatrix.array, B = Z.instanceMatrix.array, CA = T.instanceColor.array, CB = Z.instanceColor.array; let n = 0, z2 = 0; const k = KROK_T, i0 = Math.floor((oko.x - ZASIEG) / k), i1 = Math.ceil((oko.x + ZASIEG) / k), j0 = Math.floor((oko.z - ZASIEG) / k), j1 = Math.ceil((oko.z + ZASIEG) / k);
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+  // trawa dookoła oka powstaje po kawałku przez kilkanaście klatek (całość naraz przycinała obraz co parę kroków);
+  // do karty graficznej trafia dopiero gotowa, więc nic nie miga. Zwraca true, gdy skończone.
+  siejTrawe(st, wiersze) {
+    const oko = st.oko, f = this.f, o = this.o, T = this.trawa, Z = this.zboze, A = T.instanceMatrix.array, B = Z.instanceMatrix.array, CA = T.instanceColor.array, CB = Z.instanceColor.array; let n = st.n, z2 = st.z2; const k = KROK_T, i0 = Math.floor((oko.x - ZASIEG) / k), i1 = Math.ceil((oko.x + ZASIEG) / k), j0 = Math.floor((oko.z - ZASIEG) / k), j1 = Math.ceil((oko.z + ZASIEG) / k);
+    const od = j0 + st.w, doJ = Math.min(j1, od + wiersze - 1);
+    for (let j = od; j <= doJ; j++) for (let i = i0; i <= i1; i++) {
       let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); const r1 = ((h ^ (h >>> 16)) >>> 0) / 4294967296; h = Math.imul(h ^ 0x5bd1e995, 1540483477); const r2 = ((h ^ (h >>> 15)) >>> 0) / 4294967296, r3 = (r1 * 57.31) % 1, x = (i + r1) * k, z = (j + r2) * k, d = Math.hypot(x - oko.x, z - oko.z); if (d > ZASIEG || !f.inside(x, z)) continue; const zan = Math.min(1, (ZASIEG - d) / 9); if (r3 > 0.35 + zan * 0.65) continue;
       const y = f.heightAt(x, z); if (y < 0.55 || Math.abs(x - o.roadX(z)) < 3.6 + r1 * 1.6) continue; const p = o.wPolu(x, z), zb = p >= 0 && o.POLA[p][5] === 0; if (p >= 0 && !zb && o.POLA[p][5] === 1) continue; if (f.przyZabudowie(x, z, -1)) continue; const las = p < 0 && f.forest(x, z); if (las && r2 > 0.3) continue;
       const g = f.n1(x / 23, z / 23), s = zan * (zb ? 0.85 + r2 * 0.35 : (0.55 + r2 * 0.75) * (1 + g * 0.5)), a = r1 * 40, c = Math.cos(a) * s, q = Math.sin(a) * s, S = zb ? B : A, C = zb ? CB : CA, e = zb ? z2 : n; if (e >= (zb ? 2000 : 3400)) continue; if (zb) z2++; else n++;
       S.set([c, 0, -q, 0, 0, s, 0, 0, q, 0, c, 0, x, y - 0.04, z, 1], e * 16); const w = 0.8 + r3 * 0.4, su = zb ? 0 : Math.max(0, g) * 0.7; C[e * 3] = w * (1 + su * 0.6); C[e * 3 + 1] = w; C[e * 3 + 2] = w * (1 - su * 0.2);
     }
-    T.count = n; Z.count = z2; for (const s of [T, Z]) { s.instanceMatrix.clearUpdateRanges(); s.instanceMatrix.addUpdateRange(0, s.count * 16); s.instanceMatrix.needsUpdate = true; s.instanceColor.needsUpdate = true; }
+    st.n = n; st.z2 = z2; st.w += wiersze; if (doJ < j1) return false;
+    T.count = n; Z.count = z2; wyslij(T); wyslij(Z); return true;
   }
   update(oko, blisko, dt, czas) {
     this.czas.value = czas; if (!blisko) { if (this.stan !== 'stol') { this.stan = 'stol'; this.rozdziel(null); this.trawa.count = this.zboze.count = 0; } return; }
-    if (this.stan !== 'bok') { this.stan = 'bok'; this.pT = null; this.pD = null; }
-    if (!this.pT || Math.hypot(oko.x - this.pT.x, oko.z - this.pT.z) > 3.2) { this.siejTrawe(oko); this.pT = oko.clone(); } else if (!this.pD || Math.hypot(oko.x - this.pD.x, oko.z - this.pD.z) > 9) { this.rozdziel(oko); this.pD = oko.clone(); }
+    if (this.stan !== 'bok') { this.stan = 'bok'; this.pT = null; this.pD = null; this.sieje = null; this.dzieli = -1; }
+    if (this.sieje) { if (this.siejTrawe(this.sieje, 5)) this.sieje = null; }
+    else if (this.dzieli >= 0) { this.rozdziel(this.pD, this.dzieli); if (++this.dzieli >= this.R.length) this.dzieli = -1; }
+    else if (!this.pT || Math.hypot(oko.x - this.pT.x, oko.z - this.pT.z) > 3.2) { this.pT = oko.clone(); this.sieje = { oko: this.pT, w: 0, n: 0, z2: 0 }; }
+    else if (!this.pD || Math.hypot(oko.x - this.pD.x, oko.z - this.pD.z) > 9) { this.pD = oko.clone(); this.dzieli = 0; }
   }
 }
 
@@ -124,8 +132,11 @@ export function budowle(f, { ZAGRODY, WIEZA, MLYN, POLA, roadX }) {
   const plot = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 3.4)), ob = Math.atan2(-(z1 - z0), x1 - x0); for (let i = 0; i < n; i++) { if (rng() < 0.16) continue; const t = i / n, t2 = (i + 1) / n, ax = x0 + (x1 - x0) * t, az = z0 + (z1 - z0) * t, bx = x0 + (x1 - x0) * t2, bz = z0 + (z1 - z0) * t2, ya = f.heightAt(ax, az), yb = f.heightAt(bx, bz); if (ya < 0.4 || Math.abs(ax - roadX(az)) < 7) continue; daj(box(0.11, 1.15, 0.11, 0, -0.15, 0).rotateZ((rng() - 0.5) * 0.12), [0.23, 0.17, 0.11], ax, ya, az, ob); const nach = Math.atan2(yb - ya, L / n); for (const h of [0.45, 0.85]) daj(new THREE.BoxGeometry(L / n / K, 0.08, 0.055).translate(L / n / K / 2, 0, 0).rotateZ(nach).translate(0, h, 0.07), [0.27, 0.2, 0.13], ax, ya, az, ob); } };
   for (const [cx, cz, a, b, k, t] of POLA) { if (t === 2) continue; const c = Math.cos(k), s = Math.sin(k), W = (u, v) => [Math.max(-236, Math.min(236, cx + u * c + v * s)), Math.max(-316, Math.min(316, cz - u * s + v * c))], w = cx > 0 ? -1 : 1; plot(...W(w * (a + 3), -b), ...W(w * (a + 3), b)); }
   plot(94, 128, 96, 156); plot(96, 156, 122, 160); plot(-196, -94, -160, -100); plot(-160, -100, -158, -76);
-  const g = mergeGeometries(P), mat = new THREE.MeshLambertMaterial({ vertexColors: true }), m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; const G = new THREE.Group(); G.add(m);
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), G = new THREE.Group(), kaw = new Map(); let troj = 0;
+  // w kawałkach po 120 m: to, co za plecami, nie jest rysowane
+  for (const g of P) { const p = g.attributes.position, k = Math.floor(p.getX(0) / 120) * 100 + Math.floor(p.getZ(0) / 120); if (!kaw.has(k)) kaw.set(k, []); kaw.get(k).push(g); troj += p.count / 3; }
+  for (const L of kaw.values()) { const m = new THREE.Mesh(mergeGeometries(L), mat); m.castShadow = m.receiveShadow = true; G.add(m); }
   const S = []; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, D = (q, k) => S.push(maluj(q, () => k, rng).rotateZ(a).scale(K, K, K)); D(box(0.16, 5, 0.12, 0, 0, 0), DR); D(box(0.85, 3.7, 0.03, 0.5, 1.15, 0), [0.5, 0.46, 0.38]); for (let k = 0; k < 8; k++) D(box(0.95, 0.05, 0.07, 0.5, 1.15 + k * 0.52, 0), DR); }
-  const sm = new THREE.Mesh(mergeGeometries(S), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), os = new THREE.Group(); sm.castShadow = true; os.add(sm); os.position.set(mx + Math.sin(mo) * 2.05 * K, my + 5.4 * K, mz + Math.cos(mo) * 2.05 * K); os.rotation.y = mo; G.add(os);
-  return { grupa: G, trojkaty: g.attributes.position.count / 3, update(dt) { sm.rotation.z -= dt * 0.55; } };
+  const sm = new THREE.Mesh(mergeGeometries(S), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), os = new THREE.Group(); sm.castShadow = true; sm.userData.rusza = true; os.add(sm); os.position.set(mx + Math.sin(mo) * 2.05 * K, my + 5.4 * K, mz + Math.cos(mo) * 2.05 * K); os.rotation.y = mo; G.add(os);
+  return { grupa: G, trojkaty: troj, update(dt) { sm.rotation.z -= dt * 0.55; } };
 }

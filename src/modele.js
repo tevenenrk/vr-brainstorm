@@ -54,7 +54,7 @@ export function modeleFlak(lod, { air, terrain }) {
   if (terrain.villages) podepnijWioski(lod, terrain);
 }
 export function modeleSredniowiecze(lod, { army, parent, K }) {
-  const w = { rodzic: parent, dopasuj: dopasuj(K), lapieCien: false, barwa: 0.6, jasnosc: 2.2, barwaD: 0.95, jasnoscD: 5, maxPelnych: 2, maxBlisko: 24 };
+  const w = { rodzic: parent, dopasuj: dopasuj(K), lapieCien: false, barwa: 0.6, jasnosc: 2.2, barwaD: 0.95, jasnoscD: 5, maxPelnych: 0, maxBlisko: 9, miejsc: 192 };
   const R = { ...w, model: 'rycerz_z_peleryna', ruch: 'rycerz_z_peleryna' };
   army.modele = {
     lod, miecz: lod.warstwa({ ...R, dodatki: [{ model: 'miecz_dwureczny', staw: 'miecz' }] }), wlocz: lod.warstwa(R), jezdziec: lod.warstwa(R),

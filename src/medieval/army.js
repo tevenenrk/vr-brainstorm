@@ -102,6 +102,10 @@ function tarcza(K) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.scale(K, K, K); g.computeVertexNormals(); return g;
 }
 
+const PROMIEN = {}; for (const t in TYPES) PROMIEN[t] = (TYPES[t].siege ? 2.2 : TYPES[t].mount ? 1.3 : 0.75) * K;
+// do karty graficznej idzie tylko używana część tablicy, a nie zawsze całe setki wolnych miejsc
+const wyslij = (m, n) => { for (const a of [m.instanceMatrix, m.instanceColor]) if (a && n) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } };
+
 export class Army {
   constructor(field, parent, effects) {
     this.field = field; this.parent = parent; this.fx = effects;
@@ -119,7 +123,8 @@ export class Army {
     this.stoneMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.33 * K, 0), new THREE.MeshLambertMaterial({ color: 0x8a8378, flatShading: true }), 200);
     this.stoneMesh.frustumCulled = false; this.stoneMesh.count = 0; this.stoneMesh.castShadow = true;
     parent.add(this.stoneMesh);
-    this.grid = new Map();
+    // siatka 8 m: stała liczba komórek i te same tablice co klatkę (bez śmieci w pamięci)
+    this.gw = Math.ceil(MW / 8) + 4; this.gh = Math.ceil(MD / 8) + 4; this.grid = Array.from({ length: this.gw * this.gh }, () => []); this.zajete = []; this.krok = 0; this.wersja = 0;
     this.onPlayerHit = null; this.onDeath = null; this.onImpact = null; this.onLaunch = null;
     this.knight = null; this.lod = 'lo';
     this.time = 0;
@@ -139,7 +144,7 @@ export class Army {
     const sq = { id: this.nextId++, side, type, ax: x, az: z, facing: side === 0 ? Math.PI : 0, order: null, soldiers: [], routed: false, routT: 0, aiT: 0, size0: T.n };
     for (let i = 0; i < T.n; i++) {
       const col = i % T.cols, row = Math.floor(i / T.cols);
-      const s = { momentum: 0, sq, side, type, slot: [(col - (T.cols - 1) / 2) * (T.spx || SP), -row * (T.spz || SP)], x: 0, z: 0, yaw: sq.facing, hp: T.hp, state: 'alive', t: 0, cd: rnd(0, 1.5), anim: 0, target: null, look: Math.random() * 0.5, vx: 0, vz: 0, fall: new THREE.Vector3(1, 0, 0), phase: Math.random() * 6 };
+      const s = { nr: i, momentum: 0, sq, side, type, slot: [(col - (T.cols - 1) / 2) * (T.spx || SP), -row * (T.spz || SP)], x: 0, z: 0, yaw: sq.facing, hp: T.hp, state: 'alive', t: 0, cd: rnd(0, 1.5), anim: 0, target: null, look: Math.random() * 0.5, vx: 0, vz: 0, fall: new THREE.Vector3(1, 0, 0), phase: Math.random() * 6 };
       const p = this.slotPos(sq, s);
       s.x = p[0]; s.z = p[1];
       sq.soldiers.push(s); this.soldiers.push(s);
@@ -177,7 +182,8 @@ export class Army {
     return [sq.ax + ox * c + oz * sn, sq.az - ox * sn + oz * c];
   }
 
-  alive(sq) { return sq.soldiers.filter((s) => s.state === 'alive'); }
+  // żywi w oddziale: lista liczona na nowo dopiero, gdy ktoś zginie albo zmieni się skład (nie zmieniać jej poza tym miejscem)
+  alive(sq) { if (sq._zw !== this.wersja || sq._zs !== sq.soldiers) { sq._zw = this.wersja; sq._zs = sq.soldiers; sq._zywi = sq.soldiers.filter((s) => s.state === 'alive'); } return sq._zywi; }
   center(sq) {
     const a = this.alive(sq);
     if (!a.length) return [sq.ax, sq.az];
@@ -190,18 +196,16 @@ export class Army {
 
   // ---------- siatka przestrzenna ----------
   buildGrid() {
-    this.grid.clear();
+    for (const a of this.zajete) a.length = 0; this.zajete.length = 0;
     for (const s of this.soldiers) {
       if (s.state !== 'alive') continue;
-      const k = (Math.floor(s.x / 8) + 100) * 1000 + Math.floor(s.z / 8) + 100;
-      let a = this.grid.get(k); if (!a) this.grid.set(k, (a = [])); a.push(s);
+      const a = this.grid[this.kom(s.z, MD, this.gh) * this.gw + this.kom(s.x, MW, this.gw)]; if (!a.length) this.zajete.push(a); a.push(s);
     }
   }
+  kom(v, dl, n) { const i = Math.floor((v + dl / 2) / 8) + 2; return i < 0 ? 0 : i >= n ? n - 1 : i; }
   near(x, z, r, fn) {
-    for (let i = Math.floor((x - r) / 8); i <= Math.floor((x + r) / 8); i++) for (let j = Math.floor((z - r) / 8); j <= Math.floor((z + r) / 8); j++) {
-      const a = this.grid.get((i + 100) * 1000 + j + 100);
-      if (a) for (const s of a) fn(s);
-    }
+    const i0 = this.kom(x - r, MW, this.gw), i1 = this.kom(x + r, MW, this.gw), j0 = this.kom(z - r, MD, this.gh), j1 = this.kom(z + r, MD, this.gh);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const a = this.grid[j * this.gw + i]; for (let k = 0; k < a.length; k++) fn(a[k]); }
   }
   friendNear(x, z, side, r) {
     let f = false;
@@ -209,8 +213,8 @@ export class Army {
     return f;
   }
   nearestEnemy(s, r) {
-    let best = null, bd = r;
-    this.near(s.x, s.z, r, (o) => { if (o.side === s.side) return; const d = Math.hypot(o.x - s.x, o.z - s.z); if (d < bd) { bd = d; best = o; } });
+    let best = null, bd = r * r; const x = s.x, z = s.z, i0 = this.kom(x - r, MW, this.gw), i1 = this.kom(x + r, MW, this.gw), j0 = this.kom(z - r, MD, this.gh), j1 = this.kom(z + r, MD, this.gh);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const a = this.grid[j * this.gw + i]; for (let k = 0; k < a.length; k++) { const o = a[k]; if (o.side === s.side) continue; const dx = o.x - x, dz = o.z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = o; } } }
     return best;
   }
 
@@ -362,13 +366,16 @@ export class Army {
       if (!s.target) s.yaw += wrap(Math.atan2(dx, dz) - s.yaw) * Math.min(1, dt * (T.siege ? 1.5 : 6));
     } else if (!s.target) s.yaw += wrap((s.aimYaw ?? sq.facing) - s.yaw) * Math.min(1, dt * (T.siege ? 1 : 3));
     // rozpychanie
-    const rad = (t) => (TYPES[t].siege ? 2.2 * K : TYPES[t].mount ? 1.3 * K : 0.75 * K);
-    const rs = rad(s.type);
-    this.near(s.x, s.z, 2.9 * K, (o2) => {
-      if (o2 === s) return;
-      const ox = s.x - o2.x, oz = s.z - o2.z, dd = Math.hypot(ox, oz), r = Math.max(rs, rad(o2.type));
-      if (dd < r && dd > 1e-4) { const f = (r - dd) / dd * 3; vx += ox * f; vz += oz * f; }
-    });
+    // (co drugi krok dla połowy wojska; między nimi działa ostatnio policzone odepchnięcie)
+    if (((this.krok + s.nr) & 1) === 0 || s.px === undefined) {
+      let px = 0, pz = 0; const rs = PROMIEN[s.type], sx = s.x, sz = s.z, R = 2.2 * K, i0 = this.kom(sx - R, MW, this.gw), i1 = this.kom(sx + R, MW, this.gw), j0 = this.kom(sz - R, MD, this.gh), j1 = this.kom(sz + R, MD, this.gh);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const a = this.grid[j * this.gw + i]; for (let k = 0; k < a.length; k++) {
+        const o2 = a[k], ox = sx - o2.x, oz = sz - o2.z, q = ox * ox + oz * oz, r2 = PROMIEN[o2.type], r = r2 > rs ? r2 : rs; if (q >= r * r || q < 1e-8 || o2 === s) continue;
+        const dd = Math.sqrt(q), f = (r - dd) / dd * 3; px += ox * f; pz += oz * f;
+      } }
+      s.px = px; s.pz = pz;
+    }
+    vx += s.px; vz += s.pz;
     s.vx = vx; s.vz = vz;
     if (T.charge) s.momentum = Math.hypot(vx, vz) > T.run * 0.6 ? 1 : Math.max(0, s.momentum - dt * 1.2);
     s.x += vx * dt; s.z += vz * dt;
@@ -426,7 +433,7 @@ export class Army {
     if (from && from.isPlayer && t.side !== from.side && this.onPlayerDealt) this.onPlayerDealt(t, dmg, t.hp <= 0);
     if (t.isPlayer && this.onPlayerHit) this.onPlayerHit(dmg, from);
     if (t.hp <= 0) {
-      t.state = 'dead'; t.t = 0; this.smierc(t, from, rodzaj);
+      t.state = 'dead'; t.t = 0; this.wersja++; this.smierc(t, from, rodzaj);
       const dx = t.x - (from?.x ?? t.x), dz = t.z - (from?.z ?? t.z), d = Math.hypot(dx, dz) || 1;
       t.fall.set(dx / d, 0, dz / d);
 for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd(-0.2, 0.2), this.field.heightAt(t.x, t.z) + rnd(1.6, 2.1), t.z + rnd(-0.2, 0.2)), v: new THREE.Vector3((dx / d) * rnd(0.5, 3) + rnd(-1, 1), rnd(0.5, 2.6), (dz / d) * rnd(0.5, 3) + rnd(-1, 1)), life: rnd(0.35, 0.7), s0: rnd(0.05, 0.12), s1: rnd(0.08, 0.2), c0: 0x7a1410, c1: 0x4a1410, drag: 0.7, g: 9 });
@@ -585,15 +592,18 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
   }
 
   update(dt, running) {
-    this.buildGrid();
+    this.buildGrid(); this.krok++;
     if (running) {
       this.time += dt;
       for (const sq of this.squads) this.squadAI(sq, dt, sq.auto || sq.side === 1);
       for (const s of this.soldiers) { if (s.state === 'alive' && !s.isPlayer) this.soldierAI(s, dt); else if (s.state === 'dead') { s.t += dt; this.umiera(s, dt); } else s.t += dt; }
       this.updateArrows(dt);
     }
-    this.soldiers = this.soldiers.filter((s) => !(s.state === 'dead' && s.t > 90));
-    for (const sq of this.squads) sq.soldiers = sq.soldiers.filter((s) => !(s.state === 'dead' && s.t > 90));
+    // znikanie ciał: sprawdzane raz na sekundę, listy budowane tylko gdy jest co usunąć
+    if ((this.sprzT = (this.sprzT || 0) + dt) > 1) {
+      this.sprzT = 0; const stary = (s) => s.state === 'dead' && s.t > 90;
+      if (this.soldiers.some(stary)) { this.soldiers = this.soldiers.filter((s) => !stary(s)); for (const sq of this.squads) if (sq.soldiers.some(stary)) sq.soldiers = sq.soldiers.filter((s) => !stary(s)); }
+    }
   }
 
   // piechota jako model rycerza: klatki animacji (dwa poziomy szczegółów) + tarcza
@@ -769,11 +779,11 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
       else { const q = this._q.clone().multiply(wq); this._m.compose(this._p.clone().add(off.applyQuaternion(this._q)), q, this._s); }
       M.weap.setMatrixAt(i, this._m); M.weap.setColorAt(i, this._c.set(0xffffff));
     }
-    for (const t of Object.keys(TYPES)) { const M = this.meshes[t]; M.body.count = M.weap.count = Math.min(600, counts[t]); if ((mod || (kn && !TYPES[t].mount)) && !TYPES[t].siege) M.body.count = 0; for (const m of [M.body, M.weap]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
+    for (const t of Object.keys(TYPES)) { const M = this.meshes[t]; M.body.count = M.weap.count = Math.min(600, counts[t]); if ((mod || (kn && !TYPES[t].mount)) && !TYPES[t].siege) M.body.count = 0; if (mod && (t === 'sword' || t === 'bow')) M.weap.count = 0; for (const m of [M.body, M.weap]) { m.visible = m.count > 0; wyslij(m, m.count); } }
     if (kn) {
-      for (const lod of ['hi', 'lo']) kn.sets[lod].forEach((m, f) => { m.visible = lod === this.lod; m.count = lod === this.lod ? kn.buckets[f] : 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+      for (const lod of ['hi', 'lo']) kn.sets[lod].forEach((m, f) => { m.count = lod === this.lod ? kn.buckets[f] : 0; m.visible = m.count > 0; wyslij(m, m.count); });
       if (mod) kn.ns = nt;
-      kn.shield.count = kn.ns; kn.shield.instanceMatrix.needsUpdate = true; kn.shield.instanceColor.needsUpdate = true;
+      kn.shield.count = kn.ns; kn.shield.visible = kn.ns > 0; wyslij(kn.shield, kn.ns);
     }
     let n = 0, ns = 0;
     for (const a of this.arrows) {
@@ -785,12 +795,12 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
         continue;
       }
       if (n >= 1500) break;
-      this._q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), this._v.copy(a.vel).normalize());
+      this._q.setFromUnitVectors(this._os ??= new THREE.Vector3(0, 0, 1), this._v.copy(a.vel).normalize());
       this._m.compose(a.pos, this._q, this._s);
       this.arrowMesh.setMatrixAt(n++, this._m);
     }
-    this.arrowMesh.count = n; this.arrowMesh.instanceMatrix.needsUpdate = true;
-    this.stoneMesh.count = ns; this.stoneMesh.instanceMatrix.needsUpdate = true;
+    this.arrowMesh.count = n; this.arrowMesh.visible = n > 0; wyslij(this.arrowMesh, n);
+    this.stoneMesh.count = ns; this.stoneMesh.visible = ns > 0; wyslij(this.stoneMesh, ns);
     for (const sq of this.squads) {
       const alive = this.alive(sq);
       sq.banner.visible = alive.length > 0;
