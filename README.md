@@ -854,7 +854,7 @@ Narzędzia: `narzedzia/lod-buduj.mjs` (robi lekkie wersje), `narzedzia/lod-ruchy
 
 - Drzewa, teren, ludziki i stół pinów mają kilka wersji: im dalej, tym prostsza. Cienie też liczą się z prostszych kształtów.
   W porównaniu z wersją `cfb4004` gogle rysują 2–4 razy mniej trójkątów w artylerii, bitwie, flaku i na stole pinów.
-- Drobne części (działa, mosty, okna statków, drabinki) są sklejone w całość, więc karta dostaje o połowę mniej poleceń.
+- Drobne części (działa, mosty, okna statków, drabinki) są sklejone w całość, więc w artylerii i bitwie karta dostaje o ponad połowę mniej poleceń.
 - Materiały przygotowują się z wyprzedzeniem, a duże obrazki wczytują się po jednym, żeby gra nie przycinała na początku.
 - Nowa gra nie zostawia już w pamięci rzeczy z poprzedniej.
 - Artyleria, bitwa, flak i symulator bomby mają ten sam miękki dym i ogień co katastrofy. Gdy gogle nie nadążają, obłoków powstaje mniej.
