@@ -161,8 +161,7 @@ export class Menu extends CanvasPanel {
     btn(370, y, 316, 66, 'Zamknij menu', 'close'); y += 84;
     btn(34, y, 316, 66, o.nalot, 'nalot', '#4a4a1e');
     btn(370, y, 316, 66, o.modele, 'modele', '#1e4a4a'); y += 84;
-    [['Katastrofy', 'mode', '#5a3a1a'], ['Piny', 'mode2', '#1a3a5a'], ['Flak', 'mode3', '#3a4a1a'], ['Bitwa', 'mode4', '#2a3a5a'], ['Bomba', 'mode5', '#6a2a1a'], ['Miecze', 'mode6', '#5a4a1a']]
-      .forEach(([l, a, c], i) => btn(34 + i * 110, y, 102, 66, l, a, c));
+    btn(34, y, 652, 66, '☰ Menu główne', 'menu', '#5a2a4a');
     y += 104;
 
     c.font = '22px system-ui, sans-serif'; c.fillStyle = '#9fb8a4';

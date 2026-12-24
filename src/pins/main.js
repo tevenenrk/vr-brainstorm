@@ -189,7 +189,7 @@ function menuAction(act) {
     case 'undo': doUndo(); break;
     case 'place': placeTable(); break;
     case 'close': toggleMenu(false); break;
-    case 'mode': location.href = v; break;
+    case 'menu': window.doMenu(); break;
     default: break;
   }
 }

@@ -215,7 +215,7 @@ class Wrist extends CanvasPanel {
 }
 const MODE_KEYS = Object.keys(MODES);
 class Menu extends CanvasPanel {
-  constructor() { super(720, 816, 0.62); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9500; }
+  constructor() { super(720, 756, 0.62); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9500; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]); if (key === this.last) return; this.last = key;
@@ -232,8 +232,7 @@ class Menu extends CanvasPanel {
     if (o.view === 'kaiju') { btn(30, y, 320, 56, o.robot ? '🥊 Robot: zakończ' : '🥊 Robot: walcz', 'fight', '#7a2a1a'); btn(370, y, 320, 56, o.rival ? '🦖 Rywal: zakończ' : '🦖 Rywal: walcz', 'rival', '#7a2a1a'); y += 68; }
     else if (o.view === 'drone') { btn(30, y, 660, 56, o.follow ? 'Kamera śledzi akcję: WŁ.' : 'Kamera śledzi akcję: wył.', 'follow', '#3a4a6a'); y += 68; }
     btn(30, y, 660, 48, o.modele, 'modele', '#2a4a4a'); y += 58;
-    btn(30, y, 320, 56, '⌂ Menu główne', 'main', '#5a2a4a'); btn(370, y, 320, 56, 'Zamknij menu', 'close'); y += 66;
-    btn(30, y, 210, 46, 'Okopy', 'page:trench.html', '#2a3a5a'); btn(255, y, 210, 46, 'Średniowiecze', 'page:medieval.html', '#2a3a5a'); btn(480, y, 210, 46, 'Kosmos', 'page:space.html', '#2a3a5a'); y += 62;
+    btn(30, y, 320, 56, '☰ Menu główne', 'menu', '#5a2a4a'); btn(370, y, 320, 56, 'Zamknij menu', 'close'); y += 66;
     c.font = '20px system-ui'; c.fillStyle = '#eef6ff';
     const help = o.view === 'kaiju' ? ['Bij pazurami — siła z szybkości ręki. Chwyt: wyrwij / rzuć.', 'Spust: oddech · A/X: ryk · klik prawej gałki: ogon.']
       : o.view === 'drone' ? ['Lewa gałka: lot · prawa: góra/dół i obrót.', 'Chwyt: szybciej · A/X: śledzenie akcji wł./wył.']
@@ -641,8 +640,7 @@ function menuAction(act) {
   else if (k === 'follow') state.follow = !state.follow;
   else if (k === 'close') menu.mesh.visible = false;
   else if (k === 'mode') { menu.mesh.visible = false; setMode(a); }
-  else if (k === 'main') location.href = location.pathname + '?mode=' + mode;     // przeładowanie strony czyści pamięć
-  else if (k === 'page') location.href = a;
+  else if (k === 'menu') window.doMenu();
   menu.last = ''; buildDomMenu();
 }
 function toggleMenu() {
@@ -1489,8 +1487,8 @@ function buildDomMenu() {
     + b('reset', 'Odbuduj miasto (Enter)') + b('size', `Rozmiar potwora: ${SIZES[sizeI].name}`) + b('slow', state.slow ? 'Zwolnione tempo: wł. (M)' : 'Zwolnione tempo: wył. (M)')
     + (v === 'kaiju' ? b('fight', robot.active && robot.foe === PLAYER_F ? 'Robot: zakończ walkę (B)' : 'Walka z robotem (B)') + b('rival', rivalOn() ? 'Rywal: zakończ walkę (N)' : 'Walka z rywalem (N)') : '')
     + (v === 'drone' ? b('follow', state.follow ? 'Śledzenie akcji: wł. (G)' : 'Śledzenie akcji: wył. (G)') : '')
-    + b('main', '⌂ Menu główne (czyści pamięć)', 'warn') + b('close', 'Zamknij (O)', 'alt');
-  m.querySelectorAll('[data-act]').forEach((el) => { el.onclick = () => { const act = el.dataset.act; menuAction(act); if (act !== 'size' && act !== 'slow' && act !== 'follow') m.style.display = 'none'; else buildDomMenu(); if (act !== 'main' && !act.startsWith('page') && !renderer.xr.isPresenting) renderer.domElement.requestPointerLock?.(); }; });
+    + b('menu', '☰ Menu główne', 'warn') + b('close', 'Zamknij (O)', 'alt');
+  m.querySelectorAll('[data-act]').forEach((el) => { el.onclick = () => { const act = el.dataset.act; menuAction(act); if (act !== 'size' && act !== 'slow' && act !== 'follow') m.style.display = 'none'; else buildDomMenu(); if (act !== 'menu' && !renderer.xr.isPresenting) renderer.domElement.requestPointerLock?.(); }; });
 }
 function markModeCards() {
   document.querySelectorAll('#modes [data-mode]').forEach((el) => el.classList.toggle('cur', el.dataset.mode === mode));

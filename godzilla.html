@@ -40,6 +40,7 @@
   </style>
   <script src="./src/jezyk-en.js"></script>
   <script src="./src/jezyk.js"></script>
+  <script src="./src/powrot.js"></script>
   <script type="importmap">
     { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
@@ -47,7 +48,8 @@
 <body>
   <div id="app"></div>
   <div id="panel">
-    <h1>Godzilla — menu główne</h1>
+    <a class="menu-glowne" href="./index.html">☰ Menu główne</a>
+    <h1>Godzilla</h1>
     <p>Wybierz tryb, potem wejdź w VR albo graj na komputerze. Powrót do tego menu (⌂ w menu gry) przeładowuje stronę i czyści pamięć.</p>
     <div id="modes">
       <button data-mode="free"><b>Swobodnie</b><span>Jesteś potworem, bez przeciwnika</span></button>
@@ -74,14 +76,6 @@
       <p><b>Superbohater:</b> lewa gałka — lot tam, gdzie patrzysz, prawa w górę/dół — wysokość, lewy spust — turbo, <kbd>A</kbd>/<kbd>X</kbd> — zryw (taran). Wbij się w potwora z dużą prędkością, by go zranić. Prawy spust — laser z oczu. Chwyt łapie auto, gruz albo wyrywa kawałek budynku (każdy ciężar) — puść w zamachu, by rzucić bardzo daleko. Bij pięściami. Cios potwora odrzuca Cię na kilkadziesiąt metrów. Komputer: <kbd>WASD</kbd> lot, <kbd>Spacja</kbd>/<kbd>C</kbd> wysokość, <kbd>Shift</kbd> turbo, <kbd>Q</kbd> zryw, LPM — cios, PPM / <kbd>F</kbd> — laser, <kbd>E</kbd> — chwyć / rzuć.</p>
       <p><b>Mieszkaniec:</b> lewa gałka / <kbd>WASD</kbd> — chód, chwyt / <kbd>Shift</kbd> — bieg. Ściany budynków zatrzymują. Zabija stopa potwora, spadający gruz i walące się bryły, promień, ogon i pazury; ogień parzy. Po śmierci odradzasz się jako inny mieszkaniec dalej od potwora. W trybie „w czasie walki” potwór i robot biją się kilka przecznic dalej i przewracają się na budynki. Auta jeżdżą ulicami i zatrzymują się przed Tobą.</p>
     </details>
-    <div class="btns small">
-      <a class="btn alt" href="trench.html">Okopy</a>
-      <a class="btn alt" href="space.html">Bitwa kosmiczna</a>
-      <a class="btn alt" href="medieval.html">Bitwa średniowieczna</a>
-      <a class="btn alt" href="index.html">Artyleria</a>
-      <a class="btn alt" href="clay.html">Plastelina</a>
-      <a class="btn alt" href="character.html">Postać</a>
-    </div>
   </div>
   <div id="hud"></div>
   <div id="msg"></div>

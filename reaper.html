@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pl">
+<html lang="pl" data-xr="ar">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,6 +23,7 @@
   </style>
   <script src="./src/jezyk-en.js"></script>
   <script src="./src/jezyk.js"></script>
+  <script src="./src/powrot.js"></script>
   <script type="importmap">
     { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
@@ -30,14 +31,13 @@
 <body>
   <div id="app"></div>
   <div id="panel">
+    <a class="menu-glowne" href="./index.html">☰ Menu główne</a>
     <h1>Kostucha</h1>
     <p>Tryb Mixed Reality na zeskanowany pokój. Gogle odczytują skan (podłoga, ściany, meble, drzwi). Najpierw słychać kroki za drzwiami, potem drzwi się uchylają, a kostucha powoli idzie do Ciebie, omijając meble…</p>
     <p>Na Quest: zrób wcześniej skan pokoju (Ustawienia → Przestrzeń fizyczna → Ustawienia przestrzeni) i zaznacz w nim drzwi. Przy wejściu zezwól stronie na dostęp do danych przestrzeni. Najlepiej w słuchawkach.</p>
     <div class="btns">
       <button id="btn-ar">Mixed Reality</button>
       <button id="btn-vr" class="alt">VR (pokój zastępczy)</button>
-      <a class="btn alt" href="index.html">Artyleria</a>
-      <a class="btn alt" href="medieval.html">Bitwa średniowieczna</a>
     </div>
     <p id="xr-note"></p>
     <p><b>Na komputerze</b> (pokój zastępczy): <kbd>Spacja</kbd> — start, <kbd>WASD</kbd> + przeciąganie myszą — ruch i rozglądanie, <kbd>M</kbd> — widok z góry, <kbd>K</kbd> — skan i ścieżka, <kbd>P</kbd> — wskaż drzwi, <kbd>Esc</kbd> — przerwij.</p>

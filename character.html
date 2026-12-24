@@ -32,6 +32,7 @@
   </style>
   <script src="./src/jezyk-en.js"></script>
   <script src="./src/jezyk.js"></script>
+  <script src="./src/powrot.js"></script>
   <script type="importmap">
     { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
@@ -39,6 +40,7 @@
 <body>
   <div id="app"></div>
   <div id="panel">
+    <a class="menu-glowne" href="./index.html">☰ Menu główne</a>
     <h1>Postać</h1>
     <p class="long">Postać ze stawami w naturalnej wielkości: tułów, szyja, głowa, barki, ramiona, łokcie, nadgarstki, biodra, kolana, kostki i palce stóp — 32 stawy w jednej hierarchii. Może stać, iść w miejscu albo spacerować po okręgu. To baza pod animacje: wczytaj plik ruchu, a postać go odtworzy; ten sam szkielet trafi potem do innych trybów.</p>
     <div class="btns">
@@ -55,12 +57,6 @@
     <p class="long"><b>Pliki ruchu</b> (przeciągnij na stronę albo „Wczytaj plik ruchu…”): <code>.bvh</code> (mocap, np. Mixamo, CMU), <code>.json</code> z obrotami stawów albo z pozycjami stawów w kolejnych klatkach, <code>.csv</code> z kolumnami <code>Staw_x, Staw_y, Staw_z</code>. Nazwy stawów są dopasowywane automatycznie (np. <code>LeftKnee</code>, <code>l_knee</code>, <code>LeftLeg</code>). „Szkielet z pliku” pokazuje obok oryginał z pliku na niebiesko, do porównania. Format JSON pokazuje „Zapisz przykład JSON”.</p>
     <p class="long"><b>VR:</b> celuj kontrolerem albo dłonią w menu, spust lub szczypta to klik; prawa gałka obraca scenę i przybliża ją lub oddala, lewa gałka zmienia tempo. „Przed Tobą” ustawia postać 2,4 m przed Tobą.</p>
     <p class="long"><b>Komputer:</b> LPM obraca kamerę, kliknięcie stawu pokazuje jego nazwę i obrót; <kbd>1</kbd>–<kbd>5</kbd> tryby, <kbd>Spacja</kbd> pauza, <kbd>,</kbd> <kbd>.</kbd> klatka wstecz/naprzód (w pauzie), <kbd>J</kbd> stawy, <kbd>B</kbd> przezroczyste ciało, <kbd>S</kbd> szkielet z pliku, <kbd>M</kbd> ruch w miejscu, <kbd>O</kbd> otwórz plik, <kbd>−</kbd>/<kbd>=</kbd> tempo, <kbd>[</kbd> <kbd>]</kbd> poprzednia/następna postać, <kbd>N</kbd> sam szkielet, <kbd>6</kbd> taniec, <kbd>G</kbd> kolejny gest.</p>
-    <div class="btns">
-      <a class="btn alt" href="index.html">Artyleria</a>
-      <a class="btn alt" href="godzilla.html">Godzilla</a>
-      <a class="btn alt" href="clay.html">Plastelina</a>
-      <a class="btn alt" href="space.html">Bitwa kosmiczna</a>
-    </div>
   </div>
   <div id="info"></div>
   <div id="msg"></div>

@@ -33,6 +33,7 @@
   </style>
   <script src="./src/jezyk-en.js"></script>
   <script src="./src/jezyk.js"></script>
+  <script src="./src/powrot.js"></script>
   <script type="importmap">
     { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
@@ -40,6 +41,7 @@
 <body>
   <div id="app"></div>
   <div id="panel">
+    <a class="menu-glowne" href="./index.html">☰ Menu główne</a>
     <h1>Obrona okopów</h1>
     <p>Bronisz linii okopów ze swoją drużyną. Kolejne fale wroga nadciągają przez ziemię niczyją; jeśli przełamią linię, walka przenosi się do labiryntu okopów. Amunicja się kończy — magazynki i granaty uzupełnisz w arsenale w ziemiance albo zabierzesz poległym. Na stanowiskach stoją miniguny: bez końca amunicji, ale się przegrzewają.</p>
     <div class="btns">
@@ -50,14 +52,6 @@
     <div class="btns">
       <button id="btn-vr">Wejdź w VR</button>
       <button id="btn-start" class="alt">Graj na komputerze</button>
-      <a class="btn alt" href="index.html">Artyleria</a>
-      <a class="btn alt" href="battle.html">Bitwa XX w.</a>
-      <a class="btn alt" href="medieval.html">Bitwa średniowieczna</a>
-      <a class="btn alt" href="reaper.html">Kostucha</a>
-      <a class="btn alt" href="godzilla.html">Godzilla</a>
-      <a class="btn alt" href="space.html">Bitwa kosmiczna</a>
-      <a class="btn alt" href="clay.html">Plastelina</a>
-      <a class="btn alt" href="character.html">Postać</a>
     </div>
     <p id="xr-note"></p>
     <p><b>Dwie mapy, dwie strony:</b> na „Okopach” walczysz o ziemię niczyją, na „Plaży” — o skarpę nad morzem, pod którą podpływają łodzie desantowe. Jako obrońca odpierasz fale. Jako atakujący biegniesz z oddziałem (na plaży płyniesz w łodzi i wybiegasz po opuszczeniu rampy) i masz zdobyć okopy; po śmierci wracasz z następną grupą, dopóki starcza posiłków. Nieśmiertelność możesz włączyć i wyłączyć w każdej chwili.</p>
@@ -76,8 +70,7 @@
     <button class="wyb" data-act="niesm" data-wybor="niesm">Nieśmiertelność: wyłączona</button>
     <button data-act="wave">Wezwij falę (N)</button>
     <button data-act="auto">Fale: auto / na żądanie</button>
-    <button data-act="mode:index.html" class="alt">Artyleria</button>
-    <button data-act="mode:medieval.html" class="alt">Bitwa średniowieczna</button>
+    <button data-act="menu">☰ Menu główne</button>
   </div>
   <script type="module" src="./src/trench/main.js"></script>
 </body>

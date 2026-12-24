@@ -71,7 +71,7 @@ class NukeMenu extends CanvasPanel {
     btn(510, y, 180, 54, o.paused ? 'Wznów' : 'Pauza', 'pause'); y += 68;
     row([[`Tryb filmowy: ${o.cine ? 'wł.' : 'wył.'}`, 'cine', o.cine], [`Strefy zniszczeń: ${o.rings ? 'wł.' : 'wył.'}`, 'rings', o.rings]], y); y += 70;
     row([['Przed siebie', 'place'], ['Zamknij', 'close']], y); y += 66;
-    row([['Artyleria', 'mode:index.html', false, '#2a3a5a'], ['Bitwa', 'mode:battle.html', false, '#2a3a5a'], ['Katastrofy', 'mode:disasters.html', false, '#5a3a1a'], ['Flak', 'mode:flak.html', false, '#3a4a1a']], y); y += 76;
+    row([['☰ Menu główne', 'menu', false, '#5a2a4a']], y); y += 76;
     c.font = '20px system-ui, sans-serif'; c.fillStyle = '#ffe2c4';
     ['Tryb filmowy sam zwalnia błysk i kulę ognia (nawet 50×)', 'i przyspiesza wznoszenie grzyba (kilka minut realnie).', 'Wartości są przybliżone (wzory skalujące, rząd wielkości).'].forEach((l, i) => c.fillText(l, 30, y + i * 26));
     this.tex.needsUpdate = true;
@@ -190,7 +190,7 @@ function menuAction(act) {
     case 'rings': state.rings = !state.rings; break;
     case 'place': placeTable(); break;
     case 'close': toggleMenu(false); break;
-    case 'mode': location.href = v; break;
+    case 'menu': window.doMenu(); break;
     default: break;
   }
 }

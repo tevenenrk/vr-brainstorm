@@ -174,7 +174,7 @@ function menuAction(act) {
     case 'place': placeTable(); break;
     case 'modele': lod.przelacz(); break;
     case 'close': toggleMenu(false); break;
-    case 'mode': location.href = v; break;
+    case 'menu': window.doMenu(); break;
     default: break;
   }
 }

@@ -238,12 +238,7 @@ function menuAction(act) {
     case 'nalot': wezwijNalot(); break;
     case 'modele': lod.przelacz(); break;
     case 'close': toggleMenu(false); break;
-    case 'mode': location.href = 'disasters.html'; break;
-    case 'mode2': location.href = 'pins.html'; break;
-    case 'mode3': location.href = 'flak.html'; break;
-    case 'mode4': location.href = 'battle.html'; break;
-    case 'mode5': location.href = 'nuke.html'; break;
-    case 'mode6': location.href = 'medieval.html'; break;
+    case 'menu': window.doMenu(); break;
     default: break;
   }
   saveOpts();

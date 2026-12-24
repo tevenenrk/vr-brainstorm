@@ -207,7 +207,7 @@ class Banner extends CanvasPanel {
   }
 }
 class Menu extends CanvasPanel {
-  constructor() { super(720, 1060, 0.62); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9500; }
+  constructor() { super(720, 1000, 0.62); this.buttons = []; this.hover = -1; this.mesh.visible = false; this.mesh.material.depthTest = false; this.mesh.renderOrder = 9500; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]); if (key === this.last) return; this.last = key;
@@ -222,8 +222,7 @@ class Menu extends CanvasPanel {
     btn(30, y, 320, 60, o.strona ? '⚑ Wezwij posiłki teraz' : '⚑ Wezwij falę teraz', 'wave', '#7a4a12'); btn(370, y, 320, 60, o.auto ? 'Fale: automatyczne' : 'Fale: na żądanie', 'auto', '#4a3a5a'); y += 74;
     btn(30, y, 320, 60, `Broń: ${o.loadout}`, 'loadout', '#3a4a2a'); btn(370, y, 320, 60, o.art, 'art', '#6a2a1a'); y += 74;
     btn(30, y, 660, 50, o.modele, 'modele', '#2a4a4a'); y += 62;
-    btn(30, y, 152, 56, 'Artyleria', 'mode:index.html', '#2a3a5a'); btn(199, y, 152, 56, 'Średniow.', 'mode:medieval.html', '#2a3a5a'); btn(368, y, 152, 56, 'Kostucha', 'mode:reaper.html', '#2a3a5a'); btn(537, y, 152, 56, 'Godzilla', 'mode:godzilla.html', '#1a3a5a'); y += 70;
-    btn(30, y, 660, 56, 'Zamknij menu', 'close'); y += 80;
+    btn(30, y, 320, 60, '☰ Menu główne', 'menu', '#5a2a4a'); btn(370, y, 320, 60, 'Zamknij menu', 'close'); y += 84;
     c.font = '21px system-ui'; c.fillStyle = '#f4ead8';
     ['Chwyt: broń z kabury / z ziemi / z drugiej dłoni, magazynek z kieszeni.', 'Puść broń przy kaburze = schowaj; gdzie indziej upada na ziemię.', 'Spust: strzał · granat: spust = zawleczka, puść chwyt = rzut.', 'A / X: wyrzuć magazynek · włóż nowy, przykładając go do broni.', 'Puść magazynek przy kieszeni na pasie — schowasz go.', 'Pusta ręka + spust: najbliższy przedmiot (wskazany) leci do dłoni.', 'Drabinka: idź w jej stronę albo chwyć szczebel — wyjście z okopu.', 'Wciśnij gałkę: artyleria — wskaż cel, spust = ogień.', 'Minigun: chwyć uchwyty z tyłu, spust = ogień, uważaj na temperaturę.', 'Kucnij, by schować się za workami. Lewa gałka: chód, prawa: obrót.'].forEach((l, i) => c.fillText(l, 30, y + 18 + i * 30, 664));
     this.tex.needsUpdate = true;
@@ -784,7 +783,7 @@ function menuAction(act) {
   else if (k === 'wave') { callWave(); menu.mesh.visible = false; state.paused = false; }
   else if (k === 'auto') { state.auto = !state.auto; if (state.auto && (state.phase === 'prep' || state.phase === 'between')) state.timer = Math.min(state.timer, 15); msg(state.auto ? 'Fale nadchodzą same' : 'Fale tylko na żądanie (menu → Wezwij falę)', '#ffe8b0', 2.5); }
   else if (k === 'close') { menu.mesh.visible = false; if (renderer.xr.isPresenting) state.paused = false; }
-  else if (k === 'mode') location.href = a;
+  else if (k === 'menu') window.doMenu();
   menu.last = '';
 }
 // przyciski wyboru na stronie (panel startowy i menu pod klawiszem O)

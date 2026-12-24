@@ -18,7 +18,7 @@ const clamp01 = (t) => Math.max(0, Math.min(1, t));
 
 // ---------- panel ----------
 class Panel extends CanvasPanel {
-  constructor() { super(720, 600, 0.46); this.buttons = []; this.hover = -1; }
+  constructor() { super(720, 660, 0.46); this.buttons = []; this.hover = -1; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]);
@@ -42,7 +42,8 @@ class Panel extends CanvasPanel {
     let y = 108 + o.lines.length * 34 + 10;
     btn(30, y, 660, 80, o.picking ? 'Wskaż kontrolerem miejsce drzwi…' : '▶  START', o.picking ? 'pick' : 'start', o.picking ? '#5a4a1a' : '#7a1a14'); y += 94;
     btn(30, y, 325, 60, o.scan ? 'Skan: ukryj' : 'Skan: pokaż', 'scan'); btn(365, y, 325, 60, 'Wskaż drzwi ręcznie', 'pick'); y += 72;
-    btn(30, y, 325, 60, 'Zeskanuj pokój', 'capture'); btn(365, y, 325, 60, o.xr ? 'Wyjdź' : 'Widok z góry', o.xr ? 'exit' : 'top'); y += 76;
+    btn(30, y, 325, 60, 'Zeskanuj pokój', 'capture'); btn(365, y, 325, 60, o.xr ? 'Wyjdź' : 'Widok z góry', o.xr ? 'exit' : 'top'); y += 72;
+    btn(30, y, 660, 56, '☰ Menu główne', 'menu', '#3a1a30'); y += 70;
     c.font = '20px system-ui, sans-serif'; c.fillStyle = '#a8908a';
     c.fillText(o.xr ? 'Spust: wybór · w trakcie sceny B/Y: przerwij' : 'Spacja: start · WASD + mysz: ruch · K: skan · M: widok z góry', 30, y + 10);
     this.tex.needsUpdate = true;
@@ -481,6 +482,7 @@ function action(a) {
   else if (a === 'scan') { state.scan = !state.scan; applyMode(); }
   else if (a === 'pick') { state.picking = !state.picking; state.scan = state.scan || state.picking; applyMode(); }
   else if (a === 'capture') { const s = renderer.xr.getSession(); if (s?.initiateRoomCapture) s.initiateRoomCapture().catch?.(() => {}); else flash('Skanowanie pokoju: Ustawienia → Przestrzeń fizyczna → Ustawienia przestrzeni'); }
+  else if (a === 'menu') window.doMenu();
   else if (a === 'exit') renderer.xr.getSession()?.end();
   else if (a === 'top') { state.top = !state.top; }
 }

@@ -1,7 +1,7 @@
 # Stół Artyleryjski VR + Makieta Katastrof (Meta Quest 3 / 3S)
 
-Siedem trybów na lewitującej platformie, jeden w Twoim pokoju i jeden w okopie w skali 1:1:
-- **Artyleria** (`index.html`): bronisz wioski przed piechotą i czołgami.
+Strona startowa (`index.html`) to **menu główne** ze wszystkimi 13 trybami — na stronie i w VR:
+- **Artyleria** (`artyleria.html`): bronisz wioski przed piechotą i czołgami.
 - **Makieta katastrof** (`disasters.html`): kwadratowy miniaturowy świat, na którym wywołujesz katastrofy.
 - **Stół pinów** (`pins.html`): matryca wysuwanych pinów (shape display), z której rzeźbisz powierzchnie i która manipuluje przedmiotami.
 - **Flak** (`flak.html`): obrona przeciwlotnicza na makiecie z artylerii, ze strefą wybuchów, synchronizacją salw i rolą pilota.
@@ -14,9 +14,11 @@ Siedem trybów na lewitującej platformie, jeden w Twoim pokoju i jeden w okopie
 - **Bitwa na orbicie** (`space.html`): dwie floty nad planetą — krążowniki wypuszczają myśliwce; oglądasz z zewnątrz, pilotujesz myśliwiec z kokpitu (start z hangaru, znaczniki, flary, reaktor jako słaby punkt) albo jako żołnierz z oddziałem robisz abordaż krążownika wroga i odpalasz jego autodestrukcję; łodzie desantowe wbijają się w burty i wypuszczają po 20 żołnierzy, a Ty możesz lecieć w jednej z nich.
 
 - **Plastelina** (`clay.html`): bryła plasteliny na obrotowym talerzu, którą formujesz dłońmi (śledzenie dłoni) albo kontrolerami — wgniatasz, wyciągasz, wygładzasz, dokładasz i malujesz.
-- **Postać** (`character.html`): manekin ze stawami w naturalnej wielkości — stoi, chodzi i odtwarza wczytane pliki ruchu (BVH, JSON, CSV). Można na niego nałożyć jedną z 9 postaci z takielunkiem (ASSETY_VR) albo własny plik GLB, a postać wykonuje te same ruchy oraz ruchy z paczki (taniec, siadanie, gesty…). To baza pod animacje postaci w innych trybach.
+- **Postać** (`character.html`): manekin ze stawami w naturalnej wielkości — stoi, chodzi i odtwarza wczytane pliki ruchu (BVH, JSON, CSV). Można na niego nałożyć jedną z 9 postaci z takielunkiem (ASSETY_VR) albo własny plik GLB, a postać wykonuje te same ruchy oraz ruchy z paczki (taniec, siadanie, gesty…). Umie też walczyć: ciosy, kopnięcia, uniki, akrobacje, upadki liczone fizyką i sparing dwóch postaci.
 
-Między trybami przełączasz się przyciskiem na stronie albo w menu w VR.
+Tryb zmieniasz zawsze przez menu główne: „☰ Menu główne” na stronie albo w menu VR trybu. Każdy tryb to osobna strona, więc przy
+wyjściu przeglądarka zwalnia całą jego pamięć (`src/powrot.js` dodatkowo od razu oddaje pamięć karty graficznej i dźwięku).
+W goglach, które to potrafią, następna strona otwiera się od razu w VR; w pozostałych trzeba kliknąć „Wejdź w VR”.
 
 Symulator WebXR: przed Tobą lewituje prostokątna platforma, a na niej miniaturowy kawałek
 świata 1 km × 4 km (skala 1:2000, czyli 0,5 m × 2 m). Są tam pagórki, lasy, jezioro, stawy
@@ -816,9 +818,13 @@ Strona `character.html`. Manekin o wzroście 1,75 m stoi na okrągłej scenie 2,
   - `.csv` z pozycjami: kolumny `Staw_x, Staw_y, Staw_z` (albo `Staw.x`), opcjonalnie `time`.
   
   Nazwy stawów są dopasowywane automatycznie (Mixamo, CMU, `l_knee`/`LeftKnee`/`LeftLeg`, `pelvis`, `chest`…). Niebieski „Szkielet z pliku” obok postaci pokazuje oryginał do porównania.
-- **VR**: celujesz kontrolerem albo dłonią w menu, a klikasz spustem lub szczyptą. Prawa gałka obraca i przesuwa scenę, lewa zmienia tempo, „Przed Tobą” ustawia postać przed Tobą. Działa też w Mixed Reality.
+- **VR**: celujesz kontrolerem albo dłonią w menu, a klikasz spustem lub szczyptą. Menu ma cztery karty (Walka, Ruch, Taniec i gesty, Widok). Prawa gałka obraca i przesuwa scenę, lewa zmienia tempo, „Przed Tobą” ustawia postać przed Tobą. Działa też w Mixed Reality.
 - **Postacie z takielunkiem**: w wierszu „Postać” (na komputerze) albo strzałkami ◀ ▶ w menu VR podmieniasz manekina na żołnierza, manekina drewnianego, cywila, kosmitę, strażnika kosmicznego, dwóch rycerzy, kostuchę albo upiora (modele z paczki ASSETY_VR w `assety-vr/gotowe/postacie/`). Postać robi dokładnie to, co szkielet: stoi, chodzi, spaceruje, odtwarza wczytane pliki ruchu. „Wczytaj własny GLB…” albo przeciągnięcie pliku `.glb` na stronę dogrywa własną postać (szkielet jak z Mixamo/Meshy). „Sam szkielet” (klawisz <kbd>N</kbd>) wraca do manekina ze stawami. Adres `character.html?postac=zolnierz&ruch=dance` od razu wybiera postać i ruch.
 - **Ruchy z paczki**: idź, biegnij, tańcz, skocz, usiądź, połóż się, kucnij, klęknij, podnieś, ukłoń się, kopnij i gesty („Gest ▶” przełącza kolejne: machanie, salut, kciuk, klaskanie, wzruszanie ramionami…). Liczy je na żywo ProcAnim z paczki; ruch przechodzi przez ten sam szkielet, więc działa i na manekinie, i na każdej postaci (z palcami).
+- **Walka**: 6 ciosów (z serią), 8 kopnięć (także z obrotu, z wyskoku i podcięcie), blok, uniki, przewrót i salto. Stopy trzymają się ziemi, a pięść trafia tam, gdzie celuje, bo pozę liczy kinematyka odwrotna (`src/character/walka.js`). Działa na manekinie i na każdej postaci, z zaciśniętymi pięściami.
+- **Upadki**: do tyłu, do przodu, na bok, po podcięciu i od wybuchu. Każdy wygląda inaczej, bo ciało jest liczone fizyką (`src/character/upadek.js`): najpierw odruchowo podpiera się rękami, potem wiotczeje, a po chwili wstaje z pleców albo z brzucha.
+- **Sparing** (<kbd>8</kbd>): dwie postacie walczą ze sobą; liczą się tylko prawdziwe trafienia, można je zablokować, a mocne kończą się nokautem. Przeciwnika zmieniasz strzałkami.
+- **Ty też możesz uderzyć**: w VR własną ręką (im szybciej, tym mocniej), na komputerze kliknięciem (<kbd>Shift</kbd>: mocno). Klawisze walki: <kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd> <kbd>T</kbd> ciosy, <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd> <kbd>P</kbd> kopnięcia, <kbd>H</kbd> upadek, <kbd>K</kbd> wybuch, <kbd>L</kbd> salto.
 - **W innych trybach**: `src/character/rig.js` (klasa `Rig`) i `src/character/motion.js` (`gaitPose`, `standPose`, `sampleClip`, `loadMotionFile`) to moduły do wielokrotnego użytku. Każdy tryb może wstawić `new Rig()` i odtwarzać na nim te same klipy.
 
 ## Modele z paczki i szczegóły zależne od odległości
@@ -859,6 +865,7 @@ Kostucha po angielsku mówi „It is time” (`assets/reaper/its_time.mp3`, synt
 - `?shadows=0`: wyłącza cienie, jeśli brakuje płynności.
 
 ## Struktura
+- `src/menu/tryby.js` (lista trybów — nowy tryb dopisuje się tutaj), `src/menu/main.js` (strona menu), `src/menu/sala.js` (menu w VR), `src/powrot.js` (powrót do menu i zwalnianie pamięci; wczytuje go każda strona), `assets/menu/` (obrazki).
 - `src/config.js`: stałe (skala, balistyka, amunicja, kratery) i opcje z menu.
 - `src/terrain.js`: generowanie terenu, wody, lasu i wiosek, przecięcie promienia z terenem, kratery i zniszczenia.
 - `src/artillery.js`: modele dział, rozwiązanie balistyczne (zadany kąt lufy), podgląd toru, obszar ostrzału, ogień ciągły i pociski.
@@ -896,7 +903,7 @@ Kostucha po angielsku mówi „It is time” (`assets/reaper/its_time.mp3`, synt
 - `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/ruch.js` (siatka z kośćmi, sprężyny, stopy), `src/godzilla/ruchy.js` (biblioteka ruchów potwora), `src/godzilla/kaiju.js` (ciało, głowa, ogon, oddech), `src/godzilla/ai.js` (potwór sterowany przez SI), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/fire.js` (pożary i dym), `src/godzilla/people.js` (mieszkańcy), `src/godzilla/traffic.js` (ruch uliczny), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
 - `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, sieć korytarzy i pomieszczeń z siatki 1 m, centrum dowodzenia, miejsca wbicia łodzi, nawigacja po grafie), `src/space/pods.js` (łódź desantowa: kadłub z odnóżami, kabina, siedzący żołnierze), `src/space/troops.js` (żołnierze, oddział, desant, miecze świetlne, posiłki, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/saber.js` (miecz świetlny), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/packAssets.js` (modele z paczki ASSETY_VR: flota w tle, meteory, pistolet, pełne postacie najbliższych żołnierzy z samoograniczaniem), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
 - `src/clay/clay.js` (pole gęstości, wgniatanie, wyciąganie z szyjką, wygładzanie, malowanie, siatka „surface nets”), `src/clay/main.js`: tryb Plastelina.
-- `src/character/skin.js` (postać GLB z takielunkiem sterowana szkieletem `Rig` przez `retarget.js` z paczki, ruchy ProcAnim przeniesione na `Rig`), `assety-vr/` (z paczki ASSETY_VR, skopiowane `pobierz.mjs`: 9 postaci, miniatury, `katalog.json`, biblioteka `procanim/` bez zmian), `src/character/rig.js` (szkielet humanoida i manekin), `src/character/motion.js` (chód i postawa proceduralna, BVH/JSON/CSV, przenoszenie ruchu, klipy), `src/character/main.js`: tryb Postać.
+- `src/character/skin.js` (postać GLB z takielunkiem sterowana szkieletem `Rig` przez `retarget.js` z paczki, ruchy ProcAnim przeniesione na `Rig`), `assety-vr/` (z paczki ASSETY_VR, skopiowane `pobierz.mjs`: 9 postaci, miniatury, `katalog.json`, biblioteka `procanim/` bez zmian), `src/character/rig.js` (szkielet humanoida i manekin), `src/character/motion.js` (chód i postawa proceduralna, BVH/JSON/CSV, przenoszenie ruchu, klipy), `src/character/walka.js` (ruchy walki), `src/character/upadek.js` (fizyka upadku), `src/character/zawodnik.js` (sterowanie walczącą postacią, wstawanie, sparing), `src/character/dzwiek.js`, `src/character/main.js`: tryb Postać.
 - `src/trench/world.js`, `src/trench/plaza.js` (mapa plaży i łodzie desantowe), `src/trench/soldiers.js`, `src/trench/bron.js` (modele broni), `src/trench/gear.js`, `src/trench/smoke.js` (zasłony dymne), `src/trench/audio.js`, `src/trench/main.js`: tryb Obrona okopów.
   - Mapa okopów na siatce 1 m (stanowiska, łączniki, ziemianka), teren z lejami i drutem, linia wzroku i A*.
   - Żołnierze z części instancjonowanych, AI natarcia, walki w okopie i zaopatrzenia.

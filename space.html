@@ -26,6 +26,7 @@
   </style>
   <script src="./src/jezyk-en.js"></script>
   <script src="./src/jezyk.js"></script>
+  <script src="./src/powrot.js"></script>
   <script type="importmap">
     { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
@@ -33,16 +34,12 @@
 <body>
   <div id="app"></div>
   <div id="panel">
+    <a class="menu-glowne" href="./index.html">☰ Menu główne</a>
     <h1>Bitwa na orbicie</h1>
     <p>Nad planetą starły się dwie floty. Krążownik <b>Aurora</b> (czerwone lasery) i krążownik <b>Morok</b> (zielone lasery) ostrzeliwują się z ciężkich baterii, a z ich hangarów bez przerwy startują myśliwce, które walczą ze sobą i atakują wieżyczki wroga. Oglądaj bitwę z zewnątrz albo wskocz do kokpitu myśliwca.</p>
     <div class="btns">
       <button id="btn-vr">Wejdź w VR</button>
       <button id="btn-start" class="alt">Graj na komputerze</button>
-      <a class="btn alt" href="godzilla.html">Godzilla</a>
-      <a class="btn alt" href="trench.html">Okopy</a>
-      <a class="btn alt" href="index.html">Artyleria</a>
-      <a class="btn alt" href="clay.html">Plastelina</a>
-      <a class="btn alt" href="character.html">Postać</a>
     </div>
     <p id="xr-note"></p>
     <p><b>Start:</b> zawsze ruszasz z <b>hangaru</b> swojego krążownika (sztuczna grawitacja za polem siłowym, po hangarze chodzą żołnierze). <b>Tryb żołnierza</b> — nowa bitwa, Ty i Twój oddział (liczba ludzi w menu) siedzicie w myśliwcach; po starcie lecą za Tobą. <b>Nieśmiertelność</b> w menu pozwala przećwiczyć wszystko bez ginięcia.</p>
@@ -71,7 +68,7 @@
     <button data-act="cruisers">Krążowniki: 1 / 2 na stronę</button>
     <button data-act="freeze">Bitwa za burtą: pauza w głębi statku wł./wył. (P)</button>
     <button data-act="restart">Nowa bitwa (R)</button>
-    <button data-act="mode:godzilla.html" class="alt">Godzilla</button>
+    <button data-act="menu">☰ Menu główne</button>
   </div>
   <script type="module" src="./src/space/main.js"></script>
 </body>

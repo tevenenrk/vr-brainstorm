@@ -86,8 +86,7 @@ export class DisasterMenu extends CanvasPanel {
     y += 80;
     btn(34, y, 652, 58, o.modele, 'modele', '#2a4a4a');
     y += 72;
-    [['Artyleria', 'mode'], ['Piny', 'mode2'], ['Flak', 'mode3'], ['Bitwa', 'mode4'], ['Bomba', 'mode5'], ['Zamknij', 'close']]
-      .forEach(([l, a], i) => btn(34 + i * 110, y, 102, 66, l, a, a === 'close' ? undefined : '#2a3a5a'));
+    btn(34, y, 316, 66, '☰ Menu główne', 'menu', '#5a2a4a'); btn(370, y, 316, 66, 'Zamknij', 'close');
     y += 100;
     c.font = '22px system-ui, sans-serif'; c.fillStyle = '#9fb0a4';
     [

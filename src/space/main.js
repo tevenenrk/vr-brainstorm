@@ -164,7 +164,7 @@ class Menu extends CanvasPanel {
     btn(30, y, 320, 56, o.pack ? 'Modele z paczki: WŁ.' : 'Modele z paczki: wył.', 'pack', o.pack ? '#4a3a6a' : '#3a3a3a'); btn(370, y, 320, 56, `Pełne postacie: ${o.heroes}`, 'heroes', o.heroes > 4 ? '#7a4a1a' : '#4a3a6a'); y += 68;
     btn(30, y, 660, 56, o.freeze ? 'Bitwa za burtą: stoi, gdy jesteś w głębi statku' : 'Bitwa za burtą: toczy się zawsze', 'freeze', '#3a3a5a'); y += 68;
     btn(30, y, 320, 56, 'Restart bitwy', 'restart', '#5a2a2a'); btn(370, y, 320, 56, 'Zamknij menu', 'close'); y += 68;
-    btn(30, y, 210, 52, 'Godzilla', 'mode:godzilla.html', '#2a3448'); btn(255, y, 210, 52, 'Okopy', 'mode:trench.html', '#2a3448'); btn(480, y, 210, 52, 'Artyleria', 'mode:index.html', '#2a3448'); y += 74;
+    btn(30, y, 660, 56, '☰ Menu główne', 'menu', '#5a2a4a'); y += 78;
     c.font = '19px system-ui'; c.fillStyle = '#eef3ff';
     ['Pilot: wyciągnij ręce — kierownica. Lewa gałka: przesuw, prawa ↑↓: ciąg.', 'Prawy spust: lasery · lewy: torpeda · A: cel · klik lewej gałki: cel wzrokiem', 'X: flary; w hangarze X — lądowanie i wysiadanie (pieszo X — wsiadanie).', 'Klik prawej gałki: rozkazy dla oddziału (gałką wybierasz).', 'Pieszo: L gałka — chód, P spust — strzał, A — pistolet/miecz świetlny.', 'Desant: lecisz w kabinie łodzi, po wbiciu w burtę biegniesz z 19 żołnierzami.', 'W kabinie łodzi X — odlot do swojego hangaru.'].forEach((l, i) => c.fillText(l, 30, y + i * 27));
     this.tex.needsUpdate = true;
@@ -789,7 +789,7 @@ function menuAction(act) {
   else if (k === 'center') { recenter(); menu.mesh.visible = false; }
   else if (k === 'restart') restart();
   else if (k === 'close') menu.mesh.visible = false;
-  else if (k === 'mode') location.href = a;
+  else if (k === 'menu') window.doMenu();
   menu.last = '';
 }
 function restart(silent) { setObserver(); battle.reset(battle.nCruisers); state.view = 0; state.soldier = false; menu.mesh.visible = false; if (!silent) msg('Nowa bitwa!', 2); }

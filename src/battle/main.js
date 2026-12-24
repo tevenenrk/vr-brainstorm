@@ -83,8 +83,7 @@ class BattleMenu extends CanvasPanel {
     btn(290, y, 56, 52, '−', 'speed-'); c.fillStyle = '#fff'; c.font = 'bold 26px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(`${o.speed}×`, 385, y + 37); c.textAlign = 'left'; btn(424, y, 56, 52, '+', 'speed+');
     btn(500, y, 230, 52, 'Przed siebie', 'place'); y += 66;
     btn(30, y, 700, 52, o.modele, 'modele', '#2a4a4a'); y += 66;
-    const modes = [['Artyleria', 'index.html'], ['Flak', 'flak.html'], ['Katastrofy', 'disasters.html'], ['Miecze', 'medieval.html'], ['Zamknij', '']];
-    modes.forEach(([l, m], i) => btn(30 + i * 142, y, 132, 56, l, m ? 'mode:' + m : 'close', m ? '#2a3a5a' : undefined));
+    btn(30, y, 340, 56, '☰ Menu główne', 'menu', '#5a2a4a'); btn(390, y, 340, 56, 'Zamknij', 'close');
     this.tex.needsUpdate = true;
   }
 }
@@ -161,7 +160,7 @@ function menuAction(act) {
     case 'place': placeTable(); break;
     case 'modele': lod.przelacz(); break;
     case 'close': toggleMenu(false); break;
-    case 'mode': location.href = a; break;
+    case 'menu': window.doMenu(); break;
     default: break;
   }
 }

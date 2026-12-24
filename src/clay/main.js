@@ -69,7 +69,7 @@ const audio = (() => {
 const TOOLS = [['push', 'Formuj'], ['smooth', 'Wygładź'], ['add', 'Dokładaj'], ['paint', 'Maluj']];
 const SHAPES = [['ball', 'Kula'], ['sausage', 'Wałek'], ['cube', 'Kostka'], ['slab', 'Placek'], ['balls', 'Kulki']];
 class Menu extends CanvasPanel {
-  constructor() { super(760, 600, 0.4); this.buttons = []; this.hover = -1; }
+  constructor() { super(760, 676, 0.4); this.buttons = []; this.hover = -1; }
   draw() {
     const k = JSON.stringify([cur.color, cur.tool, cur.size, this.hover, cur.msgT > 0 ? cur.msg : '', clay.undo.length]); if (k === this.last) return; this.last = k;
     const c = this.ctx; this.background('rgba(240,200,140,0.8)'); this.buttons = [];
@@ -83,6 +83,7 @@ class Menu extends CanvasPanel {
     c.fillStyle = '#d8c8a8'; c.font = '22px system-ui'; c.fillText('NOWA BRYŁA (w wybranym kolorze):', 30, 344);
     SHAPES.forEach(([s, l], i) => btn(30 + i * 141, 358, 131, 60, l, 'shape:' + s));
     btn(30, 436, 160, 60, '⟲ Obróć', 'rot:+'); btn(205, 436, 160, 60, 'Obróć ⟳', 'rot:-'); btn(380, 436, 350, 60, 'Przysuń do mnie', 'here');
+    btn(30, 588, 700, 60, '☰ Menu główne', 'menu');
     c.fillStyle = '#d8c8a8'; c.font = '21px system-ui';
     c.fillText('Dłonie: dotyk wgniata, szczypta (kciuk+wskazujący) chwyta i ciągnie,', 30, 532);
     c.fillText('pięść chwyta więcej. Kontrolery: końcówka formuje, chwyt ciągnie, spust = dłoń.', 30, 560);
@@ -102,6 +103,7 @@ function action(a) {
   else if (k === 'shape') { clay.snapshot(); clay.shape(v, cur.color); msg('Nowa bryła'); }
   else if (k === 'rot') turnVel += v === '+' ? 2.2 : -2.2;
   else if (k === 'here') placeHere();
+  else if (k === 'menu') window.doMenu();
   buildDom();
 }
 function placeHere() {

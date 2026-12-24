@@ -25,6 +25,7 @@
   </style>
   <script src="./src/jezyk-en.js"></script>
   <script src="./src/jezyk.js"></script>
+  <script src="./src/powrot.js"></script>
   <script type="importmap">
     { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
@@ -32,18 +33,13 @@
 <body>
   <div id="app"></div>
   <div id="panel">
+    <a class="menu-glowne" href="./index.html">☰ Menu główne</a>
     <h1>Bitwa — tryb obserwatora</h1>
     <p>Dwie armie (piechota, czołgi i artyleria) same walczą na makiecie z trybu artyleryjskiego. Ty obserwujesz, dobierasz skład obu stron i dosyłasz posiłki.</p>
     <div class="btns">
       <button id="btn-vr">Wejdź w VR</button>
       <button id="btn-ar" class="alt">Mixed Reality</button>
       <button id="btn-menu" class="alt">Menu</button>
-      <a class="btn alt" href="index.html">Artyleria</a>
-      <a class="btn alt" href="disasters.html">Katastrofy</a>
-      <a class="btn alt" href="pins.html">Stół pinów</a>
-      <a class="btn alt" href="flak.html">Flak</a>
-      <a class="btn alt" href="nuke.html">Bomba w skali</a>
-      <a class="btn alt" href="medieval.html">Bitwa średniowieczna</a>
     </div>
     <p id="xr-note"></p>
     <p><b>Na komputerze:</b> <kbd>O</kbd> — menu (skład armii), <kbd>Spacja</kbd> — pauza, <kbd>+</kbd>/<kbd>-</kbd> — tempo, <kbd>N</kbd> — nowa bitwa, <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> — posiłki niebieskich (oddział/czołg/działo), <kbd>7</kbd>/<kbd>8</kbd>/<kbd>9</kbd> — posiłki czerwonych.</p>

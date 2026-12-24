@@ -27,6 +27,7 @@
   </style>
   <script src="./src/jezyk-en.js"></script>
   <script src="./src/jezyk.js"></script>
+  <script src="./src/powrot.js"></script>
   <script type="importmap">
     { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
@@ -34,6 +35,7 @@
 <body>
   <div id="app"></div>
   <div id="panel">
+    <a class="menu-glowne" href="./index.html">☰ Menu główne</a>
     <h1>Plastelina</h1>
     <p class="long">Bryła plasteliny na obrotowym talerzu. Dotykasz — wgniata się i odkształca, a wypchnięta masa tworzy wałek wokół wgniecenia. Chwyć i pociągnij — wyciągasz plastelinę, rozciągana szyjka cienieje, aż pęknie. Można wygładzać, dokładać i malować kolorami, cofać zmiany, wybrać nową bryłę.</p>
     <div class="btns">
@@ -46,12 +48,6 @@
     <p class="long"><b>Dłonie (śledzenie dłoni na Queście — odłóż kontrolery):</b> palce i wnętrze dłoni wgniatają plastelinę; szczypta (kciuk + wskazujący) chwyta mały kawałek i ciągnie; pięść chwyta więcej. Szczyptą przy krawędzi talerza obracasz go. Przyciski menu obok stołu wciskasz palcem.</p>
     <p class="long"><b>Kontrolery:</b> kulka na końcu to palec — dotyk formuje; spust (trzymaj) — szeroka dłoń; chwyt — złap i ciągnij (przy krawędzi talerza — obrót); prawa gałka: obrót talerza i wysokość; lewa gałka góra/dół — rozmiar narzędzia; <kbd>A</kbd>/<kbd>X</kbd> — cofnij; <kbd>B</kbd>/<kbd>Y</kbd> — następne narzędzie. „Przysuń do mnie” stawia talerz przed Tobą (też na siedząco).</p>
     <p class="long"><b>Mysz:</b> LPM na plastelinie — narzędzie, <kbd>Shift</kbd>+LPM — chwyć i ciągnij, LPM obok bryły — obrót talerza, PPM — obrót kamery, kółko — przybliżenie; <kbd>1</kbd>–<kbd>0</kbd> kolory, <kbd>T</kbd> narzędzie, <kbd>[</kbd> <kbd>]</kbd> rozmiar, <kbd>Q</kbd>/<kbd>E</kbd> obrót, <kbd>Ctrl</kbd>+<kbd>Z</kbd> cofnij, <kbd>N</kbd> nowa kula.</p>
-    <div class="btns">
-      <a class="btn alt" href="index.html">Artyleria</a>
-      <a class="btn alt" href="godzilla.html">Godzilla</a>
-      <a class="btn alt" href="character.html">Postać</a>
-      <a class="btn alt" href="space.html">Bitwa kosmiczna</a>
-    </div>
   </div>
   <div id="msg"></div>
   <script type="module" src="./src/clay/main.js"></script>

@@ -3,76 +3,46 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stół Artyleryjski VR</title>
+  <title>Menu główne — gry VR</title>
   <style>
-    html, body { margin: 0; height: 100%; background: #1d262c; overflow: hidden; font-family: system-ui, sans-serif; color: #e4efe6; }
+    html, body { margin: 0; min-height: 100%; background: #10151c; color: #eef3f8; font-family: system-ui, sans-serif; }
+    body { background: linear-gradient(#18212d, #0c1016) fixed; }
+    #app { position: fixed; inset: 0; display: none; }
     #app canvas { display: block; }
-    #panel {
-      position: fixed; left: 16px; top: 16px; max-width: 360px;
-      background: rgba(14, 20, 16, 0.86); border: 1px solid rgba(160, 220, 170, 0.35);
-      border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,0.35);
-    }
-    #panel h1 { margin: 0 0 6px; font-size: 20px; color: #f0e2b8; }
-    #panel p { margin: 6px 0; font-size: 13px; line-height: 1.45; color: #b9d6bd; }
-    .btns { display: flex; gap: 8px; margin: 12px 0 6px; flex-wrap: wrap; }
-    button {
-      font: 600 15px system-ui, sans-serif; padding: 10px 14px; border-radius: 10px; border: 0;
-      background: #7dffb0; color: #10301c; cursor: pointer;
-    }
-    button.alt, a.btn { background: #cfe8ff; color: #102233; }
-    a.btn { font: 600 15px system-ui, sans-serif; padding: 10px 14px; border-radius: 10px; text-decoration: none; }
-    button:disabled { background: #39423c; color: #7d8c80; cursor: not-allowed; }
-    #xr-note { color: #ffcf8a; min-height: 1em; }
-    kbd { background: #2c3830; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
-    #hud { position: fixed; right: 16px; top: 16px; }
-    #hud canvas { width: 300px; height: auto; display: block; }
-    #menu { position: fixed; right: 16px; top: 270px; display: none; }
-    #menu canvas { width: 300px; height: auto; display: block; cursor: pointer; }
-    body.in-xr #panel, body.in-xr #hud, body.in-xr #menu { display: none !important; }
-    @media (max-width: 700px) { #hud canvas { width: 200px; } #panel { max-width: calc(100% - 250px); } }
+    body.in-xr #app { display: block; }
+    body.in-xr #panel { display: none; }
+    #panel { max-width: 1240px; margin: 0 auto; padding: 22px 20px 40px; }
+    h1 { margin: 0 0 4px; font-size: 30px; }
+    #panel > p { margin: 4px 0; color: #b6c4d2; font-size: 16px; line-height: 1.45; }
+    .btns { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 6px; }
+    button { font: 700 18px system-ui, sans-serif; padding: 14px 22px; border: 0; border-radius: 12px; background: #7dffb0; color: #10301c; cursor: pointer; }
+    button:disabled { background: #2c3640; color: #93a1ae; cursor: not-allowed; }
+    #xr-note { color: #ffcf8a !important; min-height: 1.2em; }
+    #tryby { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin-top: 14px; }
+    #tryby a { display: block; border-radius: 14px; overflow: hidden; background: #1b2531; color: inherit; text-decoration: none; }
+    #tryby a:hover, #tryby a:focus-visible { outline: 3px solid #ffd27a; background: #243243; }
+    #tryby img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #0c1118; }
+    #tryby div { padding: 11px 14px 14px; }
+    #tryby b { display: block; font-size: 20px; margin-bottom: 3px; }
+    #tryby span { font-size: 14.5px; line-height: 1.4; color: #b6c4d2; }
+    @media (max-width: 560px) { #tryby { grid-template-columns: 1fr 1fr; gap: 10px; } #tryby b { font-size: 16px; } #tryby span { display: none; } h1 { font-size: 24px; } }
   </style>
   <script src="./src/jezyk-en.js"></script>
   <script src="./src/jezyk.js"></script>
+  <script src="./src/powrot.js"></script>
   <script type="importmap">
-    {
-      "imports": {
-        "three": "./vendor/three/build/three.module.min.js",
-        "three/addons/": "./vendor/three/addons/"
-      }
-    }
+    { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
 </head>
 <body>
   <div id="app"></div>
   <div id="panel">
-    <h1>Stół Artyleryjski</h1>
-    <p>Miniaturowe pole bitwy 1 × 4 km na stole. Twoja bateria stoi przy bliższej krawędzi, wróg nadciąga z daleka.</p>
-    <div class="btns">
-      <button id="btn-vr">Wejdź w VR</button>
-      <button id="btn-ar" class="alt">Mixed Reality</button>
-      <button id="btn-menu" class="alt">Opcje</button>
-      <a class="btn alt" href="disasters.html">Katastrofy →</a>
-      <a class="btn alt" href="pins.html">Stół pinów →</a>
-      <a class="btn alt" href="flak.html">Flak →</a>
-      <a class="btn alt" href="battle.html">Bitwa</a>
-      <a class="btn alt" href="nuke.html">Bomba w skali</a>
-      <a class="btn alt" href="medieval.html">Bitwa średniowieczna</a>
-      <a class="btn alt" href="reaper.html">Kostucha</a>
-      <a class="btn alt" href="trench.html">Okopy</a>
-      <a class="btn alt" href="godzilla.html">Godzilla</a>
-      <a class="btn alt" href="space.html">Bitwa kosmiczna</a>
-      <a class="btn alt" href="clay.html">Plastelina</a>
-      <a class="btn alt" href="character.html">Postać</a>
-    </div>
+    <h1>Menu główne</h1>
+    <p>Wybierz tryb. Żeby przejść do innego, wróć tutaj przyciskiem „Menu główne” — poprzedni tryb zwalnia wtedy całą pamięć gogli.</p>
+    <div class="btns"><button id="btn-vr" disabled>Otwórz menu w VR</button></div>
     <p id="xr-note"></p>
-    <p><b>Na komputerze:</b> klik / <kbd>Spacja</kbd> — salwa, 2× klik — ogień ciągły,
-      <kbd>Shift</kbd>+przeciągnij — obszar ostrzału, <kbd>L</kbd> — zablokuj cel,
-      <kbd>W</kbd>/<kbd>S</kbd> — kąt lufy, <kbd>1</kbd>–<kbd>4</kbd> — amunicja, <kbd>F</kbd> — następna fala,
-      <kbd>O</kbd> — opcje, <kbd>N</kbd> — nowa gra, <kbd>J</kbd> — nalot,
-      przeciąganie — obrót kamery, kółko — zoom.</p>
+    <div id="tryby"></div>
   </div>
-  <div id="hud"></div>
-  <div id="menu"></div>
-  <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/menu/main.js"></script>
 </body>
 </html>

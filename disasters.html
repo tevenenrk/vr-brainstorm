@@ -25,6 +25,7 @@
   </style>
   <script src="./src/jezyk-en.js"></script>
   <script src="./src/jezyk.js"></script>
+  <script src="./src/powrot.js"></script>
   <script type="importmap">
     { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
   </script>
@@ -32,18 +33,13 @@
 <body>
   <div id="app"></div>
   <div id="panel">
+    <a class="menu-glowne" href="./index.html">☰ Menu główne</a>
     <h1>Makieta Katastrof</h1>
     <p>Miniaturowy świat 2 × 2 km: miasteczko, plaża i morze, góry z tamą, wulkan, pustynia, lasy, drogi, ludzie i samochody.</p>
     <div class="btns">
       <button id="btn-vr">Wejdź w VR</button>
       <button id="btn-ar" class="alt">Mixed Reality</button>
       <button id="btn-menu" class="alt">Katastrofy</button>
-      <a class="btn alt" href="index.html">← Artyleria</a>
-      <a class="btn alt" href="pins.html">Stół pinów →</a>
-      <a class="btn alt" href="flak.html">Flak →</a>
-      <a class="btn alt" href="battle.html">Bitwa</a>
-      <a class="btn alt" href="nuke.html">Bomba w skali</a>
-      <a class="btn alt" href="medieval.html">Bitwa średniowieczna</a>
     </div>
     <p id="xr-note">Generowanie świata…</p>
     <p><b>Na komputerze:</b> <kbd>1</kbd>–<kbd>8</kbd> — wybór katastrofy, <kbd>9</kbd> — Godzilla,
