@@ -419,25 +419,26 @@ Horror na Twój prawdziwy pokój. Strona prosi o dostęp do skanu przestrzeni (W
 `mesh-detection`) i odczytuje z niego podłogę, ściany, meble i ramy drzwi.
 
 **Przebieg:**
-1. Pokój lekko ciemnieje i zaczyna buczeć niskie tło.
+1. Pokój lekko ciemnieje i zaczyna buczeć niskie tło. W pokoju zastępczym mruga lampa, tyka zegar i słychać burzę za oknem.
 2. Za drzwiami słychać ciężkie, zbliżające się kroki (dźwięk przestrzenny).
 3. Zapalają się **całe drzwi**: płonie cała powierzchnia i rama. Po chwili ogień przepala je na wylot
    w portal, a za nim jest ciemny, rozżarzony korytarz z kostuchą o żarzących się oczach. Kostucha
-   przechodzi przez ognistą zasłonę.
-4. Kostucha przechodzi przez ogień i powoli (0,5 m/s) idzie do Ciebie. Omija meble ze skanu (siatka nawigacyjna
+   przechodzi przez ognistą zasłonę. Ściana wokół osmala się i pęka żarem (w MR także Twoja prawdziwa ściana),
+   a na podłogę pada łuna ognia i cień postaci.
+4. Kostucha przechodzi przez ogień — brzegi szaty jeszcze się żarzą, za nią ciągnie się czarny dym — i powoli (0,5 m/s) idzie do Ciebie, chrapliwie oddychając. Omija meble ze skanu (siatka nawigacyjna
    z marginesem i A*), a gdy się ruszasz, przelicza trasę. Gdy jest już w pokoju, portal gaśnie.
    Pokój ciemnieje, a bicie serca przyspiesza.
-5. Z odległości ok. 1,8 m unosi kosę i mówi **„Już czas”**.
+5. Z odległości ok. 1,8 m staje, przechyla głowę, wskazuje Cię kościstym palcem, mówi **„Już czas”** i bierze zamach kosą.
 6. Tnie poziomo na wysokości szyi. W chwili cięcia obraz robi się **całkowicie czarny**.
 7. Po kilku sekundach w oddali pojawia się małe światło. Rośnie i oświetla otoczenie, a wtedy widać, że stoisz
-   w ciemnym tunelu.
+   w skalnym tunelu, a obok płyną do światła szepczące dusze.
 8. Światło zbliża się najpierw powoli, potem coraz szybciej, aż wszystko zalewa biały blask.
-9. Za blaskiem jest **miejsce sądu**: lewa połowa to niebo z perłową bramą i złotymi kratami, prawa to piekło
-   z kamienną bramą najeżoną kolcami i wirem ognia. Pod stopami po lewej są chmury, po prawej lawa.
+9. Za blaskiem jest **miejsce sądu**: lewa połowa to niebo z marmurową bramą, skrzydłami i złotymi kratami, prawa to piekło
+   z bramą z rogów, czaszek i łańcuchów oraz wirem ognia. Pod stopami po lewej są chmury, po prawej lawa.
 10. Przed Tobą stoi **waga**. Każde kliknięcie lewego spustu dokłada jasną kulkę na lewą szalę, a prawego
     rozżarzoną na prawą. Po ok. 11 kliknięciach przewagi waga się przechyla.
-11. Lewa szala w dół: biały błysk i stoisz w **chmurach**, nad morzem obłoków, w słońcu, wśród złotych drobinek.
-    Prawa szala w dół: ognisty błysk i stoisz na skale w **piekle**, wśród lawy, słupów ognia i iskier.
+11. Lewa szala w dół: biały błysk i stoisz na marmurowym tarasie w **chmurach**: schody do świątyni, gołębie, słońce i chór.
+    Prawa szala w dół: ognisty błysk i stoisz na skale w **piekle**: lawa, iglice, klatki na łańcuchach, wulkan na horyzoncie, a z sąsiedniej skały patrzy na Ciebie kostucha.
 12. Po kilku sekundach spust zaczyna scenę od nowa.
 
 Na komputerze w miejscu sądu: lewy lub prawy przycisk myszy (albo strzałki ← →) dokłada na szale.
@@ -460,7 +461,8 @@ a zza drzwi widać ją tylko przez uchyloną szczelinę.
 Sterowanie: spust — przyciski panelu, **B** w trakcie sceny — przerwij. „Skan: pokaż” rysuje wykrytą
 podłogę, ściany, meble, drzwi i trasę kostuchy.
 
-Tryb VR i podgląd na komputerze używają pokoju zastępczego (4,2 × 5 m ze stołem, kanapą i regałem).
+Tryb VR i podgląd na komputerze używają pokoju zastępczego: starego salonu nocą (4,2 × 5 m, stół ze świecą, kanapa, regał
+z książkami, okno z księżycem, portret).
 Na komputerze:
 - `Spacja`: start;
 - `WASD` i przeciąganie myszą: ruch i rozglądanie;
@@ -469,10 +471,13 @@ Na komputerze:
 - `P`: wskaż drzwi;
 - `Esc`: przerwij.
 
-Postać to model `assets/reaper/reaper.glb` (szkielet Mixamo z animacją biegu, tekstury skompresowane do WebP,
-ok. 2 MB). Chód powstaje ze zwolnionego biegu o zmniejszonym zasięgu ruchów. Kosa jest dorobiona w kodzie, a ręce
-trzymają ją dzięki kinematyce odwrotnej (IK). Oczy żarzą się, a głowa śledzi gracza. Jeśli modelu nie uda się
-wczytać, pojawia się prosta kostucha zastępcza.
+Postać to model `assets/reaper/reaper.glb` (szkielet Mixamo, tekstury skompresowane do WebP, ok. 2 MB). Wszystkie
+ruchy są liczone w kodzie (`src/reaper/reaper.js`): stopy stoją na podłodze, a ciało przechodzi nad nimi, tkanina
+faluje, ręce trzymają kosę dzięki kinematyce odwrotnej (IK), a głowa śledzi gracza. Kosa z wyrytymi znakami powstaje
+w `src/reaper/kosa.js`. Jeśli modelu nie uda się wczytać, pojawia się prosta kostucha zastępcza.
+
+Dźwięki (oprócz głosu) są generowane w osobnym wątku (`src/reaper/dzwieki.js`), a wszystkie sceny rysują się raz zaraz
+po wczytaniu, żeby nic nie przycinało w trakcie.
 
 Głos „Już czas” to plik `assets/reaper/juz_czas.mp3` (syntezator mowy obniżony i z pogłosem). Możesz go podmienić
 na własne nagranie o tej samej nazwie. Jeśli pliku brak, mówi syntezator przeglądarki.
@@ -940,7 +945,7 @@ Kostucha po angielsku mówi „It is time” (`assets/reaper/its_time.mp3`, synt
 - `src/medieval/grunt.js`, `src/medieval/przyroda.js`: malowanie ziemi, woda, niebo; drzewa, trawa i budowle.
 - `src/medieval/dzwieki.js`: dźwięki bitwy (plik robi `narzedzia/dzwieki-sredniowiecze.py`).
 - `src/medieval/world.js`, `src/medieval/army.js`, `src/medieval/main.js`: pole bitwy, oddziały średniowieczne (szyki, walka wręcz, łucznictwo, morale), dowodzenie i wcielenie w żołnierza.
-- `src/reaper/room.js`, `src/reaper/reaper.js`, `src/reaper/fire.js`, `src/reaper/afterlife.js`, `src/reaper/audio.js`, `src/reaper/main.js`: tryb Kostucha.
+- `src/reaper/szum.js` (wspólne szumy i cząstki ognia, dymu, iskier), `src/reaper/pokoj.js` (salon), `src/reaper/kosa.js`, `src/reaper/rzezba.js` (kolumny, skały, czaszki, obłoki), `src/reaper/dzwieki.js`, `src/reaper/judgement.js`, `src/reaper/room.js`, `src/reaper/reaper.js`, `src/reaper/fire.js`, `src/reaper/afterlife.js`, `src/reaper/audio.js`, `src/reaper/main.js`: tryb Kostucha.
   - Odczyt skanu pokoju z WebXR i siatka nawigacyjna z A*.
   - Model z IK rąk i kosą.
   - Płonący portal w drzwiach (stencil, cząsteczki ognia).

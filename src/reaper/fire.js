@@ -1,96 +1,74 @@
 import * as THREE from 'three';
+import { uszum, ZAR, ADD, PRZED, Czastki } from './szum.js';
 
-// Płonący prostokąt drzwi: maska portalu (stencil) wypalana od środka, żarzący się brzeg,
-// ogień wzdłuż ramy (cząsteczki + poświata) i migoczące światło.
-const NOISE = `
-  float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-  float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int k = 0; k < 4; k++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }`;
+// Płonące drzwi: ściana dookoła pęka i się osmala, drzwi zajmują się ogniem, a płomień przepala je na wylot w portal (maska stencil).
 // pole wypalania: 0 w środku drzwi, ~1,3 w narożnikach, z poszarpaną krawędzią
 const FIELD = `
   float burnField(vec2 uv, vec2 size, float t){
     vec2 p = (uv - 0.5) * size;
-    return length(p / (size * 0.55)) * 0.8 + fbm(uv * size * 3.0 + vec2(0.0, -t * 0.25)) * 0.35 - 0.1;
+    return length(p / (size * 0.55)) * 0.8 + texture2D(szum, uv * size * 0.32 + vec2(0.0, -t * 0.012)).r * 0.42 - 0.13 + (texture2D(szum, uv * size * 0.9).a - 0.5) * 0.1;
   }`;
 const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-// addytywnie: kolor dodany do obrazu, alfa bez zmian (w MR świeci na obrazie z kamer)
-const ADD = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+const GLOWA = `uniform sampler2D szum; uniform float k, fire, time; uniform vec2 size; varying vec2 vUv; ${ZAR} ${FIELD}`;
 export const K_FULL = 1.38;
 
 export class FirePortal {
   constructor() {
     this.group = new THREE.Group();
-    this.k = 0; this.fire = 0; this.time = 0;
-    this.uni = { k: { value: 0 }, fire: { value: 0 }, time: { value: 0 }, size: { value: new THREE.Vector2(1, 2) } };
+    this.k = 0; this.fire = 0; this.time = 0; this.pek = 0;
+    this.uni = uszum({ k: { value: 0 }, fire: { value: 0 }, time: { value: 0 }, size: { value: new THREE.Vector2(1, 2) }, pek: { value: 0 }, plansza: { value: new THREE.Vector2(3, 3) } });
     this.maskMat = new THREE.ShaderMaterial({
       uniforms: this.uni, vertexShader: VS, colorWrite: false, depthWrite: false, side: THREE.DoubleSide,
       stencilWrite: true, stencilRef: 1, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp,
-      fragmentShader: `uniform float k, time; uniform vec2 size; varying vec2 vUv; ${NOISE} ${FIELD}
-        void main(){ if (burnField(vUv, size, time) > k) discard; gl_FragColor = vec4(0.0); }`,
+      fragmentShader: `${GLOWA} void main(){ if (burnField(vUv, size, time) > k) discard; gl_FragColor = vec4(0.0); }`,
     });
+    // żarzący się brzeg dziury
     this.rimMat = new THREE.ShaderMaterial({
       uniforms: this.uni, vertexShader: VS, ...ADD, side: THREE.DoubleSide,
-      fragmentShader: `uniform float k, fire, time; uniform vec2 size; varying vec2 vUv; ${NOISE} ${FIELD}
+      fragmentShader: `${GLOWA}
         void main(){
-          float f = burnField(vUv, size, time);
-          float e = (1.0 - smoothstep(0.0, 0.09, abs(f - k))) * step(0.005, k) * (1.0 - smoothstep(${(K_FULL - 0.06).toFixed(2)}, ${K_FULL.toFixed(2)}, k));
-          float inner = step(f, k) * (1.0 - smoothstep(0.0, 0.35, k - f)) * 0.35;
-          float fl = 0.7 + 0.6 * fbm(vUv * size * 6.0 + vec2(0.0, -time * 3.0));
-          vec3 c = mix(vec3(1.0, 0.25, 0.03), vec3(1.0, 0.85, 0.45), e) * (e * 1.6 + inner) * fl;
+          float f = burnField(vUv, size, time), kon = 1.0 - smoothstep(${(K_FULL - 0.06).toFixed(2)}, ${K_FULL.toFixed(2)}, k), d = f - k;
+          float e = (1.0 - smoothstep(0.0, 0.05, abs(d))) * step(0.005, k) * kon, zarz = exp(-max(d, 0.0) * 6.0) * step(0.0, d) * step(0.005, k) * kon;
+          float n = texture2D(szum, vUv * size * 1.7 + vec2(0.0, -time * 0.05)).a, g = texture2D(szum, vUv * size * 0.7).g;
+          vec3 c = zar(e * (0.75 + 0.5 * n)) * 1.7 + zar(zarz * (0.35 + 0.6 * (1.0 - smoothstep(0.0, 0.16, g)))) * 0.9;
           gl_FragColor = vec4(c * min(1.0, fire + 0.2), 0.0);
         }`,
     });
-    // poświata ramy: świecący obrys prostokąta, płomienie liżą w górę
+    // osmalona ściana z żarzącymi się pęknięciami, poświata i języki ognia wokół ramy
     this.frameMat = new THREE.ShaderMaterial({
-      uniforms: this.uni, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', ...ADD, side: THREE.DoubleSide,
-      fragmentShader: `uniform float fire, time; uniform vec2 size; varying vec3 vP; ${NOISE}
+      uniforms: this.uni, vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', ...PRZED, side: THREE.DoubleSide,
+      fragmentShader: `uniform sampler2D szum; uniform float fire, time, pek; uniform vec2 size, plansza; varying vec3 vP; ${ZAR}
         void main(){
-          vec2 q = vec2(vP.x, vP.y - size.y * 0.5);
-          vec2 d2 = abs(q) - size * 0.5;
-          float sd = length(max(d2, 0.0)) + min(max(d2.x, d2.y), 0.0);
-          float n = fbm(vec2(vP.x * 7.0, vP.y * 5.0 - time * 4.0));
-          float up = clamp(n * 1.6 - 0.25, 0.0, 1.0);
-          float g = exp(-abs(sd) / (0.035 + 0.09 * up * step(0.0, sd)));
-          float core = exp(-abs(sd) / 0.012);
-          vec3 c = vec3(1.0, 0.32, 0.05) * g * (0.6 + 0.9 * n) + vec3(1.0, 0.8, 0.45) * core * 0.9;
-          gl_FragColor = vec4(c * fire, 0.0);
+          vec2 q = vec2(vP.x, vP.y - size.y * 0.5), d2 = abs(q) - size * 0.5; float sd = length(max(d2, 0.0)) + min(max(d2.x, d2.y), 0.0), zew = step(0.0, sd);
+          float brz = min(1.0, 4.0 * min(plansza.x * 0.5 - abs(vP.x), plansza.y - vP.y)), wolno = texture2D(szum, vP.xy * 0.21).b;
+          float zas = pek * (0.32 + 0.75 * wolno), w = clamp(1.0 - sd / max(0.02, zas), 0.0, 1.0);
+          float kom = texture2D(szum, vP.xy * 0.36 + 0.2).g, szer = 0.03 + 0.10 * w, pk = (1.0 - smoothstep(0.0, szer, kom)) * smoothstep(0.0, 0.35, w), puls = 0.65 + 0.35 * sin(time * 2.3 + wolno * 14.0 - sd * 9.0);
+          float osm = zew * pek * smoothstep(0.0, 0.9, w * (0.55 + 0.8 * texture2D(szum, vP.xy * 0.8).r)) * 0.86;
+          vec2 r = vec2(vP.x * 0.9, vP.y * 0.42 - time * 0.55); float n = texture2D(szum, r * 0.6).r, n2 = texture2D(szum, r * 1.5 + n * 0.12).b;
+          float gora = max(0.0, vP.y - size.y * 0.35) / size.y, zas2 = 0.05 + 0.34 * n * n2 * (0.55 + 1.5 * gora);
+          float jez = smoothstep(1.0, 0.0, abs(sd) / zas2) * (0.35 + 1.1 * n2), rdz = exp(-abs(sd) / 0.014);
+          vec3 c = zar(jez * jez * 0.78) * fire * 0.85 + vec3(1.0, 0.75, 0.4) * rdz * 0.8 * fire + zar(pk * puls * (0.45 + 0.5 * w)) * zew * pek * 1.1 + vec3(0.9, 0.2, 0.03) * exp(-max(sd, 0.0) * 3.4) * 0.22 * fire;
+          gl_FragColor = vec4(c * brz, osm * brz);
         }`,
     });
     // płomienie na całej powierzchni drzwi (w wypalonym otworze zostaje cienka ognista zasłona)
     this.sheetMat = new THREE.ShaderMaterial({
       uniforms: this.uni, vertexShader: VS, ...ADD, side: THREE.DoubleSide,
-      fragmentShader: `uniform float k, fire, time; uniform vec2 size; varying vec2 vUv; ${NOISE} ${FIELD}
+      fragmentShader: `${GLOWA}
         void main(){
-          vec2 p = vUv * size;
-          float n = fbm(vec2(p.x * 3.2, p.y * 2.2 - time * 2.6)) + 0.5 * fbm(vec2(p.x * 7.0 + 3.0, p.y * 5.0 - time * 4.5));
-          float base = 0.25 + 0.35 * (1.0 - vUv.y);
-          float flame = smoothstep(0.55, 1.15, n * 0.85 + base);
-          float hole = step(burnField(vUv, size, time), k);
-          float a = flame * mix(1.0, 0.28, hole);
-          vec3 c = mix(vec3(0.9, 0.12, 0.02), vec3(1.0, 0.62, 0.15), smoothstep(0.3, 0.8, flame));
-          c = mix(c, vec3(1.0, 0.9, 0.6), smoothstep(0.85, 1.0, flame));
-          gl_FragColor = vec4(c * a * fire * 1.25, 0.0);
+          vec2 p = vUv * size; vec2 w = vec2(texture2D(szum, vec2(p.x * 0.35, p.y * 0.2 - time * 0.22)).b - 0.5, 0.0);
+          float n = texture2D(szum, vec2(p.x * 0.55, p.y * 0.19 - time * 0.42) + w * 0.35).r, m = texture2D(szum, vec2(p.x * 1.25 + 0.4, p.y * 0.42 - time * 0.8) + w * 0.6).b, dr = texture2D(szum, vec2(p.x * 2.1, p.y * 0.8 - time * 1.3)).a;
+          float wys = vUv.y, f = n * 0.75 + m * 0.5 + dr * 0.14 - 0.36 - wys * 0.32 + 0.22 * smoothstep(0.35, 0.0, abs(vUv.x - 0.5) > 0.42 ? 0.0 : 0.4);
+          f = smoothstep(0.02, 0.72, f + 0.25 * (fire - 0.6)); float hole = 1.0 - smoothstep(-0.12, 0.1, burnField(vUv, size, time) - k);
+          float a = mix(1.0, 0.42 * smoothstep(0.75, 0.0, wys) + 0.10, hole);
+          gl_FragColor = vec4(zar(f * mix(1.0, 0.72, hole)) * f * a * fire * 1.35, 0.0);
         }`,
     });
-    // cząsteczki ognia
-    const N = this.N = 900;
-    const g = new THREE.BufferGeometry();
-    this.pos = new Float32Array(N * 3); this.col = new Float32Array(N * 4); this.size = new Float32Array(N);
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('col', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('size', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
-    this.pointsUni = { scale: { value: 800 } };
-    this.points = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms: this.pointsUni, ...ADD,
-      vertexShader: `attribute float size; attribute vec4 col; uniform float scale; varying vec4 vC;
-        void main(){ vC = col; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * scale / max(0.05, -mv.z); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `varying vec4 vC; void main(){ vec2 c = gl_PointCoord - 0.5; float a = (1.0 - smoothstep(0.0, 0.5, length(c))); a *= a; gl_FragColor = vec4(vC.rgb * vC.a * a, 0.0); }`,
-    }));
-    this.points.frustumCulled = false;
-    this.parts = Array.from({ length: N }, () => ({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0, ember: false }));
+    this.cz = new Czastki(520, 23); this.points = this.cz.points;
+    // światło z drzwi: ogólna łuna i reflektor rzucający cienie w głąb pokoju
     this.light = new THREE.PointLight(0xff6a20, 0, 6, 1.4);
-    this.acc = 0;
+    this.snop = new THREE.SpotLight(0xff7a30, 0, 11, 1.12, 0.75, 1.1); this.snop.castShadow = true; this.snop.shadow.mapSize.set(1024, 1024); this.snop.shadow.camera.near = 0.35; this.snop.shadow.bias = -0.002; this.snop.shadow.normalBias = 0.02; this.snop.shadow.radius = 5;
+    this.acc = 0; this.mig = 1;
   }
 
   build(door) {
@@ -98,70 +76,42 @@ export class FirePortal {
     for (const c of [...this.group.children]) { this.group.remove(c); if (c !== this.points && c.geometry) c.geometry.dispose(); }
     this.w = w; this.h = h;
     this.uni.size.value.set(w, h);
-    this.mask = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0.015), this.maskMat);
+    this.mask = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0.03), this.maskMat);
     this.mask.renderOrder = -3;
-    this.rim = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0.025), this.rimMat);
-    this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0.028), this.sheetMat);
+    this.rim = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0.035), this.rimMat);
+    this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0.038), this.sheetMat);
     this.sheet.renderOrder = 19;
     this.rim.renderOrder = 20;
-    const W = w + 0.6, H = h + 0.45;
-    this.frame = new THREE.Mesh(new THREE.PlaneGeometry(W, H).translate(0, H / 2 - 0.03, 0.03), this.frameMat);
-    this.frame.renderOrder = 21;
-    this.points.renderOrder = 22;
-    this.light.position.set(0, h * 0.55, 0.45);
-    this.group.add(this.mask, this.sheet, this.rim, this.frame, this.points, this.light);
-    for (const p of this.parts) p.life = 0;
+    const W = w + 2, H = h + 0.95; this.uni.plansza.value.set(W, H);
+    this.frame = new THREE.Mesh(new THREE.PlaneGeometry(W, H).translate(0, H / 2, 0.042), this.frameMat);
+    this.frame.renderOrder = 18;
+    this.light.position.set(0, h * 0.6, 0.55); this.snop.position.set(0, h * 0.42, -1.5); this.snop.target.position.set(0, h * 0.36, 3);
+    this.group.add(this.mask, this.sheet, this.rim, this.frame, this.points, this.light, this.snop, this.snop.target);
+    this.cz.czysc(); this.pek = 0;
     this.set(0, 0);
   }
-  set(k, fire) { this.k = k; this.fire = fire; this.uni.k.value = k; this.uni.fire.value = fire; }
+  set(k, fire) { this.k = k; this.fire = fire; this.uni.k.value = k > 0 ? k : -1; this.uni.fire.value = fire; }
 
   spawn(n) {
-    const { w, h } = this, per = 2 * h + 2 * w;
-    for (const p of this.parts) {
-      if (n <= 0) break;
-      if (p.life > 0) continue;
-      n--;
-      let r = Math.random() * per, x, y;
-      if (Math.random() < 0.5) { x = (Math.random() - 0.5) * w; y = Math.random() * h * 0.95; }
-      else if (r < h) { x = -w / 2; y = r; } else if (r < 2 * h) { x = w / 2; y = r - h; } else if (r < 2 * h + w) { x = -w / 2 + (r - 2 * h); y = h; } else { x = -w / 2 + (r - 2 * h - w); y = 0.01; }
-      p.ember = Math.random() < 0.08;
-      p.x = x + (Math.random() - 0.5) * 0.05; p.y = y; p.z = 0.03 + Math.random() * 0.05;
-      p.vx = (Math.random() - 0.5) * (p.ember ? 0.5 : 0.12); p.vy = p.ember ? 0.4 + Math.random() * 0.6 : 0.35 + Math.random() * 0.55; p.vz = Math.random() * (p.ember ? 0.4 : 0.1);
-      p.max = p.life = p.ember ? 1.2 + Math.random() * 1.2 : 0.35 + Math.random() * 0.45;
-      p.s = p.ember ? 0.014 + Math.random() * 0.012 : 0.07 + Math.random() * 0.1;
+    const { w, h } = this, R = Math.random;
+    while (n-- > 0) {
+      const per = 2 * h + w; let r = R() * per, x, y; if (R() < 0.42) { x = (R() - 0.5) * w; y = R() * R() * h; } else if (r < h) { x = -w / 2; y = r; } else if (r < 2 * h) { x = w / 2; y = r - h; } else { x = -w / 2 + (r - 2 * h); y = h; }
+      const q = R(); if (q < 0.1) this.cz.dodaj({ x, y, z: 0.06, vx: (R() - 0.5) * 0.7, vy: 0.4 + R() * 0.9, vz: 0.1 + R() * 0.6, life: 1.2 + R() * 1.8, s: 0.014 + R() * 0.014, typ: 1, r: 1.6, g: 0.75, b: 0.22, unos: 0.05, miota: 2.4 });
+      else if (q < 0.17) this.cz.dodaj({ x: (R() - 0.5) * w, y: h * (0.85 + R() * 0.2), z: 0.05, vx: (R() - 0.5) * 0.2, vy: 0.45 + R() * 0.3, vz: 0.12 + R() * 0.25, life: 1.6 + R() * 1.2, s: 0.3, typ: 2, r: 0.035, g: 0.03, b: 0.03, a: 0.34, unos: 0.05, opor: 0.5, wzrost: 2 });
+      else this.cz.dodaj({ x: x + (R() - 0.5) * 0.06, y: Math.max(0.0, y - 0.1), z: 0.05 + R() * 0.05, vx: (R() - 0.5) * 0.1, vy: 0.3 + R() * 0.45, vz: R() * 0.07, life: 0.4 + R() * 0.5, s: 0.18 + R() * 0.24, typ: 0, unos: 1.1 });
     }
   }
 
   update(dt, scale) {
     this.time += dt;
-    this.uni.time.value = this.time;
-    this.pointsUni.scale.value = scale;
+    this.uni.time.value = this.time % 200;
     const f = this.fire;
-    if (f > 0.01) { this.acc += dt * 760 * f; const n = Math.floor(this.acc); this.acc -= n; this.spawn(n); }
-    const fl = 0.75 + 0.25 * Math.sin(this.time * 17) * Math.sin(this.time * 6.1 + 1.3);
-    this.light.intensity = 4.2 * f * fl;
-    let i = 0;
-    for (const p of this.parts) {
-      if (p.life <= 0) continue;
-      p.life -= dt;
-      if (p.life <= 0) continue;
-      p.vy += dt * (p.ember ? 0.1 : 0.9); p.vx += (Math.random() - 0.5) * dt * 0.8;
-      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      const t = 1 - p.life / p.max;
-      const k = i * 3, c = i * 4;
-      this.pos[k] = p.x; this.pos[k + 1] = p.y; this.pos[k + 2] = p.z;
-      if (p.ember) { this.col[c] = 1; this.col[c + 1] = 0.55; this.col[c + 2] = 0.15; this.col[c + 3] = (1 - t) * 1.4; this.size[i] = p.s; }
-      else {
-        // biało-żółty → pomarańcz → czerwień → zgaśnięcie
-        const r = 1, g = t < 0.25 ? 0.85 - t * 1.6 : Math.max(0.12, 0.45 - (t - 0.25) * 0.5), b = t < 0.2 ? 0.45 - t * 2 : 0.04;
-        this.col[c] = r; this.col[c + 1] = g; this.col[c + 2] = b; this.col[c + 3] = Math.sin(Math.PI * Math.min(1, t * 1.1)) * 0.9;
-        this.size[i] = p.s * (0.6 + Math.sin(Math.PI * t) * 0.9);
-      }
-      i++;
-    }
-    const g = this.points.geometry;
-    g.setDrawRange(0, i);
-    g.attributes.position.needsUpdate = g.attributes.col.needsUpdate = g.attributes.size.needsUpdate = true;
-    this.group.visible = f > 0.001 || this.k > 0.001 || i > 0;
+    this.pek += ((f > 0.02 ? 1 : 0) - this.pek) * Math.min(1, dt * (f > 0.02 ? 0.42 : 0.35)); if (this.pek < 0.004 && f <= 0) this.pek = 0; this.uni.pek.value = this.pek;
+    if (f > 0.01) { this.acc += dt * 190 * f; const n = Math.floor(this.acc); this.acc -= n; this.spawn(Math.min(n, 30)); }
+    this.mig += (0.72 + Math.random() * 0.56 - this.mig) * Math.min(1, dt * 13);
+    this.light.intensity = 1.5 * f * this.mig; this.snop.intensity = 26 * f * this.mig; this.snop.shadow.autoUpdate = f > 0.02;
+    this.cz.update(dt, scale);
+    // światła zostają w scenie na stałe (zmiana ich liczby wymaga przebudowy materiałów i przycina obraz)
+    const v = f > 0.001 || this.k > 0.001 || this.pek > 0.001; for (const m of [this.mask, this.rim, this.sheet, this.frame]) if (m) m.visible = v;
   }
 }

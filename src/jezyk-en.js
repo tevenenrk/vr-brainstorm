@@ -197,7 +197,7 @@ window.JEZYK_EN = {
   "— tryb/program,": "— mode/program,",
   "— cofnij,": "— undo,",
   "Kostucha MR": "Grim Reaper MR",
-  "Tryb Mixed Reality na zeskanowany pokój. Gogle odczytują skan (podłoga, ściany, meble, drzwi). Najpierw słychać kroki za drzwiami, potem drzwi się uchylają, a kostucha powoli idzie do Ciebie, omijając meble…": "A Mixed Reality mode for a scanned room. The headset reads the scan (floor, walls, furniture, doors). First you hear footsteps behind the door, then the door opens a little and the grim reaper slowly walks up to you, going around the furniture…",
+  "Tryb Mixed Reality na zeskanowany pokój. Gogle odczytują skan (podłoga, ściany, meble, drzwi). Najpierw słychać kroki za drzwiami, potem drzwi stają w ogniu, a kostucha powoli idzie do Ciebie, omijając meble…": "A Mixed Reality mode for a scanned room. The headset reads the scan (floor, walls, furniture, doors). First you hear footsteps behind the door, then the door bursts into flames and the grim reaper slowly walks up to you, going around the furniture…",
   "Na Quest: zrób wcześniej skan pokoju (Ustawienia → Przestrzeń fizyczna → Ustawienia przestrzeni) i zaznacz w nim drzwi. Przy wejściu zezwól stronie na dostęp do danych przestrzeni. Najlepiej w słuchawkach.": "On Quest: scan your room beforehand (Settings → Physical space → Space setup) and mark the door in it. When you enter, allow the page to access spatial data. Best with headphones.",
   "VR (pokój zastępczy)": "VR (stand-in room)",
   "Na komputerze": "On a computer",

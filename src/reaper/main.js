@@ -7,11 +7,14 @@ import { FirePortal, K_FULL } from './fire.js';
 import { Afterlife, T_LIGHT } from './afterlife.js';
 import { Judgement } from './judgement.js';
 import { ReaperAudio } from './audio.js';
-import { rozgrzej } from '../usprawnienia.js';
+import { Pokoj, drzwiTex } from './pokoj.js';
+import { odbicia } from './kosa.js';
+import { Czastki, uszum, ADD } from './szum.js';
+import '../usprawnienia.js';
 
 const STOP = 1.85;          // odległość, z której kostucha tnie
 const WALK_V = 0.5;         // m/s — powolny krok
-const STEP_LEN = 0.62;
+const STEP_LEN = 0.5;
 const BEHIND = 6.2;         // skąd słychać pierwsze kroki (za drzwiami)
 const ease = (t) => t * t * (3 - 2 * t);
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
@@ -56,7 +59,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
-renderer.shadowMap.enabled = false;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.getElementById('app').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const BG = new THREE.Color(0x07080a);
@@ -69,20 +72,22 @@ key.position.set(1, 3, 2);
 scene.add(hemi, key);
 
 const reaper = new Reaper();
-scene.add(reaper.root);
-const faceLight = new THREE.PointLight(0xbfc8ff, 1.2, 3.2, 1.6);
-faceLight.position.set(0, 2.2, 0.9);
-reaper.root.add(faceLight);
+scene.add(reaper.root, reaper.dym.points, reaper.smuga.mesh);
+const faceLight = new THREE.PointLight(0xbfc8ff, 1.2, 2.4, 1.6);
+faceLight.position.set(0, 1.95, 0.9);
+scene.add(faceLight);
 reaper.root.visible = false;
+// chłodna noc z jednej strony, żar z drugiej — odbija się w ostrzu i okuciach
+{ const env = odbicia(renderer, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#8fa0c4'); g.addColorStop(0.45, '#39435a'); g.addColorStop(0.55, '#15171e'); g.addColorStop(1, '#08080a'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (const [x, r, k] of [[60, 34, '#ffffff'], [150, 16, '#cfe0ff'], [205, 40, '#ff7a28']]) { const q = c.createRadialGradient(x, 46, 0, x, 46, r); q.addColorStop(0, k); q.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = q; c.fillRect(0, 0, w, h); } }); for (const m of reaper.metale) m.envMap = env; }
 const audio = new ReaperAudio(camera, scene);
 const fireP = new FirePortal();
 const afterlife = new Afterlife(scene, camera);
-const judge = new Judgement(scene, camera);
+const judge = new Judgement(scene, camera, renderer);
 let modelState = 'ładowanie';
 loadModel('./assets/reaper/reaper.glb').then((g) => {
   reaper.useModel(g);
   reaper.root.traverse((o) => { if (o.material) reaperMats.add(o.material); });
-  reaperStencil = null; modelState = 'ok'; rozgrzej(renderer, scene, camera);
+  reaperStencil = null; modelState = 'ok'; rozgrzewka();
 }).catch((e) => { console.warn('Model kostuchy niedostępny', e); modelState = 'błąd'; });
 
 // zaciemnienie pokoju (rysowane jako pierwsze, przyciemnia obraz z kamer) i czerń po cięciu
@@ -101,22 +106,29 @@ document.getElementById('hud').appendChild(panel.canvas);
 const S1 = { stencilWrite: true, stencilRef: 1, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp };
 const furnMat = new THREE.MeshLambertMaterial({ color: 0x3a3430 });
 const wallMat = new THREE.MeshLambertMaterial({ color: 0x4a4744, side: THREE.DoubleSide, ...S1, stencilFunc: THREE.NotEqualStencilFunc });
-const doorClosedMat = new THREE.MeshLambertMaterial({ color: 0x5a3c26, ...S1, stencilFunc: THREE.NotEqualStencilFunc });
-const floorMat = new THREE.MeshLambertMaterial({ color: 0x2c2a28 });
+const doorClosedMat = new THREE.MeshLambertMaterial({ map: drzwiTex(), ...S1, stencilFunc: THREE.NotEqualStencilFunc });
 const trimMat = new THREE.MeshLambertMaterial({ color: 0x3a2818 });
+// MR: cień kostuchy i łuna ognia na prawdziwej podłodze
+const cienMat = new THREE.ShadowMaterial({ opacity: 0.55, depthWrite: false });
+const lunaMat = new THREE.ShaderMaterial({ ...ADD, uniforms: uszum({ f: { value: 0 }, t: { value: 0 } }), vertexShader: 'varying vec2 v; void main(){ v = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform sampler2D szum; uniform float f, t; varying vec2 v; void main(){ float r = length(v * vec2(1.0, 0.72)), n = texture2D(szum, vec2(v.x * 0.12, v.y * 0.1 - t * 0.21)).r; gl_FragColor = vec4(vec3(1.0, 0.32, 0.07) * f * 0.42 * exp(-r * 1.25) * smoothstep(2.6, 1.6, r) * (0.55 + 0.9 * n), 0.0); }' });
+// korytarz za drzwiami: osmalone kamienne bloki, żarzące się spoiny, czerń w głębi
 const tunnelMat = new THREE.ShaderMaterial({
-  side: THREE.BackSide, ...S1, stencilFunc: THREE.EqualStencilFunc, uniforms: { fire: { value: 0 } },
-  vertexShader: 'varying vec3 vL; void main(){ vL = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform float fire; varying vec3 vL;
+  side: THREE.BackSide, ...S1, stencilFunc: THREE.EqualStencilFunc, uniforms: uszum({ fire: { value: 0 }, t: { value: 0 } }),
+  vertexShader: 'varying vec3 vL, vN; void main(){ vL = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D szum; uniform float fire, t; varying vec3 vL, vN;
     void main(){
-      float d = clamp(-vL.z / 5.0, 0.0, 1.0);
-      float fl = (1.0 - smoothstep(0.0, 0.3, vL.y)) * 0.6;
-      vec3 c = vec3(0.05, 0.045, 0.05) * (1.0 + fl);
-      c = mix(c, vec3(0.0), pow(d, 0.55));
-      c += vec3(0.42, 0.08, 0.02) * exp(vL.z * 1.1) * fire;
-      gl_FragColor = vec4(c, 1.0);
+      vec2 p = abs(vN.y) > 0.5 ? vL.xz : abs(vN.x) > 0.5 ? vec2(vL.z, vL.y) : vL.xy;
+      vec2 b = p * vec2(1.6, 2.6); float rz = floor(b.y); b.x += mod(rz, 2.0) * 0.5; vec2 c = fract(b) - 0.5; float id = fract(sin(dot(vec2(floor(b.x), rz), vec2(12.9, 78.2))) * 43758.5);
+      float n = texture2D(szum, p * 0.45).r, z = texture2D(szum, p * 1.3).a, br = max(abs(c.x) - 0.02, abs(c.y) + 0.0) + (n - 0.5) * 0.1, sp = smoothstep(0.42, 0.5, br);
+      float d = clamp(-vL.z / 5.5, 0.0, 1.0), mig = 0.8 + 0.2 * texture2D(szum, vec2(t * 0.45, 0.2)).r * 2.0 - 0.2;
+      vec3 k = vec3(0.10, 0.082, 0.075) * (0.45 + 0.7 * id * 0.6 + n * 0.7) * (0.7 + 0.6 * z) * (1.0 - 0.8 * sp);
+      vec3 col = k * (vec3(1.9, 0.62, 0.2) * exp(vL.z * 0.62) * 5.0 * fire * mig + vec3(0.10, 0.12, 0.17)) * pow(1.0 - d, 1.3);
+      float zy = smoothstep(0.55, 0.95, texture2D(szum, p * 0.22 + vec2(0.0, t * 0.012)).b) * (0.6 + 0.4 * sin(t * 1.7 + n * 12.0));
+      col += vec3(1.0, 0.24, 0.03) * sp * zy * 0.9 * fire * (1.0 - d * 0.8);
+      gl_FragColor = vec4(col, 1.0);
     }`,
 });
+const pokoj = new Pokoj(scene, { ...S1, stencilFunc: THREE.NotEqualStencilFunc });
 // materiały kostuchy: za progiem widać ją tylko przez otwór drzwi
 const reaperMats = new Set();
 reaper.root.traverse((o) => { if (o.material) reaperMats.add(o.material); });
@@ -124,7 +136,7 @@ let reaperStencil = null;
 function setReaperStencil(on) {
   if (reaperStencil === on) return;
   reaperStencil = on;
-  for (const m of reaperMats) { Object.assign(m, S1); m.stencilWrite = on; m.stencilFunc = THREE.EqualStencilFunc; m.needsUpdate = true; }
+  for (const m of reaperMats) { Object.assign(m, S1); m.stencilWrite = on; m.stencilFunc = THREE.EqualStencilFunc; }
 }
 
 const roomGroup = new THREE.Group(), doorGroup = new THREE.Group(), debugGroup = new THREE.Group();
@@ -135,8 +147,7 @@ pathLine.renderOrder = 50; pathLine.frustumCulled = false;
 scene.add(pathLine);
 
 // mgła wypływająca z drzwi
-const fogTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'); const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(cv); return t; })();
-const fog = Array.from({ length: 48 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fogTex, color: 0x9aa0a8, transparent: true, opacity: 0, depthWrite: false })); s.visible = false; scene.add(s); return { s, life: 0, max: 1, v: new THREE.Vector3() }; });
+const fog = new Czastki(90, 11); scene.add(fog.points);
 
 // ---------- stan ----------
 const state = { phase: 'setup', t: 0, xr: false, ar: false, scan: false, picking: false, top: false, darkness: 0, flicker: 0, voice: '', msg: '' };
@@ -144,6 +155,7 @@ let room = null, nav = null, door = null, doorSource = 'auto', manualDoor = null
 const user = new THREE.Vector3(0, 1.65, 0);     // pozycja głowy gracza (świat)
 const look = { yaw: 0, pitch: 0 };
 const rp = { pos: new THREE.Vector3(), yaw: 0, path: null, wp: 1, replan: 0, stepAcc: 0, openA: 0, swingFired: false, voiced: false, voiceAt: 0 };
+const smA = new THREE.Vector3(), smB = new THREE.Vector3();
 let swingAt = 3.5, cutDone = false, endShown = false, lastSig = '', scanTimer = 0, items = [];
 let portalK = 0, fireK = 0, closeT = -1, glared = false;
 
@@ -168,12 +180,12 @@ function buildRoom(newItems) {
   for (const oc of room.occluders) {
     const m = new THREE.Mesh(geoFromTris(oc.tris), oc.kind === 'wall' ? wallMat : furnMat);
     m.renderOrder = oc.kind === 'wall' ? -2 : -4; m.userData.kind = oc.kind;
-    roomGroup.add(m);
+    m.visible = state.ar; roomGroup.add(m);
   }
   if (room.floorPoly && room.floorPoly.length >= 3) {
     const sh = new THREE.Shape(room.floorPoly.map(([x, z]) => new THREE.Vector2(x, -z)));
-    const fm = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2).translate(0, room.floorY - 0.002, 0), floorMat);
-    fm.userData.kind = 'floor'; roomGroup.add(fm);
+    const fm = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2).translate(0, room.floorY + 0.006, 0), cienMat);
+    fm.receiveShadow = true; fm.renderOrder = 1; fm.userData.kind = 'floor'; roomGroup.add(fm);
   }
   // podgląd skanu
   const line = (pts, color) => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, depthTest: false })); l.renderOrder = 40; debugGroup.add(l); };
@@ -192,7 +204,7 @@ function chooseDoor() {
   } else { door = room.fallbackDoor(user, fwd()); doorSource = room.walls.length ? 'wall' : 'portal'; }
   buildDoor();
 }
-let closedDoor = null;
+let closedDoor = null; const galkaMat = new THREE.MeshPhongMaterial({ color: 0x9a7434, specular: 0xffe0a0, shininess: 60, ...S1, stencilFunc: THREE.NotEqualStencilFunc });
 function buildDoor() {
   clearGroup(doorGroup);
   const { c, n, w, h } = door;
@@ -207,7 +219,9 @@ function buildDoor() {
   closedDoor.renderOrder = -2; closedDoor.userData.kind = 'visual';
   const trim = new THREE.Group(); trim.userData.kind = 'visual';
   for (const [x, y, sx, sy] of [[-w / 2 - 0.04, h / 2, 0.08, h + 0.08], [w / 2 + 0.04, h / 2, 0.08, h + 0.08], [0, h + 0.04, w + 0.16, 0.08]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, 0.05), trimMat); b.position.set(x, y, 0.02); trim.add(b); }
-  g.add(fireP.group, tunnel, closedDoor, trim);
+  const galka = new THREE.Mesh(new THREE.SphereGeometry(0.028, 16, 12).scale(1, 1, 0.75).translate(w / 2 - 0.075, h * 0.47, 0.06), galkaMat); galka.renderOrder = -2; galka.userData.kind = 'visual';
+  const luna = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.4).rotateX(-Math.PI / 2).translate(0, 0.012, 1.7), lunaMat); luna.renderOrder = 3; luna.userData.kind = 'luna';
+  g.add(fireP.group, tunnel, closedDoor, trim, galka, luna);
   // podgląd skanu: drzwi
   const r = [[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h], [-w / 2, 0]].map(([x, y]) => new THREE.Vector3(x, y, 0.02));
   const dl = new THREE.Line(new THREE.BufferGeometry().setFromPoints(r), new THREE.LineBasicMaterial({ color: 0xff3a3a, depthTest: false }));
@@ -218,14 +232,15 @@ function buildDoor() {
 function setPortal(k, f) {
   portalK = k; fireK = f;
   fireP.set(k, f);
-  tunnelMat.uniforms.fire.value = f;
+  tunnelMat.uniforms.fire.value = f; lunaMat.uniforms.f.value = f;
 }
 // AR: okludery niewidoczne (tylko głębia), wnętrze pokoju to obraz z kamer
 function applyMode() {
   const vis = !state.ar;
-  for (const m of [furnMat, wallMat]) { m.colorWrite = vis; m.needsUpdate = true; }
-  roomGroup.traverse((o) => { if (o.userData.kind === 'floor') o.visible = vis; });
-  doorGroup.traverse((o) => { if (o.userData.kind === 'visual') o.visible = vis; if (o.userData.kind === 'debug') o.visible = state.scan; });
+  for (const m of [furnMat, wallMat]) m.colorWrite = false;
+  for (const o of roomGroup.children) o.visible = !vis;      // bez MR rysuje się umeblowany pokój, a bryły ze skanu służą tylko do wskazywania drzwi
+  pokoj.g.visible = vis;
+  doorGroup.traverse((o) => { if (o.userData.kind === 'visual') o.visible = vis; if (o.userData.kind === 'debug') o.visible = state.scan; if (o.userData.kind === 'luna') o.visible = !vis; });
   debugGroup.visible = state.scan;
   pathLine.visible = state.scan;
   scene.background = state.ar ? null : BG;
@@ -234,11 +249,25 @@ function applyMode() {
 // ---------- sekwencja ----------
 function resetVisuals() {
   black.visible = false; endShown = false; cutDone = false; closeT = -1; glared = false;
-  afterlife.stop(); judge.stop(); rp.judgeMode = null; if (camera.far !== 60) { camera.far = 60; camera.updateProjectionMatrix(); } roomGroup.visible = doorGroup.visible = true;
+  afterlife.stop(); judge.stop(); rp.judgeMode = null; if (camera.far !== 60) { camera.far = 60; camera.updateProjectionMatrix(); } roomGroup.visible = doorGroup.visible = pokoj.s.visible = true; pokoj.g.visible = !state.ar;
   hemi.intensity = 0.9; key.intensity = 1.4; faceLight.intensity = 1.2;
-  for (const f of fog) { f.life = 0; f.s.visible = false; }
+  fog.czysc(); reaper.dym.czysc(); reaper.smuga.ukryj(); Object.assign(reaper, { dymi: 0, gniew: 0, wskaz: 0, przechylC: 0, zgarb: 0 }); reaper.zar.value = 0;
   reaper.pose = { ...POSES.carry }; reaper.twist = 0; reaper.head.rotation.set(0, 0, 0);
   setPortal(0, 0);
+}
+// Pierwsze narysowanie każdego materiału potrafi na chwilę zatrzymać obraz, więc wszystkie sceny rysują się raz zaraz po wczytaniu (gracz tego nie widzi).
+function rozgrzewka() {
+  if (state.phase !== 'setup') return;
+  // w goglach (gdy model doczytał się dopiero po wejściu) rysujemy do małego obrazka poza ekranem
+  const wXR = renderer.xr.isPresenting, stary = renderer.getRenderTarget(), pan = panel.mesh.visible, xrOn = renderer.xr.enabled; let rt = null;
+  if (wXR) { rt = new THREE.WebGLRenderTarget(64, 64, { stencilBuffer: true }); rt.isXRRenderTarget = true; rt.texture.colorSpace = renderer.outputColorSpace; renderer.xr.enabled = false; renderer.setRenderTarget(rt); }
+  const kul = []; scene.traverse((o) => { if (o.frustumCulled) { kul.push(o); o.frustumCulled = false; } }); const rysuj = () => renderer.render(scene, camera);
+  try {
+    reaper.root.visible = true; setReaperStencil(false); setPortal(0.6, 1); fireP.pek = 0.5; fireP.update(0.05, 800); spawnFog(1, 2); fog.update(0.05, 800); reaper.dymi = 1; reaper.updateSzata(0.1, 800); reaper.smuga.mesh.visible = true; rysuj();
+    roomGroup.visible = doorGroup.visible = pokoj.g.visible = pokoj.s.visible = false; afterlife.group.visible = true; rysuj(); afterlife.group.visible = false; judge.pokazWszystko(true); rysuj(); judge.pokazWszystko(false);
+  } catch (e) { console.warn('rozgrzewka', e.message); }
+  for (const o of kul) o.frustumCulled = true; reaper.root.visible = false; fireP.pek = 0; fireP.cz.czysc(); resetVisuals(); rysuj();
+  if (wXR) { renderer.xr.enabled = xrOn; renderer.setRenderTarget(stary); rt.dispose(); } panel.mesh.visible = pan;
 }
 function startSequence() {
   audio.resume();
@@ -277,7 +306,7 @@ function walkTo(tx, tz, dt, v = WALK_V) {
   const s = Math.min(d, v * dt * Math.max(0.25, Math.cos(Math.min(1.5, Math.abs(dy)))));
   rp.pos.x += (dx / d) * s; rp.pos.z += (dz / d) * s;
   rp.stepAcc += s;
-  if (rp.stepAcc >= STEP_LEN) { rp.stepAcc -= STEP_LEN; audio.step(new THREE.Vector3(rp.pos.x, room.floorY + 0.05, rp.pos.z), 1); }
+  if (rp.stepAcc >= STEP_LEN) { rp.stepAcc -= STEP_LEN; audio.step(smA.set(rp.pos.x, room.floorY + 0.05, rp.pos.z), 1); if ((rp.krok = (rp.krok || 0) + 1) % 3 === 0) audio.szur(smA, 1); }
   reaper.walk += (s / STEP_LEN) * Math.PI;
   return d - s;
 }
@@ -286,28 +315,9 @@ function faceUser(dt, rate = 2) {
   const dy = Math.atan2(Math.sin(want - rp.yaw), Math.cos(want - rp.yaw));
   rp.yaw += Math.max(-rate * dt, Math.min(rate * dt, dy));
 }
+let fogAcc = 0;
 function spawnFog(dt, rate) {
-  let n = rate * dt + (Math.random() < (rate * dt) % 1 ? 1 : 0);
-  for (const f of fog) {
-    if (n < 1) break;
-    if (f.life > 0) continue;
-    n--;
-    f.life = f.max = 5 + Math.random() * 4;
-    f.s.position.copy(door.c).addScaledVector(door.u, (Math.random() - 0.5) * door.w * 0.9).addScaledVector(door.n, 0.08); f.s.position.y += 0.05 + Math.random() * 0.3;
-    f.v.copy(door.n).multiplyScalar(0.08 + Math.random() * 0.14).addScaledVector(door.u, (Math.random() - 0.5) * 0.12); f.v.y = 0.01;
-    f.s.visible = true;
-  }
-}
-function updateFog(dt) {
-  for (const f of fog) {
-    if (f.life <= 0) continue;
-    f.life -= dt;
-    if (f.life <= 0) { f.s.visible = false; continue; }
-    const k = 1 - f.life / f.max;
-    f.s.position.addScaledVector(f.v, dt); f.v.multiplyScalar(1 - dt * 0.15);
-    f.s.scale.setScalar(0.35 + k * 1.3);
-    f.s.material.opacity = 0.2 * Math.min(1, k * 5) * Math.min(1, (f.life / f.max) * 2);
-  }
+  fogAcc += rate * dt; while (fogAcc >= 1) { fogAcc--; const a = (Math.random() - 0.5) * door.w * 0.9, v = 0.1 + Math.random() * 0.24, b = (Math.random() - 0.5) * 0.16; fog.dodaj({ x: door.c.x + door.u.x * a + door.n.x * 0.1, y: door.c.y + 0.06 + Math.random() * 0.2, z: door.c.z + door.u.z * a + door.n.z * 0.1, vx: door.n.x * v + door.u.x * b, vy: 0.005, vz: door.n.z * v + door.u.z * b, life: 5 + Math.random() * 4, s: 0.55, typ: 2, r: 0.30, g: 0.27, b: 0.27, a: 0.2, unos: 0.002, opor: 0.12, wzrost: 2.6, miota: 0.06 }); }
 }
 
 function update(dt) {
@@ -352,14 +362,14 @@ function update(dt) {
     targetDark = 0.72; audio.droneLevel = 0.9;
     faceUser(dt, 2.2);
     if (dUser > STOP + 0.25) { moving = true; const k = (dUser - STOP) / dUser; walkTo(rp.pos.x + (user.x - rp.pos.x) * k, rp.pos.z + (user.z - rp.pos.z) * k, dt, 0.45); faceUser(dt, 2.2); }
-    reaper.pose = lerpPose(POSES.carry, POSES.windup, ease(clamp01(state.t / 1.7)));
-    reaper.twist = -0.25 * ease(clamp01(state.t / 1.7));
+    // staje, przechyla głowę i wskazuje gracza kościstym palcem, dopiero potem bierze zamach
+    { const z = ease(clamp01((state.t - 1.75) / 1.5)), dr = z > 0.9 ? Math.sin(state.t * 31) * 0.006 : 0; reaper.pose = lerpPose(POSES.carry, POSES.windup, z); reaper.pose.py += dr; reaper.twist = -0.42 * z; reaper.wskaz = ease(clamp01(state.t / 0.9)) * (1 - ease(clamp01((state.t - 1.7) / 0.7))); reaper.przechylC = state.t < 1.9 ? 0.3 : -0.08; reaper.gniew = clamp01(state.t / 1.5); reaper.zgarb = 0.1 * z; }
     if (!rp.voiced && state.t > 0.35) {
       rp.voiced = true;
       state.voice = audio.voice(reaper.root.localToWorld(new THREE.Vector3(0, 1.8, 0.1)));
       swingAt = state.t + (state.voice === 'file' ? 3.15 : 2.6);
     }
-    if (rp.voiced && state.t >= swingAt) { setPhase('swing'); audio.whoosh(reaper.root.localToWorld(new THREE.Vector3(-0.6, 1.8, 0.4))); }
+    if (rp.voiced && state.t >= swingAt) { setPhase('swing'); audio.szur(smB.copy(rp.pos), 0.8); audio.whoosh(reaper.root.localToWorld(new THREE.Vector3(-0.6, 1.8, 0.4))); }
   } else if (ph === 'swing') {
     targetDark = 0.75;
     faceUser(dt, 3);
@@ -367,7 +377,7 @@ function update(dt) {
     const neck = THREE.MathUtils.clamp(user.y - room.floorY - 0.2, 0.9, 1.85);
     const yaw = -2.3 + 3.6 * k * k;
     reaper.pose = { px: THREE.MathUtils.lerp(POSES.windup.px, SWING.px, a), py: THREE.MathUtils.lerp(POSES.windup.py, neck, a), pz: THREE.MathUtils.lerp(POSES.windup.pz, SWING.pz, a), pitch: THREE.MathUtils.lerp(POSES.windup.pitch, Math.PI / 2, a), yaw, lh: 1 };
-    reaper.twist = THREE.MathUtils.clamp(yaw * 0.25, -0.5, 0.35);
+    reaper.twist = THREE.MathUtils.clamp(yaw * 0.25, -0.5, 0.45); reaper.smuga.dodaj(reaper.root.localToWorld(reaper.scytheLocal(0.25, 1.3, 0, smA)), reaper.root.localToWorld(reaper.scytheLocal(1.0, 1.08, 0, smB)));
     // cięcie: ostrze przechodzi przez szyję gracza
     const mid = reaper.root.localToWorld(reaper.scytheLocal(0.5, 1.27, 0, new THREE.Vector3()));
     if (!cutDone && (Math.hypot(mid.x - user.x, mid.z - user.z) < 0.35 || yaw >= 0.25)) cut();
@@ -375,7 +385,7 @@ function update(dt) {
     if (state.t > T_LIGHT) {
       // po ciemności: tunel i światło
       const f = fwd(); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
-      black.visible = false; roomGroup.visible = doorGroup.visible = false;
+      black.visible = false; roomGroup.visible = doorGroup.visible = pokoj.g.visible = pokoj.s.visible = false;
       afterlife.start(user, Math.atan2(-f.x, -f.z));
       setPhase('light');
     }
@@ -400,6 +410,8 @@ function update(dt) {
       if (r.mode === 'heaven') audio.glare();
       if (r.mode === 'hell') audio.ignite(user.clone());
       rp.judgeMode = r.mode;
+      // w piekle kostucha stoi na skale i patrzy
+      if (r.mode === 'hell') { const v = judge.root.localToWorld(new THREE.Vector3(0.6, 0, -6.4)); rp.pos.copy(v); rp.yaw = Math.atan2(user.x - v.x, user.z - v.z); reaper.root.visible = true; reaper.pose = { ...POSES.carry }; Object.assign(reaper, { twist: 0, wskaz: 0, zgarb: 0, przechylC: 0.2, gniew: 0.6 }); reaper._ost = null; }
     }
   }
   // portal gaśnie, gdy kostucha jest już w pokoju
@@ -418,25 +430,41 @@ function update(dt) {
   }
   // kostucha: pozycja, widoczność przez próg
   reaper.root.position.set(rp.pos.x, room ? room.floorY : 0, rp.pos.z);
-  reaper.root.rotation.y = rp.yaw;
-  if (door && reaper.root.visible) {
+  reaper.root.rotation.y = rp.yaw; faceLight.position.set(rp.pos.x + Math.sin(rp.yaw) * 0.9, reaper.root.position.y + 1.95, rp.pos.z + Math.cos(rp.yaw) * 0.9); if (!reaper.root.visible) faceLight.intensity = 0;
+  if (ph === 'judge') { setReaperStencil(false); faceLight.intensity = reaper.root.visible ? 6 : 0; reaper.dymi = 0; reaper.cien.visible = false; if (reaper.root.visible) { const c = judge.t % 14; reaper.wskaz = ease(clamp01((c - 6) / 1.5)) * (1 - ease(clamp01((c - 10.5) / 1.5))); } }
+  else if (door && reaper.root.visible) {
     const depth = -(rp.pos.clone().sub(door.c).dot(door.n));        // >0 = za drzwiami
     setReaperStencil(depth > -0.35);
     const lightK = clamp01(1 - (depth - 0.3) / 3.5);
-    hemi.intensity = 0.9 * (0.15 + 0.85 * lightK); key.intensity = 1.4 * lightK; faceLight.intensity = 1.2 * (0.25 + 0.75 * lightK);
+    const sa = state.ar ? 1 : 0.55; hemi.intensity = 0.9 * sa * (0.15 + 0.85 * lightK); key.intensity = 1.4 * sa * lightK; faceLight.intensity = 1.2 * (depth > 0 ? 0.12 * lightK : clamp01(0.12 - depth)); reaper.dymi = depth < -0.5 ? 1 : 0; reaper.cien.visible = depth < -0.2;
+    if (depth > -0.15 && depth < 0.4 && fireK > 0.3) reaper.zar.value = 1;      // przeszła przez ogień: brzegi szaty się żarzą
   }
   reaper.lookAt = ph === 'steps' || ph === 'wait' ? null : user;
   reaper.viewer = user;
   reaper.update(dt, moving, WALK_V);
-  updateFog(dt);
+  fog.update(dt, pointScale()); reaper.updateSzata(dt, pointScale());
   fireP.update(dt, pointScale());
+  tunnelMat.uniforms.t.value = lunaMat.uniforms.t.value = fireP.time % 300;
+  if (!pokoj.g.visible) pokoj.update(dt, 0, 0, 0); else {
+    const mruga = ph === 'wait' ? (Math.sin(state.t * 17) * Math.sin(state.t * 5.1) > 0.55 ? 0.35 : 0.85) : ph === 'steps' ? (Math.sin(state.t * 23) * Math.sin(state.t * 3.7) > 0.1 ? 0.12 : 0.5) : 0, sam = ph === 'setup' ? 1 : mruga, wc = ['ignite', 'emerge', 'walk', 'raise', 'swing'].includes(ph);
+    if (pokoj.update(dt, sam, ph === 'raise' || ph === 'swing' || (ph === 'walk' && dUser < 2.6) ? 0 : ph === 'walk' ? 0.75 : 1, wc ? clamp01(ph === 'ignite' ? state.t / 3 : 1) : 0)) audio.grzmot?.();
+    if (!reaper.root.visible) { hemi.intensity = 0.42; key.intensity = 0.3; }
+  }
   // tętno i ciemność
   audio.bpm = ph === 'walk' ? 64 + 80 * clamp01(1 - (dUser - STOP) / 3.5) * (dUser < 5 ? 1 : 0) : ph === 'raise' || ph === 'swing' ? 150 : ph === 'ignite' || ph === 'emerge' ? 72 : 0;
+  // tło dźwiękowe sceny
+  { const p = pokoj.g.visible ? 1 : 0, jm = ph === 'judge' ? judge.mode : '', w0 = ph === 'light' || ph === 'judge'; audio.w(w0 ? 'hala' : 'pokoj', w0 ? 0.5 : 0.3);
+    audio.wiatrLevel = p ? (ph === 'raise' || ph === 'swing' ? 0.2 : 0.45) : ph === 'black' ? 0.25 : ph === 'light' ? 0.4 : jm === 'heaven' ? 0.3 : jm === 'choose' ? 0.25 : 0;
+    audio.szeptLevel = ph === 'raise' ? 0.35 : ph === 'light' ? 0.75 * clamp01(state.t / 5) * clamp01((17 - state.t) / 3) : jm === 'hell' ? 0.35 : 0;
+    audio.chorLevel = jm === 'heaven' ? 1 : ph === 'light' ? clamp01((state.t - 10) / 8) * 0.8 : jm === 'choose' ? 0.28 : 0; audio.piekloLevel = jm === 'hell' ? 1 : jm === 'choose' ? 0.3 : 0;
+    if (p) audio.tykSrc.position.set(0.2, 1.95, -3.55); audio.tykLevel = p && (ph === 'setup' || ph === 'wait' || ph === 'steps') ? 1 : 0;
+    if ((ph === 'walk' || ph === 'emerge' || ph === 'steps') && reaper.root.visible) { audio.oddT -= dt; if (audio.oddT <= 0) { audio.oddT = 4.4 + Math.random() * 1.8; audio.oddech(smA.set(rp.pos.x, room.floorY + 1.75, rp.pos.z), ph === 'steps' ? 0.5 : 1); } }
+    if (jm === 'hell') { audio.oddT -= dt; if (audio.oddT <= 0) { audio.oddT = 4 + Math.random() * 6; if (Math.random() < 0.6) audio.lancuch(0.3); else audio.grzmot(); } } }
   audio.update(dt);
   state.flicker = Math.max(0, state.flicker - dt);
   if (ph === 'setup' || ph === 'black' || ph === 'light' || ph === 'judge') targetDark = 0;
   state.darkness += (targetDark - state.darkness) * Math.min(1, dt * 1.2);
-  darkMat.opacity = Math.min(0.92, state.darkness + (state.flicker > 0 ? 0.3 : 0));
+  darkMat.opacity = Math.min(0.92, state.darkness + (state.flicker > 0 ? 0.3 : 0)); dark.visible = state.ar;
 }
 function pointScale() {
   if (renderer.xr.isPresenting) { const c0 = renderer.xr.getCamera().cameras[0]; if (c0) return (c0.viewport.w * c0.projectionMatrix.elements[5]) / 2; }
@@ -449,7 +477,7 @@ function cut() {
   black.visible = true;
   reaper.root.visible = false;
   setPortal(0, 0);
-  for (const f of fog) { f.life = 0; f.s.visible = false; }
+  fog.czysc(); reaper.dym.czysc(); reaper.smuga.ukryj(); reaper.dymi = 0;
   for (const o of ctrls) { pulse(o, 1, 220); }
   setPhase('black');
 }
@@ -671,4 +699,4 @@ renderer.setAnimationLoop((time, xrFrame) => {
   frame(dt, xrFrame);
   renderer.render(scene, camera);
 });
-window.__reaper = { judge, afterlife, fireP, get modelState() { return modelState; }, state, rp, reaper, user, look, startSequence, abort, action, frame, update, buildRoom, simulatedItems, camera, renderer, scene, THREE, get room() { return room; }, get nav() { return nav; }, get door() { return door; }, audio };
+window.__reaper = { ctrls, panel, rozgrzewka, pokoj, audio, judge, afterlife, fireP, get modelState() { return modelState; }, state, rp, reaper, user, look, startSequence, abort, action, frame, update, buildRoom, simulatedItems, camera, renderer, scene, THREE, get room() { return room; }, get nav() { return nav; }, get door() { return door; }, audio };

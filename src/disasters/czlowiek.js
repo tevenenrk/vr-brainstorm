@@ -31,7 +31,7 @@ export class Czlowiek {
   get nazwa() { return this.plan.k === null ? '' : DISASTERS[this.plan.k].name; }
 
   // ---------- planowanie na makiecie ----------
-  zacznij() { if (this.krok) return; this.krok = 'wybor'; this.plan.p = null; this.menu(true); this.ctx.msg('Wybierz katastrofę — jeszcze się nie zacznie', '#9fe8b0'); }
+  zacznij() { if (this.krok) return; if (this.scenariusze().length) this.odbuduj(); this.krok = 'wybor'; this.faza = 'spokoj'; this.plan.p = null; this.menu(true); this.ctx.msg('Wybierz katastrofę — jeszcze się nie zacznie', '#9fe8b0'); }
   wybierz(k) {
     const wGrze = this.gracz !== null, d = DISASTERS[k]; this.plan.k = k; this.menu(false);
     if (d.target) { this.krok = 'cel'; this.ctx.msg(`${d.name}: ${d.hint}`, '#ffd08a'); this.tabKl = ''; } else { this.plan.p = null; this.krok = wGrze ? 'gra' : 'miejsce'; }
