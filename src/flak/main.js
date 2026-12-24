@@ -226,7 +226,9 @@ function updateBoxVis(burstT) {
   const corners = [[box.min.x, box.min.z], [box.max.x, box.min.z], [box.max.x, box.max.z], [box.min.x, box.max.z]];
   const pts = [];
   for (const [x, z] of corners) pts.push(new THREE.Vector3(x, box.min.y, z), new THREE.Vector3(x, terrain.surfaceAt(x, z), z));
-  stems.geometry.setFromPoints(pts); stems.computeLineDistances();
+  stems.geometry.setFromPoints(pts);
+  const ld = stems.geometry.attributes.lineDistance;      // computeLineDistances za każdym razem tworzyłoby nowy bufor na karcie
+  if (!ld) stems.computeLineDistances(); else { for (let i = 0; i < pts.length; i += 2) { ld.array[i] = 0; ld.array[i + 1] = pts[i].distanceTo(pts[i + 1]); } ld.needsUpdate = true; }
   shadowBox.position.set(c.x, terrain.surfaceAt(c.x, c.z) + 3, c.z); shadowBox.scale.set(sz.x, 1, sz.z);
   label.mesh.position.set(c.x, box.max.y + 45, c.z);
   label.mesh.quaternion.copy(camera.getWorldQuaternion(new THREE.Quaternion())).premultiply(mapGroup.getWorldQuaternion(new THREE.Quaternion()).invert());

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { walkable, los, navTarget, heightAt, inCommand, randomDeckPoint, BUTTON, BREACH, POD } from './interior.js';
+import { walkable, los, navTarget, heightAt, inCommand, randomDeckPoint, BUTTON, BREACH } from './interior.js';
 import { makeSaber, setBlade, BLADE_LEN, segSeg2 } from './saber.js';
 
 // Żołnierze na pokładach krążowników (układ wnętrza danego krążownika: podłoga y = 0, przód −Z).

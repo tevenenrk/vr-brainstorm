@@ -252,7 +252,6 @@ export function sourcePositions(clip, t) {
   });
   return P.map((p) => V((p.x - s.x0) * s.scale, p.y * s.scale + (clip.liftY || 0), (p.z - s.z0) * s.scale));
 }
-export function sourceBones(clip) { const s = clip.src; return s ? s.joints.map((j) => j.parent) : null; }
 
 // ---------- pozycje stawów (symulacje, mocap z kamer) → obroty ----------
 // frames: [{ staw: Vector3 }] w dowolnej skali; upAxis 'y' albo 'z'.

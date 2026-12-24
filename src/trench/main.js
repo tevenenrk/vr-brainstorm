@@ -3,7 +3,7 @@ import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFa
 import { CanvasPanel } from '../hud.js';
 import { TrenchMap, zwolnij, FLOOR, DUG_FLOOR } from './world.js';
 import { BeachMap, Lodz, MIEJSCA, TORY } from './plaza.js';
-import { Troops, MAG, KIT, TRACER_V } from './soldiers.js';
+import { Troops, MAG, TRACER_V } from './soldiers.js';
 import { Smoke } from './smoke.js';
 import { GUNS, POUCH_CAP, AMMO_NAME, rifleMesh, sniperMesh, launcherMesh, pistolMesh, knifeMesh, magMesh, grenadeMesh, ruchBroni, zDaleka, Luski, Items, Minigun, Fx } from './gear.js';
 import { TrenchAudio } from './audio.js';

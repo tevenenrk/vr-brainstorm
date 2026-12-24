@@ -449,7 +449,6 @@ export class Battery {
     if (this.onBurst) this.onBurst(B);
   }
 
-  readyCount() { return this.guns.filter((g) => g.reload <= 0).length; }
 
   // salwa z gotowych dział
   fire(spec) {

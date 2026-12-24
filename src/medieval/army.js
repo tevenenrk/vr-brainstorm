@@ -138,15 +138,20 @@ export class Army {
     return sq;
   }
 
-  makeBanner(sq) {
-    const g = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * K, 0.06 * K, 4.2 * K, 5).translate(0, 2.1 * K, 0), new THREE.MeshLambertMaterial({ color: 0x4a3a28 }));
+  obrazChoragwi(sq) {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
     const c = cv.getContext('2d');
     c.fillStyle = SIDES[sq.side].css; c.fillRect(0, 0, 64, 64);
     c.fillStyle = '#fff'; c.font = 'bold 44px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(window.Jezyk?.jezyk === 'en' ? { sword: 'S', spear: 'P', bow: 'A', cav: 'C', cat: 'T' }[sq.type] : TYPES[sq.type].letter, 32, 48);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4 * K, 1.1 * K).translate(0.7 * K, 3.6 * K, 0), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
+    return new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false });
+  }
+
+  makeBanner(sq) {
+    const g = new THREE.Group();
+    // kształty wspólne, obrazek jeden na stronę i rodzaj wojska — nowa bitwa nie dokłada niczego do pamięci
+    const W = (this._chor ??= { pg: new THREE.CylinderGeometry(0.06 * K, 0.06 * K, 4.2 * K, 5).translate(0, 2.1 * K, 0), pm: new THREE.MeshLambertMaterial({ color: 0x4a3a28 }), fg: new THREE.PlaneGeometry(1.4 * K, 1.1 * K).translate(0.7 * K, 3.6 * K, 0), m: {} });
+    const mat = (W.m[sq.side + sq.type] ??= this.obrazChoragwi(sq)), pole = new THREE.Mesh(W.pg, W.pm), flag = new THREE.Mesh(W.fg, mat);
     g.add(pole, flag);
     g.userData.flag = flag; g.userData.squad = sq;
     flag.userData.squad = sq; pole.userData.squad = sq;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wyrzuc } from '../usprawnienia.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Miasto z budynków złożonych z segmentów (jedno piętro × 4 m × 4 m).
@@ -168,7 +169,7 @@ export class City {
     this.flush();
   }
   reset() {
-    this.group.remove(this.frameMesh, this.panelMesh, this.rubbleMesh);
+    for (const m of [this.frameMesh, this.panelMesh, this.rubbleMesh]) if (m) wyrzuc(m);
     this.frameMesh.geometry.dispose(); this.panelMesh.geometry.dispose(); this.rubbleMesh.geometry.dispose();
     this.build();
   }

@@ -9,7 +9,6 @@ import { Judgement } from './judgement.js';
 import { ReaperAudio } from './audio.js';
 import { rozgrzej } from '../usprawnienia.js';
 
-const params = new URLSearchParams(location.search);
 const STOP = 1.85;          // odległość, z której kostucha tnie
 const WALK_V = 0.5;         // m/s — powolny krok
 const STEP_LEN = 0.62;

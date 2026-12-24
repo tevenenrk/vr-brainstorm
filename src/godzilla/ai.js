@@ -9,7 +9,6 @@ import { CW, CH, HALF, WATER_Z } from './city.js';
 // albo walka z przeciwnikiem (this.foe: gracz, robot, bohater) — podejście, wiele ciosów, garda, uniki, szarża, oddech.
 // Ruchy opisuje biblioteka ruchy.js, a ciało (kroki, ciężar, oddech, ogon) dokłada kaiju.js.
 const V = () => new THREE.Vector3();
-const Y = new THREE.Vector3(0, 1, 0);
 const EYE = 1.6;
 
 export class KaijuAI {
@@ -117,7 +116,6 @@ export class KaijuAI {
   atak(n, cel, sd = Math.random() < 0.5 ? -1 : 1) { const d = RUCHY[n]; this.guard = 0; const a = this.r.zacznij(n, sd, { cel: cel ? cel.clone() : null, dmg: d.dmg * rnd(0.85, 1.15), yaw0: this.yaw }); if (d.czym === 'ogon') this.tailT = rnd(6, 11); this.k.kopie = d.czym === 'stopa' ? sd : 0; return a; }
   gest(n, sd) { const a = this.r.zacznij(n, sd); if (n === 'tupie') this.k.kopie = a.sd; return a; }
   startBreath(aim, dur) { this.breath = { t: 0, charge: 1.15, dur, aim, sweep: rnd(-1, 1), aimPt: aim() }; if (this.onCharge) this.onCharge(this); }
-  startSpin() { this.atak('ogon', null); }
   zaryczy(n = Math.random() < 0.55 ? 'ryk' : this.dziki && Math.random() < 0.5 ? 'bijePiers' : 'rykNiski') { this.gest(n); this.roarT = rnd(16, 27); }
 
   update(dtReal) {

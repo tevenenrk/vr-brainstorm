@@ -48,3 +48,10 @@ export function sklej(grupa) {
   }
   return grupa;
 }
+
+// Usuwa obiekt ze sceny i zwalnia jego kształty z pamięci karty (samo scene.remove ich nie zwalnia).
+// Kształt używany jeszcze gdzie indziej three.js wczyta sobie ponownie.
+export function wyrzuc(o) {
+  o.removeFromParent();
+  o.traverse((m) => { m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); });
+}

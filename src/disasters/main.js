@@ -108,7 +108,6 @@ let armed = null;          // indeks wybranej katastrofy
 let timeScale = 1, paused = false;
 let shakeAmp = 0, flashLight = 0, darkTarget = 0, dark = 0;
 let flash = { text: '', until: 0, color: '#ffe9a0' };
-let sredni = 1 / 72;
 let clockT = 0, aim = null, menuHover = false, hazardT = 0, bedT = 0;
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
 

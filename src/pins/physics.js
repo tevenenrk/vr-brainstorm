@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { wyrzuc } from '../usprawnienia.js';
 
 // Prosta fizyka brył sztywnych na powierzchni z pinów (impulsy sekwencyjne).
 const G = 9.81;
 const _v = new THREE.Vector3(), _r = new THREE.Vector3(), _n = new THREE.Vector3(), _t = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
-const _m3 = new THREE.Matrix3(), _q = new THREE.Quaternion();
+const _q = new THREE.Quaternion();
 
 export const SHAPES = {
   box: { name: 'Prostopadłościan', dims: [0.06, 0.025, 0.03], color: 0xe8743b },
@@ -149,13 +150,9 @@ export class Physics {
   }
 
   add(body) { this.bodies.push(body); this.parent.add(body.mesh); return body; }
-  remove(body) { this.parent.remove(body.mesh); this.bodies.splice(this.bodies.indexOf(body), 1); }
+  remove(body) { wyrzuc(body.mesh); this.bodies.splice(this.bodies.indexOf(body), 1); }
   clear() { for (const b of [...this.bodies]) this.remove(b); }
 
-  worldInvI(b, out) {
-    // R * diag(invI) * R^T zastosowane do wektora — liczymy w miejscu
-    return out;
-  }
 
   applyInvI(b, v, out) {
     _q.copy(b.quat).invert();

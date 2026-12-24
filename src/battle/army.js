@@ -4,7 +4,8 @@ import { makeGunModel } from '../artillery.js';
 import { MAP_W } from '../config.js';
 import { ustawRuch } from '../modele.js';
 
-const G = 9.81;
+let FLAGA = null;      // chorągiewki dział: wspólny kształt i kolory
+
 export const SIDES = [
   { name: 'Niebiescy', color: new THREE.Color(0.26, 0.42, 0.9), css: '#6f9cff', dir: -1, baseZ: 1650 },
   { name: 'Czerwoni', color: new THREE.Color(0.85, 0.24, 0.17), css: '#ff7a64', dir: 1, baseZ: -1650 },
@@ -72,9 +73,10 @@ export class Battle {
     const u = { side, type, x: Math.max(-MAP_W / 2 + 10, Math.min(MAP_W / 2 - 10, x)), z, yaw: side === 0 ? Math.PI : 0, hp: st.hp, state: 'move', t: 0, cd: rnd(1, st.reload[1]), look: Math.random() * 0.4, target: null, lane: x, wob: Math.random() * 100, phase: Math.random() * 10, fall: new THREE.Vector3(1, 0, 0) };
     if (type === 'gun') {
       u.model = makeGunModel();
-      const flag = new THREE.Mesh(new THREE.BoxGeometry(5, 3.5, 0.4), new THREE.MeshBasicMaterial({ color: SIDES[side].color }));
+      FLAGA ??= { g: new THREE.BoxGeometry(5, 3.5, 0.4), m: SIDES.map((s) => new THREE.MeshBasicMaterial({ color: s.color })), pg: new THREE.CylinderGeometry(0.3, 0.3, 14, 4), pm: new THREE.MeshLambertMaterial({ color: 0x333333 }) };
+      const flag = new THREE.Mesh(FLAGA.g, FLAGA.m[side]);
       flag.position.set(-8, 14, 8);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 14, 4), new THREE.MeshLambertMaterial({ color: 0x333333 }));
+      const pole = new THREE.Mesh(FLAGA.pg, FLAGA.pm);
       pole.position.set(-10.5, 7, 8);
       u.model.root.add(flag, pole);
       u.model.root.position.set(u.x, this.terrain.surfaceAt(u.x, u.z) - 0.3, u.z);

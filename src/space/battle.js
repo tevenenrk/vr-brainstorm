@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wyrzuc } from '../usprawnienia.js';
 import { cruiserA, cruiserB, turretGeo, fighterAGeo, fighterBGeo, FIGHTER, HULL_MAT } from './models.js';
 import { buildInterior, HG, SPOTS, PARK_Y, BREACH, POD } from './interior.js';
 import { buildPod } from './pods.js';
@@ -159,7 +160,7 @@ export class Battle {
   }
   reset(nCruisers = this.nCruisers) {
     this.nCruisers = nCruisers;
-    for (const c of this.cruisers) { this.scene.remove(c.g); for (const p of c.pieces || []) this.scene.remove(p.m); }
+    for (const c of this.cruisers) { wyrzuc(c.g); for (const p of c.pieces || []) wyrzuc(p.m); }
     for (const p of this.pods) p.g.removeFromParent();
     this.emit('reset');
     this.pods = []; this.hidden = false;
@@ -809,8 +810,8 @@ export class Battle {
     }
     for (const p of c.pieces) { p.m.position.addScaledVector(p.v, dt); p.m.quaternion.premultiply(_q.setFromAxisAngle(_v.copy(p.w).normalize(), p.w.length() * dt)); if (Math.random() < dt * 1.5) { const q = p.m.position.clone().add(V().randomDirection().multiplyScalar(80)); this.fx.explosion(q, rnd(8, 20)); } }
     if (c.dying > 32) {
-      for (const p of c.pieces) this.scene.remove(p.m);
-      this.scene.remove(c.g); this.cruisers.splice(this.cruisers.indexOf(c), 1);
+      for (const p of c.pieces) wyrzuc(p.m);
+      wyrzuc(c.g); this.cruisers.splice(this.cruisers.indexOf(c), 1);
       for (const p of this.pods) if (p.docked && p.to === c) { p.alive = false; p.g.removeFromParent(); }
       this.pods = this.pods.filter((p) => p.alive);
       this.emit('removed', c);

@@ -3,6 +3,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HULL_MAT } from './models.js';
 import { POD } from './interior.js';
 
+// kształty wspólne dla wszystkich łodzi (kolejne łodzie nie zajmują dodatkowej pamięci)
+const GEO = {
+  lampy: new THREE.BoxGeometry(0.25, 0.06, 9).translate(0, 3.1, -5), drzwi: new THREE.PlaneGeometry(3.9, 3.15).translate(0, 1.575, -9.9), lampka: new THREE.BoxGeometry(1.2, 0.12, 0.04).translate(0, 2.6, -9.86),
+  dziob: new THREE.CircleGeometry(2.32, 14).rotateY(Math.PI).translate(0, 1.6, -10.1), plomien: new THREE.ConeGeometry(1.5, 7, 12, 1, true).rotateX(Math.PI / 2).translate(0, 1.6, 8),
+};
+
 // Łódź desantowa („kleszcz”): pancerny walec z odnóżami, które wgryzają się w burtę krążownika.
 // Układ łodzi: początek w środku podłogi przy tylnej ścianie kabiny, przód (drzwi) w stronę −Z.
 // Kabina: x ±1.95, y 0..3.15, z −10..0 — po wbiciu pokrywa się z „kabiną k” w siatce pokładu.
@@ -107,14 +113,14 @@ export function buildPod(side, player = false) {
   const crew = new THREE.Mesh((player ? cache[key] : cache[side]).crew, new THREE.MeshBasicMaterial({ vertexColors: true })); g.add(crew);
   // lampy: pasy pod sufitem (bursztyn w locie, zielone przy otwarciu drzwi)
   const lamp = new THREE.MeshBasicMaterial({ color: L.lamp, toneMapped: false });
-  const lamps = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.06, 9).translate(0, 3.1, -5), lamp); g.add(lamps);
+  const lamps = new THREE.Mesh(GEO.lampy, lamp); g.add(lamps);
   // drzwi (zamknięte w czasie lotu)
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 3.15).translate(0, 1.575, -9.9), new THREE.MeshBasicMaterial({ color: side ? 0x3a3e46 : 0x6a7078 }));
-  const dl = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.04).translate(0, 2.6, -9.86), lamp); door.add(dl); g.add(door);
+  const door = new THREE.Mesh(GEO.drzwi, new THREE.MeshBasicMaterial({ color: side ? 0x3a3e46 : 0x6a7078 }));
+  const dl = new THREE.Mesh(GEO.lampka, lamp); door.add(dl); g.add(door);
   // pancerna pokrywa dziobu od zewnątrz (znika razem z drzwiami po wbiciu)
-  door.add(new THREE.Mesh(new THREE.CircleGeometry(2.32, 14).rotateY(Math.PI).translate(0, 1.6, -10.1), new THREE.MeshLambertMaterial({ color: side ? 0x3a3e46 : 0x8a9098 })));
+  door.add(new THREE.Mesh(GEO.dziob, new THREE.MeshLambertMaterial({ color: side ? 0x3a3e46 : 0x8a9098 })));
   // płomień silnika
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(1.5, 7, 12, 1, true).rotateX(Math.PI / 2).translate(0, 1.6, 8), new THREE.MeshBasicMaterial({ color: L.glow, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const flame = new THREE.Mesh(GEO.plomien, new THREE.MeshBasicMaterial({ color: L.glow, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   g.add(flame);
   return { g, crew, door, lamp, flame, base: new THREE.Color(L.lamp) };
 }
