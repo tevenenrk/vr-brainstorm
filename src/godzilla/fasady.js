@@ -8,8 +8,9 @@ import { uszum } from '../reaper/szum.js';
 const T = 256;
 function mulberry32(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-export function atlasFasad() {
-  const cv = document.createElement('canvas'); cv.width = T * 4; cv.height = T * 8;
+// kol: atlas Kołobrzegu, 8 × 8 kafli (32 rodzaje): więcej fasad, parterów i dachów (kafle 16–31 opisane niżej)
+export function atlasFasad(kol = false) {
+  const cv = document.createElement('canvas'); cv.width = T * (kol ? 8 : 4); cv.height = T * 8;
   const c = cv.getContext('2d'), R = mulberry32(3);
   let x0 = 0, y0 = 0, dmg = false;
   const F = (kol, x, y, w, h) => { c.fillStyle = kol; c.fillRect(x0 + x, y0 + y, w, h); };
@@ -60,28 +61,59 @@ export function atlasFasad() {
     () => { F('#1c1e20', 0, 0, T, T); F('#33363a', 0, 60, T, 60); F('#b03a2a', 30, 108, 60, 26); F('#c8ccd0', 140, 106, 70, 28); F('#a8a69e', 0, 0, T, 34); F('#b4b2aa', 0, 150, T, 106); noise(200, ['#a5a39b', '#bcbab2'], 3); F('#a8a69e', 0, 0, 16, T); F('#8a8880', 0, 236, T, 20); zacieki(6, 0.12); if (dmg) { crack(7, 4); noise(100, ['#5a5852'], 7); } },
     () => { F('#dcd8cd', 0, 0, T, T); okno(12, 40, 232, 204, { rama: '#e8e6de', r: 6, dz: 4, fir: false }); F('#4a7c94', 0, 0, T, 26); F('rgba(255,255,255,0.8)', 60, 8, 136, 9); if (dmg) { crack(6); noise(80, ['#5a5852'], 6); } },
   ];
+  if (kol) dodatkoweKafle({ RYS, F, noise, crack, ubytek, zacieki, okno, cegly, R, c, x: () => x0, y: () => y0, dmg: () => dmg });
   RYS.forEach((f, i) => { for (let k = 0; k < 2; k++) { x0 = ((i >> 3) * 2 + k) * T; y0 = (i & 7) * T; dmg = k === 1; c.save(); c.beginPath(); c.rect(x0, y0, T, T); c.clip(); f(); c.restore(); } });
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return tex;
 }
 
+// Kołobrzeg. Piętra: 16 apartamenty grafitowe, 17 klinkier, 18 loggie z drewnianymi żaluzjami, 24 kamienica z łukami, 25 mur pruski, 28 blok po ociepleniu, 19 ściana szczytowa.
+// Partery: 8 restauracja z czerwoną markizą, 20 smażalnia, 21 pamiątki, 22 wejście do apartamentów, 23 mieszkalny, 29 wejście do bloku, 30 recepcja, 31 kawiarnia. Dachy: 12 żwir, 26 papa, 27 taras z desek.
+function dodatkoweKafle({ RYS, F, noise, crack, ubytek, zacieki, okno, cegly, R, c, x, y, dmg }) {
+  const psuj = (pod = '#8f8b82') => { if (dmg()) { ubytek(4, pod); crack(6); noise(80, ['#5a5852', '#4a443c'], 6); } };
+  const napis = (t, px, kol, X = 128, Y = 47) => { c.save(); c.fillStyle = kol; c.font = `bold ${px}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x() + X, y() + Y, 226); c.restore(); };
+  const tynk = (a, b, d) => { F(a, 0, 0, T, T); noise(320, [b, d], 3); }, gzyms = (k = '#c9c5ba') => { F(k, 0, 242, T, 14); F('rgba(0,0,0,0.2)', 0, 238, T, 4); };
+  const witryna = (tlo, a, b, rama, drzwiZ, szyld, tekst, kolT, px) => { tynk(tlo, a, b); if (drzwiZ) { okno(76, 84, 166, 150, { rama, r: 6, dz: 3, fir: false }); okno(14, 84, 46, 168, { rama, r: 6, dz: 1, fir: false }); } else { okno(14, 84, 166, 150, { rama, r: 6, dz: 3, fir: false }); okno(196, 84, 46, 168, { rama, r: 6, dz: 1, fir: false }); } F('rgba(0,0,0,0.3)', 6, 68, T - 12, 5); F(szyld, 6, 26, T - 12, 42); napis(tekst, px, kolT); };
+  RYS[4] = () => { F('#f3f0e8', 0, 0, T, T); noise(260, ['#ebe7dd', '#faf7f0'], 3); zacieki(5, 0.08); F('#6d7a84', 14, 30, T - 28, 200); F('rgba(0,0,0,0.3)', 14, 30, T - 28, 14); okno(24, 50, 98, 172, { rama: '#fbfaf6', dz: 2 }); okno(134, 50, 98, 172, { rama: '#fbfaf6', dz: 2 }); F('#dcd8cd', 0, 236, T, 20); F('rgba(0,0,0,0.16)', 0, 232, T, 4); F('#e2ded3', 124, 0, 8, T); psuj(); };
+  RYS[5] = () => { tynk('#f6f2e8', '#eeeadf', '#fcf9f2'); for (let i = 150; i < 206; i += 9) F(['#b07f52', '#9c7048', '#bd8a5c'][(R() * 3) | 0], i, 22, 8, 206); okno(16, 34, 126, 194, { rama: '#4a4e52', r: 6, dz: 3 }); okno(214, 60, 30, 110, { rama: '#4a4e52', r: 4, dz: 1 }); gzyms('#d8d4c9'); psuj('#a08a78'); };
+  RYS[8] = () => { witryna('#e9e1d0', '#ded6c4', '#f1eadb', '#3a2c22', false, '#7e2a24', 'RESTAURACJA', '#f6ead0', 27); F('#f3d9a0', 20, 92, 154, 10); psuj('#8f5a44'); };
+  RYS[12] = () => { F('#b9b5aa', 0, 0, T, T); noise(1700, ['#aaa69a', '#c8c4ba', '#9d998e', '#d0ccc2'], 3); if (dmg()) { crack(8, 4); noise(160, ['#4a4844', '#5a5852'], 7); } };
+  RYS[14] = () => { F('#1c1e20', 0, 0, T, T); F('#2c2f33', 0, 44, T, 70); F('#b03a2a', 30, 100, 60, 34); F('#7e96a4', 38, 92, 40, 14); F('#c8ccd0', 140, 100, 74, 34); F('#8fa2ae', 150, 92, 46, 14); F('#c6c3ba', 0, 0, T, 34); F('#d2cfc6', 0, 146, T, 110); for (let i = 0; i < T; i += 16) F('rgba(0,0,0,0.14)', i, 150, 4, 80); noise(200, ['#bdbab1', '#d9d6ce'], 3); F('#c6c3ba', 0, 0, 16, T); F('#a5a299', 0, 236, T, 20); zacieki(6, 0.12); psuj('#5a5852'); };
+  RYS[16] = () => { tynk('#fbfaf6', '#f1efe9', '#ffffff'); F('#4c5258', 0, 0, 92, 242); noise(60, ['#4c5258'], 1); okno(14, 26, 64, 206, { rama: '#e9e8e4', r: 5, dz: 1 }); okno(112, 48, 128, 130, { rama: '#4c5258', r: 6, dz: 2 }); F('#cfd8dc', 8, 150, 78, 82); F('rgba(255,255,255,0.35)', 8, 150, 78, 6); gzyms('#dedcd5'); psuj('#a8a49c'); };
+  RYS[17] = () => { cegly(['#c08a62', '#b57e58', '#c99670', '#ad7650'], '#cdb99d', 32, 10.67); okno(30, 44, 74, 150, { rama: '#f7f5ee', r: 8, dz: 2 }); okno(152, 44, 74, 150, { rama: '#f7f5ee', r: 8, dz: 2 }); F('#f1ede2', 0, 236, T, 20); F('rgba(0,0,0,0.2)', 0, 232, T, 4); if (dmg()) { crack(7); noise(120, ['#5a4a3a', '#7a6a58'], 5); } };
+  RYS[18] = () => { tynk('#efe9db', '#e6dfd0', '#f7f2e6'); F('#39404a', 10, 24, 236, 212); okno(22, 38, 134, 192, { rama: '#e8e2d4', r: 5, dz: 2 }); for (let i = 168; i < 240; i += 9) F(['#b98a58', '#a87a4a', '#c49664'][(R() * 3) | 0], i, 30, 6, 202); gzyms('#d6cfbf'); psuj('#a08a78'); };
+  RYS[19] = () => { tynk('#efeadf', '#e6e1d5', '#f6f2e8'); zacieki(7, 0.09); okno(108, 74, 40, 96, { rama: '#f8f5ee', r: 6, dz: 1 }); gzyms('#dcd7cb'); psuj('#a08a78'); };
+  RYS[20] = () => { witryna('#dfeaf0', '#d3e0e8', '#eaf2f6', '#f4f2ea', true, '#2c5a38', 'SMAŻALNIA RYB', '#ffffff', 26); for (let i = 6; i < T - 8; i += 24) F('#c0553f', i, 232, 12, 18); psuj('#8f9aa0'); };
+  RYS[21] = () => { witryna('#f2ead6', '#e9e0ca', '#f8f2e2', '#efe9da', false, '#e0a52c', 'PAMIĄTKI', '#5a2f10', 32); for (let k = 0; k < 14; k++) F(['#d0503a', '#3a7ab0', '#e8c040', '#5aa060', '#f0f0e8'][(R() * 5) | 0], 22 + R() * 140, 160 + R() * 60, 12, 14); psuj('#8f5a44'); };
+  RYS[22] = () => { tynk('#ece6d8', '#e2dbcc', '#f4efe3'); F('#8c6444', 58, 20, 140, 230); okno(74, 70, 108, 178, { rama: '#33383d', r: 6, dz: 2, fir: false }); F('#33383d', 48, 44, 160, 12); F('rgba(0,0,0,0.35)', 48, 56, 160, 6); F('#fff2c4', 118, 30, 20, 8); F('#4a4a46', 14, 206, 30, 40); F('#4f7a3a', 10, 160, 38, 50); F('#4a4a46', 212, 206, 30, 40); F('#4f7a3a', 208, 160, 38, 50); psuj('#a08a78'); };
+  RYS[23] = () => { tynk('#efe9db', '#e5decf', '#f6f1e6'); okno(26, 62, 86, 112, { rama: '#f8f5ec', r: 8 }); okno(146, 62, 86, 112, { rama: '#f8f5ec', r: 8 }); F('#a89f8e', 0, 214, T, 42); psuj('#8f5a44'); };
+  RYS[24] = () => { F('#f1ecdf', 0, 0, T, T); noise(300, ['#e8e2d3', '#f8f4e9'], 3); for (const i of [36, 154]) { okno(i, 66, 66, 118, { rama: '#ffffff', r: 9 }); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x() + i + 33, y() + 60, 42, Math.PI, 0); c.fill(); F('#e2dccb', i + 6, 40, 54, 14); F('#ffffff', i - 14, 188, 94, 9); } F('#ffffff', 0, 236, T, 8); F('#ddd6c6', 0, 244, T, 12); F('rgba(0,0,0,0.18)', 0, 20, T, 4); F('#ffffff', 0, 8, T, 12); if (dmg()) { ubytek(6, '#8f4f3a'); crack(6); } };
+  RYS[25] = () => { tynk('#f7f1e0', '#efe8d4', '#fdf8ea'); const b = '#4a3222'; for (const i of [0, 118, T - 16]) F(b, i, 0, 18, T); for (const j of [0, 196, T - 16]) F(b, 0, j, T, 16); c.strokeStyle = b; c.lineWidth = 13; for (const [a, d, e, f] of [[20, 212, 116, 250], [252, 212, 138, 250]]) { c.beginPath(); c.moveTo(x() + a, y() + d); c.lineTo(x() + e, y() + f); c.stroke(); } okno(38, 58, 60, 100, { rama: '#6a4a34', r: 7 }); okno(158, 58, 60, 100, { rama: '#6a4a34', r: 7 }); if (dmg()) { ubytek(5, '#8f5a44'); crack(6); } };
+  RYS[26] = () => { F('#76736d', 0, 0, T, T); noise(1200, ['#6c6963', '#817e78', '#625f5a'], 2); for (let k = 0; k < 4; k++) F('rgba(40,40,38,0.4)', 0, 32 + k * 64, T, 2); zacieki(4, 0.15); if (dmg()) { crack(8, 4); noise(160, ['#2a2826', '#3a3834'], 7); } };
+  RYS[27] = () => { for (let j = 0; j < T; j += 16) { F(['#a57f58', '#98744f', '#b18a62'][(R() * 3) | 0], 0, j, T, 15); F('#5e4632', 0, j + 15, T, 1); } noise(160, ['#8c6a48', '#bb956c'], 3); if (dmg()) { crack(8, 4); noise(120, ['#3a2c20', '#4a3a2c'], 7); } };
+  RYS[28] = () => { tynk('#f5f3ec', '#ecebe3', '#fbfaf5'); F('#e2a24a', 0, 0, 34, 242); F('#f0c987', 34, 0, 10, 242); okno(62, 66, 78, 104, { rama: '#ffffff', dz: 2 }); okno(166, 66, 72, 104, { rama: '#ffffff', dz: 2 }); gzyms('#dddbd2'); zacieki(4, 0.07); psuj('#8a8880'); };
+  RYS[29] = () => { tynk('#d9d5ca', '#cfcbbf', '#e2ded4'); okno(26, 84, 74, 80, { rama: '#ffffff', r: 6 }); okno(150, 66, 72, 184, { rama: '#7a3a2a', r: 8, dz: 2, fir: false }); F('#8b8880', 134, 40, 106, 14); F('rgba(0,0,0,0.3)', 134, 54, 106, 6); F('#a39f94', 0, 214, 128, 42); psuj('#7a766c'); };
+  RYS[30] = () => { tynk('#ece8de', '#e4e0d5', '#f4f0e7'); okno(12, 66, 232, 184, { rama: '#f2f0ea', r: 6, dz: 5, fir: false }); F('rgba(255,226,160,0.28)', 14, 70, 228, 60); F('#7a2f3a', 0, 18, T, 36); napis('RECEPCJA', 26, '#ffffff', 128, 37); psuj('#5a5852'); };
+  RYS[31] = () => { witryna('#d9c6a6', '#cfbb99', '#e2d1b4', '#5a3a26', true, '#4a2f20', 'KAWIARNIA · LODY', '#f7e6c4', 24); F('rgba(255,214,140,0.25)', 80, 88, 160, 60); psuj('#8f5a44'); };
+}
+
 // wybór kafla z atlasu, brud w skali budynku i odbicie nieba w szybach (szyby poznajemy po niebieskawym kolorze)
-export function szyby(mat) {
+export function szyby(mat, kol = false) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uszum({}));
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aTile; varying vec3 vSw;')
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv = vMapUv * vec2(0.25, 0.125) + aTile;')
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 aTile; varying vec3 vSw;${kol ? ' attribute float aLos; varying float vLos;' : ''}`)
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = vMapUv * vec2(${kol ? '0.125' : '0.25'}, 0.125) + aTile;${kol ? ' vLos = aLos;' : ''}`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSw = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform sampler2D szum; varying vec3 vSw; float szk;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform sampler2D szum; varying vec3 vSw; float szk;' + (kol ? ' varying float vLos;' : ''))
       .replace('#include <map_fragment>', `#include <map_fragment>
-        szk = smoothstep(0.03, 0.09, diffuseColor.b - diffuseColor.r) * step(diffuseColor.r, 0.3);
-        diffuseColor.rgb *= 0.86 + 0.28 * texture2D(szum, vSw.xy * vec2(0.021, 0.013) + vSw.z * 0.017).r;`)
+        szk = smoothstep(0.03, 0.09, diffuseColor.b - diffuseColor.r) * step(diffuseColor.r, 0.3)${kol ? ' * step(0.0, vLos)' : ''};
+        diffuseColor.rgb *= 0.86 + 0.28 * texture2D(szum, vSw.xy * vec2(0.021, 0.013) + vSw.z * 0.017).r;${kol ? ' { float w = fract(vLos * 7.31 + step(0.5, fract(vMapUv.x * 8.0)) * 0.37); diffuseColor.rgb = mix(diffuseColor.rgb, w < 0.3 ? vec3(0.42, 0.40, 0.35) : w < 0.42 ? vec3(0.40, 0.27, 0.12) : diffuseColor.rgb * (0.6 + w), szk * 0.62); }' : ''}`)
       .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition), rf = inverseTransformDirection(reflect(-vd, normal), viewMatrix); float fr = pow(1.0 - clamp(dot(vd, normal), 0.0, 1.0), 3.0);
           vec3 nb = mix(vec3(0.5, 0.56, 0.6), vec3(0.2, 0.36, 0.62), clamp(rf.y * 1.6, 0.0, 1.0)); nb = mix(nb, vec3(0.92), smoothstep(0.42, 0.62, texture2D(szum, rf.xz / (abs(rf.y) + 0.35) * 0.09).r) * 0.55);
           outgoingLight = mix(outgoingLight, nb, szk * (0.2 + 0.62 * fr)); }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'szyby-godzilla'; return mat;
+  mat.customProgramCacheKey = () => (kol ? 'szyby-kolobrzeg' : 'szyby-godzilla'); return mat;
 }
 
 // kawałek spadzistego dachu nad jednym polem 4 × 4 m; h: wysokość na krawędzi, w środku i na drugiej krawędzi (oś z)

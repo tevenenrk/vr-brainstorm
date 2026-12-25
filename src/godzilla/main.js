@@ -56,9 +56,9 @@ camera.rotation.order = 'YXZ';
 const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2800, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: uChmur({ top: { value: new THREE.Color(0x3f74b4) }, bot: { value: FOG }, slo: { value: new THREE.Vector3(-300, 500, 200).normalize() } }),
-  vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w * 0.999999; }',
   fragmentShader: `${CHMURY} uniform vec3 top, bot, slo; varying vec3 vP; void main(){ vec3 d = normalize(vP); gl_FragColor = vec4(chmury(mix(bot, top, smoothstep(0.0, 0.5, d.y)), d, slo, 0.52, vec3(0.95, 0.94, 0.92), vec3(0.4, 0.46, 0.55)), 1.0);\n#include <colorspace_fragment>\n}` }));
-sky.frustumCulled = false; sky.renderOrder = -2; scene.add(sky);
+sky.frustumCulled = false; sky.renderOrder = 6; scene.add(sky);   // niebo na końcu brył: liczone tylko tam, gdzie je widać
 scene.add(new THREE.HemisphereLight(0xdde8f0, 0x6a6458, 1.6));
 const sun = new THREE.DirectionalLight(0xfff0dc, 1.9); sun.position.set(-300, 500, 200); scene.add(sun);
 
@@ -68,8 +68,9 @@ const MIASTA = {
   kolobrzeg: { name: 'Kołobrzeg', daj: kolobrzeg },
 };
 const MIASTO_KEYS = Object.keys(MIASTA);
+function ustawSlonce() { sun.position.set(...(city.miasto && city.miasto.slonce || [-300, 500, 200])); sky.material.uniforms.slo.value.copy(sun.position).normalize(); }
 let miasto = MIASTA[params.get('miasto')] ? params.get('miasto') : 'metropolia';
-const city = new City(scene, Number(params.get('seed')) || 7, MIASTA[miasto].daj());
+const city = new City(scene, Number(params.get('seed')) || 7, MIASTA[miasto].daj()); ustawSlonce();
 // miejsca startu w każdej miejscowości
 const START0 = { potwor: [0, WATER_Z + 70], arena: [10, 40, -10, -160], kamera: [185, 75, -20], hero: [10, HALF - 150], czlowiek: [92.6, 196], czlowiekWalka: [8.6, 215], arena2: [0, 30, 0, -80], zMorza: [20, WATER_Z + 150] };
 const start = () => (city.miasto ? { arena2: city.miasto.start.arena, ...city.miasto.start } : START0);
@@ -614,7 +615,7 @@ function clearWorld() {
 function zmienMiasto(k) {
   if (!MIASTA[k] || k === miasto) return; miasto = k;
   stopFight(); for (const a of ais) a.hide(); ais = []; clusters.clear(); frags.clear(); dust.clear(); fire.clear();
-  city.zmienMiasto(MIASTA[k].daj()); setMode(mode); noCull(city.group); rozgrzej(renderer, scene, camera);
+  city.zmienMiasto(MIASTA[k].daj()); ustawSlonce(); setMode(mode); noCull(city.group); rozgrzej(renderer, scene, camera);
 }
 function setMode(m) {
   mode = m;
@@ -1503,7 +1504,7 @@ function step(dtReal) {
   blackout.material.opacity = state.rdead > 0 ? Math.min(0.85, (4.5 - state.rdead) * 0.8) : v === 'hero' && hero.koT > 0 ? Math.min(0.55, hero.koT * 0.2) : 0;
   clusters.update(dt);
   frags.update(dt); cars.update(dt); dust.update(dt);
-  city.update(dt, onDetach); if (city.wlasne && city.wlasne.update) city.wlasne.update(dt, v === 'kaiju' ? null : hp);
+  city.update(dt, onDetach); if (city.wlasne && city.wlasne.update) city.wlasne.update(dt, v === 'kaiju' ? null : hp, hp);
   frags.render(); cars.render();
   for (const [k, t] of cool) if (t < state.t - 1) cool.delete(k);
   if (state.msgT > 0) state.msgT -= dtReal;
@@ -1580,7 +1581,7 @@ setMode(mode);
 // WebXR liczy wspólny frustum obu oczu z pozycji oczu w świecie: przy rig-u przeskalowanym do rozmiaru potwora
 // jego bliska płaszczyzna wypada kilka metrów (gracza) przed oczami i odcinała własne ciało, dłonie i menu.
 // Obiekty sceny nie są więc odrzucane frustumem (to i tak głównie wielkie siatki instancji).
-function noCull(o) { o.traverse((x) => { x.frustumCulled = false; }); }
+function noCull(o) { o.traverse((x) => { if (!x.userData.tnij) x.frustumCulled = false; }); }
 noCull(scene); noCull(wrist.mesh);
 for (const a of Object.values(AIS)) noCull(a.rig);
 
