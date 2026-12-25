@@ -3,9 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { convexHull } from './room.js';
 
 // Prawdziwy pokój gracza jako model GLB (przygotowany z Hause Scanner). W MR nakłada się na skan z gogli, w VR i na komputerze zastępuje stary salon.
-// Plik gracz wybiera sam na stronie; zostaje w pamięci przeglądarki (IndexedDB) i nigdzie nie jest wysyłany.
+// Domyślnie wczytuje się model z repozytorium (WBUDOWANY). Gracz może wybrać na stronie własny plik: zostaje on w pamięci przeglądarki (IndexedDB) i nigdzie nie jest wysyłany.
 // Model musi mieć w scenie extras.pokoj: { obrys, srodek, bok_x, bok_z, wysokosc, elementy: [{ typ, x, z, y, szer, wys }] } oraz grupy „Pokoj” i „Meble”.
 
+const WBUDOWANY = './assets/reaper/salon_na_skan.glb';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2;
 
 // ---------- pamięć przeglądarki ----------
@@ -71,14 +72,15 @@ const WIDOKI = ['pelny', 'przejrzysty', 'wylaczony'];
 export class MojPokoj {
   constructor(scene, stencil) {
     this.stencil = stencil; this.g = new THREE.Group(); this.g.name = 'MojPokoj'; this.g.visible = false; scene.add(this.g);
-    this.model = null; this.widok = odczyt('kostucha-pokoj', 'pelny'); if (!WIDOKI.includes(this.widok)) this.widok = 'pelny';
+    this.model = null; this.wlasny = false; this.widok = odczyt('kostucha-pokoj', 'wylaczony'); if (!WIDOKI.includes(this.widok)) this.widok = 'wylaczony';
     this.kor = { x: 0, z: 0, rot: 0, ...odczyt('pokoj-ar-korekta', {}) }; this.ust = this.wolne = null; this.naSkan = this.pewne = this.reczne = false; this.tryb = odczyt('kostucha-ustawienie', 'auto') === 'swobodnie' ? 'swobodnie' : 'auto'; this.obrot = 0; this.t = 0; this.lampa = 1; this.blysk = 0; this.doBl = 9;
   }
   get gotowy() { return !!this.model && this.widok !== 'wylaczony' && !!this.ust; }
 
-  async wczytajZapisany() { const b = await op('readonly', (s) => s.get('model')).catch(() => null); if (b) await this.wczytaj(b); return !!b; }
-  async wczytajPlik(plik) { const b = await plik.arrayBuffer(); await this.wczytaj(b); this.ustawWidok('pelny'); await op('readwrite', (s) => s.put(b, 'model')).catch(() => {}); }
-  async zapomnij() { this.zwolnij(); await op('readwrite', (s) => s.delete('model')).catch(() => {}); }
+  async wczytajZapisany() { const b = await op('readonly', (s) => s.get('model')).catch(() => null); if (b) { try { await this.wczytaj(b); this.wlasny = true; return; } catch (e) { console.warn('zapisany pokój', e); } } await this.wczytajWbudowany(); }
+  async wczytajWbudowany() { const r = await fetch(WBUDOWANY); if (!r.ok) throw new Error('pokój: ' + r.status); await this.wczytaj(await r.arrayBuffer()); this.wlasny = false; }
+  async wczytajPlik(plik) { const b = await plik.arrayBuffer(); await this.wczytaj(b); this.wlasny = true; this.ustawWidok('pelny'); await op('readwrite', (s) => s.put(b, 'model')).catch(() => {}); }
+  async zapomnij() { this.zwolnij(); this.wlasny = false; await op('readwrite', (s) => s.delete('model')).catch(() => {}); await this.wczytajWbudowany(); }
   zwolnij() { if (!this.model) return; this.g.remove(this.model); this.model.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } }); this.model = this.ust = null; this.g.visible = false; }
 
   async wczytaj(buf) {

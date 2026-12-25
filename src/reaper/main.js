@@ -533,7 +533,7 @@ function action(a) {
   else if (a === 'scan') { state.scan = !state.scan; applyMode(); }
   else if (a === 'pick') { state.picking = !state.picking; state.scan = state.scan || state.picking; applyMode(); }
   else if (a === 'capture') { const s = renderer.xr.getSession(); if (s?.initiateRoomCapture) s.initiateRoomCapture().catch?.(() => {}); else flash('Skanowanie pokoju: Ustawienia → Przestrzeń fizyczna → Ustawienia przestrzeni'); }
-  else if (a === 'moj') { if (!moj.model) { if (state.xr) flash('Najpierw wczytaj plik pokoju na stronie, przed wejściem w gogle'); else document.getElementById('plik-pokoju').click(); } else { moj.nastepnyWidok(); manualDoor = null; buildRoom(items); } }
+  else if (a === 'moj') { if (!moj.model) { if (state.xr) flash('Pokój jeszcze się wczytuje…'); else document.getElementById('plik-pokoju').click(); } else { moj.nastepnyWidok(); manualDoor = null; buildRoom(items); } }
   else if (a === 'uklad') { moj.zmienTryb(); szukam = 0; moj.wolne = null; manualDoor = null; if (moj.tryb !== 'auto') postawMoj(); przebuduj(); }
   else if (a === 'reczne') { if (!moj.reczne && !moj.gotowy) postawMoj(); moj.recznie(!moj.reczne); manualDoor = null; przebuduj(); }
   else if (a === 'obroc') { moj.odwroc(); manualDoor = null; przebuduj(); }
@@ -550,7 +550,7 @@ function szukajSkanu(dt) {
   szukam += dt; if (szukam > (moj.tryb === 'auto' ? 3 : 0.3)) { postawMoj(); przebuduj(); }
 }
 function przebuduj() { room = null; buildRoom(items); }
-const nazwaMoj = () => (!moj.model ? 'Twój pokój: brak pliku' : { pelny: 'Twój pokój: pełny', przejrzysty: 'Twój pokój: przejrzysty', wylaczony: 'Twój pokój: wyłączony' }[moj.widok]);
+const nazwaMoj = () => (!moj.model ? 'Twój pokój: wczytywanie…' : { pelny: 'Twój pokój: pełny', przejrzysty: 'Twój pokój: przejrzysty', wylaczony: 'Twój pokój: wyłączony' }[moj.widok]);
 let flashT = 0, flashMsg = '';
 function flash(m) { flashMsg = m; flashT = 4; }
 // wskazanie drzwi: promień w ścianę (albo w podłogę → wolnostojący portal)
@@ -752,10 +752,10 @@ renderer.setAnimationLoop((time, xrFrame) => {
 // ---------- własny pokój z pliku ----------
 {
   const plik = document.getElementById('plik-pokoju'), opis = document.getElementById('opis-pokoju'), usun = document.getElementById('usun-pokoj');
-  const gotowe = () => { usun.hidden = !moj.model; opis.textContent = moj.model ? 'Pokój wczytany. Kliknij „Twój pokój”: na miejscu nałoży się na prawdziwe ściany, gdzie indziej stanie wokół Ciebie.' : 'Nie wczytano pokoju. Plik zostaje tylko w tej przeglądarce.'; };
+  const gotowe = () => { usun.hidden = !moj.wlasny; opis.textContent = moj.model ? 'Pokój wczytany. Kliknij „Twój pokój”: na miejscu nałoży się na prawdziwe ściany, gdzie indziej stanie wokół Ciebie.' : 'Nie wczytano pokoju.'; };
   const poZmianie = () => { gotowe(); if (state.phase === 'setup') { manualDoor = null; buildRoom(items); rozgrzej(renderer, scene, camera); } };
-  plik.onchange = async () => { const f = plik.files[0]; plik.value = ''; if (!f) return; opis.textContent = 'Wczytuję pokój…'; try { await moj.wczytajPlik(f); poZmianie(); } catch (e) { console.warn('pokój', e); opis.textContent = 'Nie udało się wczytać: wybierz plik salon_na_skan.glb.'; usun.hidden = !moj.model; } };
-  usun.onclick = async () => { await moj.zapomnij(); poZmianie(); };
-  gotowe(); moj.wczytajZapisany().then((jest) => { if (jest) poZmianie(); }).catch((e) => console.warn('pokój', e));
+  plik.onchange = async () => { const f = plik.files[0]; plik.value = ''; if (!f) return; opis.textContent = 'Wczytuję pokój…'; try { await moj.wczytajPlik(f); poZmianie(); } catch (e) { console.warn('pokój', e); opis.textContent = 'Nie udało się wczytać: wybierz plik salon_na_skan.glb.'; usun.hidden = !moj.wlasny; } };
+  usun.onclick = async () => { try { await moj.zapomnij(); } catch (e) { console.warn('pokój', e); } poZmianie(); };
+  opis.textContent = 'Wczytuję pokój…'; moj.wczytajZapisany().catch((e) => console.warn('pokój', e)).then(poZmianie);
 }
 window.__reaper = { moj, get door() { return door; }, get room() { return room; }, get nav() { return nav; }, przebuduj, ctrls, panel, rozgrzewka, pokoj, audio, judge, afterlife, fireP, get modelState() { return modelState; }, state, rp, reaper, user, look, startSequence, abort, action, frame, update, buildRoom, simulatedItems, camera, renderer, scene, THREE, get room() { return room; }, get nav() { return nav; }, get door() { return door; }, audio };
