@@ -19,7 +19,7 @@ export class Traffic {
   // d: { ax: 0 → jedzie wzdłuż z (x = linia), 1 → wzdłuż x; c: linia ulicy; dir: ±1; s: pozycja wzdłuż }
   lanePos(d) { const off = d.dir * LANE * (d.ax === 0 ? -1 : 1); const o = (this._pas ??= { x: 0.5, z: 0.5 }); if (d.ax === 0) { o.x = d.c + off; o.z = d.s; } else { o.x = d.s; o.z = d.c + off; } return o; }
   spawn(n) {
-    this.clear();
+    this.clear(); if (this.city.siec) return this.spawnS(n);
     for (let k = 0, tries = 0; k < n && tries < n * 6; tries++) {
       const d = { ax: Math.random() < 0.5 ? 0 : 1, c: LINES[(Math.random() * LINES.length) | 0], dir: Math.random() < 0.5 ? -1 : 1, s: rnd(-EDGE + 12, EDGE - 12), v: 0, want: rnd(8, 13), blockT: 0, yaw: 0 };
       if (LINES.some((l) => Math.abs(l - d.s) < 12)) continue;
@@ -41,7 +41,41 @@ export class Traffic {
     })();
     d.ax = nax; d.c = l; d.dir = ndir; d.s = ns + ndir * (LANE + 0.5);
   }
+  // ---------- miejscowość z prawdziwej mapy: jezdnie o dowolnym przebiegu ----------
+  spawnS(n) {
+    const S = this.city.siec.auta, o = {};
+    for (let k = 0, tries = 0; k < Math.min(n, S.razem / 45) && tries < n * 6; tries++) {
+      const e = S.losowy(), E = S.k[e]; if (E.L < 12) continue;
+      const d = { e, s: rnd(3, E.L - 3), dir: Math.random() < 0.5 ? -1 : 1, v: 0, want: rnd(6, 10), blockT: 0 };
+      if (this.list.some((q) => q.e === e && q.dir === d.dir && Math.abs(q.s - d.s) < 12)) continue;
+      S.punkt(e, d.s, d.dir * E.szer * 0.24, o); d.vx = o.x; d.vz = o.z; d.yaw = Math.atan2(-o.tz * d.dir, o.tx * d.dir);
+      d.i = this.cars.spawn({ p: new THREE.Vector3(o.x, 0.8, o.z), s: [4.4, 1.6, 2.0], q: _q.setFromAxisAngle(_y, d.yaw).clone(), color: this.colors[(Math.random() * this.colors.length) | 0], kind: 5, mass: 0.5, sleep: true, w: [0, 0, 0] });
+      if (d.i < 0) break; d.v = d.want; this.list.push(d); k++;
+    }
+  }
+  updateS(dt, threats) {
+    const S = this.city.siec.auta, C = this.cars, L = this.list, o = this._o || (this._o = {}), q = this._o2 || (this._o2 = {});
+    for (let k = L.length - 1; k >= 0; k--) { const d = L[k]; if (C.state[d.i] !== 1 || C.squash[d.i] < 0.99) L.splice(k, 1); }
+    for (const d of L) {
+      let E = S.k[d.e], flee = null, fd = 1e9;
+      for (const t of threats) { const dd = Math.hypot(t.x - d.vx, t.z - d.vz); if (dd < t.r * 1.3 && dd < fd) { fd = dd; flee = t; } }
+      let want = flee ? 19 : d.want; const przod = d.dir > 0 ? E.L - d.s : d.s; if (!flee && przod < 9) want = Math.min(want, 5.5);
+      S.punkt(d.e, d.s, 0, o); const fx = o.tx * d.dir, fz = o.tz * d.dir;
+      if (flee && ((flee.x - d.vx) * fx + (flee.z - d.vz) * fz) > 0 && fd < flee.r && Math.random() < dt * 1.5) { d.dir = -d.dir; d.v = 0; }
+      // auto z przodu (na tym samym albo następnym odcinku), gruz, pieszy gracz
+      for (const p of L) { if (p === d) continue; const dx = p.vx - d.vx, dz = p.vz - d.vz, w = dx * fx + dz * fz; if (w > 0 && w < 15 && Math.abs(dx * fz - dz * fx) < 1.6 && Math.cos(p.yaw - d.yaw) > 0) want = Math.min(want, Math.max(0, (w - 6.5) * 1.2)); }
+      const nx = d.vx + fx * 4.5, nz = d.vz + fz * 4.5; if (this.city.groundAt(nx, nz) > 1 || this.city.staticAt(nx, 1, nz) >= 0) { want = 0; d.blockT += dt; } else d.blockT = 0;
+      if (this.stopAt && Math.hypot(this.stopAt.x - nx, this.stopAt.z - nz) < 5) want = 0;
+      d.v += Math.max(-14 * dt, Math.min(5 * dt, want - d.v)); d.s += d.v * dt * d.dir;
+      if (d.s < 0 || d.s > E.L) { const w = d.s < 0 ? E.a : E.b, nad = d.s < 0 ? -d.s : d.s - E.L, n = S.dalej(w, d.e, flee); if (n === d.e || n < 0) { d.dir = -d.dir; d.s = Math.max(0, Math.min(E.L, d.s)); } else { d.e = n; E = S.k[n]; d.dir = E.a === w ? 1 : -1; d.s = d.dir > 0 ? Math.min(nad, E.L) : Math.max(0, E.L - nad); } }
+      if (d.blockT > 2.5) { d.dir = -d.dir; d.blockT = 0; d.v = 0; }
+      S.punkt(d.e, d.s, d.dir * E.szer * 0.24, q); const k = Math.min(1, dt * 5); d.vx += (q.x - d.vx) * k; d.vz += (q.z - d.vz) * k;
+      const ty = Math.atan2(-q.tz * d.dir, q.tx * d.dir); d.yaw += Math.atan2(Math.sin(ty - d.yaw), Math.cos(ty - d.yaw)) * Math.min(1, dt * 4.5);
+      const i = d.i; C.p[i * 3] = d.vx; C.p[i * 3 + 1] = 0.8; C.p[i * 3 + 2] = d.vz; _q.setFromAxisAngle(_y, d.yaw); C.q[i * 4] = _q.x; C.q[i * 4 + 1] = _q.y; C.q[i * 4 + 2] = _q.z; C.q[i * 4 + 3] = _q.w;
+    }
+  }
   update(dt, threats) {
+    if (this.city.siec) return this.updateS(dt, threats);
     const C = this.cars, L = this.list;
     // kolejność na pasach: auto przed sobą
     const lanes = new Map();

@@ -621,6 +621,19 @@ zataczanie się po ciosie), ciężar przechodzi z nogi na nogę, barki i ogon pr
 
 Tryb można podać w adresie: `godzilla.html?mode=free|robot|rival|watch|rampage|resident|residentFight|hero`.
 
+**Miejscowość.** Na stronie, w menu na komputerze i w menu gogli (Y/B → „Miejscowość”) wybiera się:
+- **Metropolia** — wymyślone miasto z wieżowcami nad zatoką;
+- **Kołobrzeg** — nadmorska część od portu i latarni po molo (ok. 890 × 520 m). Ulice, ścieżki, kształty i wysokości budynków,
+  linia brzegu, kanał portowy, falochrony i molo pochodzą z prawdziwej mapy. Elewacje, balkony i dachy są odtworzone w przybliżeniu.
+  Burzyć można 166 budynków (w tym latarnię, hotel przy molo i samo molo); dalsze stoją w tle. Drzewa się przewracają, łodzie toną.
+
+W adresie: `godzilla.html?miasto=kolobrzeg`. Dane mapy: © autorzy OpenStreetMap (licencja ODbL, https://www.openstreetmap.org/copyright)
+oraz Overture Maps Foundation.
+
+**Walenie się budynków.** Każdy budynek to siatka segmentów 4 m z policzonym obciążeniem. Uszkodzona strona dostaje większy ciężar i pęka
+pierwsza, a gdy środek ciężkości góry wyjdzie poza podpory, budynek się przewraca (długie budynki — odcinkami). Spadające bryły łamią się
+przy uderzeniu, zgniatają dolne piętra, zostawiają zwały gruzu, a pył toczy się ulicami i odbija od ścian. Przeciążone ściany najpierw pękają.
+
 | Tryb | Kim jesteś | Co się dzieje |
 |---|---|---|
 | Swobodnie (`free`) | potworem | miasto bez przeciwnika (robota i rywala można wezwać z menu: `B` / `N`) |
@@ -963,7 +976,7 @@ Kostucha po angielsku mówi „It is time” (`assets/reaper/its_time.mp3`, synt
   - Tunel ze światłem.
   - Miejsce sądu z wagą, niebo i piekło (`judgement.js`).
   - Dźwięki proceduralne i przebieg sceny.
-- `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/ruch.js` (siatka z kośćmi, sprężyny, stopy), `src/godzilla/ruchy.js` (biblioteka ruchów potwora), `src/godzilla/kaiju.js` (ciało, głowa, ogon, oddech), `src/godzilla/ai.js` (potwór sterowany przez SI), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/fire.js` (pożary i dym), `src/godzilla/people.js` (mieszkańcy), `src/godzilla/traffic.js` (ruch uliczny), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
+- `src/godzilla/city.js` (miasto, segmenty, uderzenia, podparcie i obciążenia), `src/godzilla/physics.js` (gruz, bryły sztywne, pył), `src/godzilla/kolobrzeg.js` i `kolobrzeg-dane.js` (Kołobrzeg: teren, port, molo, dane mapy), `src/godzilla/fasady.js` (elewacje, dachy, balkony), `src/godzilla/drzewa.js` (drzewa), `src/godzilla/siec.js` (sieć ulic i ścieżek), `src/godzilla/ruch.js` (siatka z kośćmi, sprężyny, stopy), `src/godzilla/ruchy.js` (biblioteka ruchów potwora), `src/godzilla/kaiju.js` (ciało, głowa, ogon, oddech), `src/godzilla/ai.js` (potwór sterowany przez SI), `src/godzilla/robot.js` (robot-bokser), `src/godzilla/fire.js` (pożary i dym), `src/godzilla/people.js` (mieszkańcy), `src/godzilla/traffic.js` (ruch uliczny), `src/godzilla/audio.js`, `src/godzilla/main.js`: tryb Godzilla.
 - `src/space/models.js` (krążowniki z reaktorem, myśliwce, kokpit), `src/space/interior.js` (hangar, sieć korytarzy i pomieszczeń z siatki 1 m, centrum dowodzenia, miejsca wbicia łodzi, nawigacja po grafie), `src/space/pods.js` (łódź desantowa: kadłub z odnóżami, kabina, siedzący żołnierze), `src/space/troops.js` (żołnierze, oddział, desant, miecze świetlne, posiłki, strzały z pistoletów), `src/space/markers.js` (znaczniki, paski życia, smugi prędkości), `src/space/saber.js` (miecz świetlny), `src/space/backdrop.js` (planeta, gwiazdy, mgławica), `src/space/battle.js` (lot, AI, oddział, lądowanie, lasery, torpedy, flary, elementy krążowników, autodestrukcja, wybuchy), `src/space/packAssets.js` (modele z paczki ASSETY_VR: flota w tle, meteory, pistolet, pełne postacie najbliższych żołnierzy z samoograniczaniem), `src/space/audio.js`, `src/space/main.js`: tryb Bitwa na orbicie.
 - `src/clay/clay.js` (pole gęstości, wgniatanie, wyciąganie z szyjką, wygładzanie, malowanie, siatka „surface nets”), `src/clay/main.js`: tryb Plastelina.
 - `src/character/skin.js` (postać GLB z takielunkiem sterowana szkieletem `Rig` przez `retarget.js` z paczki, ruchy ProcAnim przeniesione na `Rig`), `assety-vr/` (z paczki ASSETY_VR, skopiowane `pobierz.mjs`: 9 postaci, miniatury, `katalog.json`, biblioteka `procanim/` bez zmian), `src/character/rig.js` (szkielet humanoida i manekin), `src/character/motion.js` (chód i postawa proceduralna, BVH/JSON/CSV, przenoszenie ruchu, klipy), `src/character/walka.js` (ruchy walki), `src/character/upadek.js` (fizyka upadku), `src/character/zawodnik.js` (sterowanie walczącą postacią, wstawanie, sparing), `src/character/dzwiek.js`, `src/character/main.js`: tryb Postać.

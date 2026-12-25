@@ -1703,4 +1703,12 @@ window.JEZYK_EN = {
   "Spust: zostań tym żołnierzem": "Trigger: become this soldier",
   "Polegałeś… Y: wybierz następnego": "You fell… Y: choose another",
   "WYBÓR": "CHOOSING",
+  "Miejscowość: ${}": "Town: ${}",
+  "↻ Odbuduj": "↻ Rebuild",
+  "Metropolia": "Metropolis",
+  "Wymyślone miasto z wieżowcami nad zatoką": "A made-up city with skyscrapers by a bay",
+  "Prawdziwa mapa: port, latarnia, plaża, molo": "A real Polish seaside town: harbour, lighthouse, beach, pier",
+  "Mapa Kołobrzegu: © autorzy": "Map of Kołobrzeg: © contributors of",
+  "(ODbL), Overture Maps Foundation. Wygląd budynków przybliżony.": "(ODbL), Overture Maps Foundation. The look of the buildings is approximate.",
+  "Kołobrzeg": "Kołobrzeg",
 };

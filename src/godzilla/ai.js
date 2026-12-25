@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Kaiju, POZA0 } from './kaiju.js';
 import { Odtwarzacz, clamp, lerp, gl, wrap, rnd } from './ruch.js';
 import { RUCHY, STOI, BOJOWA, GARDA, SZARZA, RANNA, ZIEJE1, ZIEJE2 } from './ruchy.js';
-import { CW, CH, HALF, WATER_Z } from './city.js';
+import { CH, HALF, HALFX, WATER_Z } from './city.js';
 
 // Potwór sterowany przez SI: ten sam model co gracz (z głową), własny rig w skali potwora.
 // Tryby mózgu: niszczenie miasta (depcze niskie domy, okłada wysokie, kopie, zieje, ryczy, węszy, wali ogonem)
@@ -100,7 +100,7 @@ export class KaijuAI {
     const B = this.city.buildings, p = this.rig.position, f = this.fwd(), out = [];
     for (const b of B) {
       if (b.broken > b.n * 0.42) continue;
-      const cx = b.x0 + b.nx * CW / 2, cz = b.z0 + b.nz * CW / 2, d = Math.hypot(cx - p.x, cz - p.z);
+      const cx = b.sx, cz = b.sz, d = Math.hypot(cx - p.x, cz - p.z);
       let sc = d + rnd(0, 70) - 45 * ((cx - p.x) * f.x + (cz - p.z) * f.z) / (d + 1);
       if (this.focus) sc += 0.9 * Math.hypot(cx - this.focus.x, cz - this.focus.z);
       if (this.prevB === b) sc += 400;
@@ -110,7 +110,7 @@ export class KaijuAI {
     const pick = out[(Math.random() * Math.min(4, out.length)) | 0];
     this.prevB = this.bTarget; this.bTarget = pick ? pick[1] : null; this.smashT = 0;
   }
-  boxPoint(b, from, y) { return V().set(clamp(from.x, b.x0, b.x0 + b.nx * CW), y, clamp(from.z, b.z0, b.z0 + b.nz * CW)); }
+  boxPoint(b, from, y) { return this.city.punktNa(b, from, y); }
   // wysokość stojącej części budynku nad punktem
   topAt(b) { let top = 0; for (let id = b.c0 + b.n - 1; id >= b.c0; id -= 7) if (this.city.st[id] === 0) { top = (this.city.cy[id] + 1) * CH; break; } return top; }
   atak(n, cel, sd = Math.random() < 0.5 ? -1 : 1) { const d = RUCHY[n]; this.guard = 0; const a = this.r.zacznij(n, sd, { cel: cel ? cel.clone() : null, dmg: d.dmg * rnd(0.85, 1.15), yaw0: this.yaw }); if (d.czym === 'ogon') this.tailT = rnd(6, 11); this.k.kopie = d.czym === 'stopa' ? sd : 0; return a; }
@@ -152,7 +152,7 @@ export class KaijuAI {
       if (!this.bTarget || this.bTarget.broken > this.bTarget.n * 0.55 || this.smashT > 16) this.pickBuilding();
       const b = this.bTarget;
       if (b) {
-        const top = this.topAt(b), cx = b.x0 + b.nx * CW / 2, cz = b.z0 + b.nz * CW / 2;
+        const top = this.topAt(b), cx = b.sx, cz = b.sz;
         if (top < 0.42 * S) {
           // niski dom: wejść na niego (depcze stopami i taranuje ciałem), czasem kopnąć albo przydepnąć
           goal = V().set(cx, 0, cz); stop = 0; face = goal; const d = Math.hypot(cx - pos.x, cz - pos.z);
@@ -180,11 +180,11 @@ export class KaijuAI {
           const f = this.fwd(); let best = null, bs = -1;
           for (const bb of this.city.buildings) {
             if (bb.broken > bb.n * 0.5) continue;
-            const cx = bb.x0 + bb.nx * CW / 2, cz = bb.z0 + bb.nz * CW / 2, dx = cx - pos.x, dz = cz - pos.z, d = Math.hypot(dx, dz);
+            const cx = bb.sx, cz = bb.sz, dx = cx - pos.x, dz = cz - pos.z, d = Math.hypot(dx, dz);
             if (d < 80 || d > 420) continue;
             const s = (dx * f.x + dz * f.z) / d + bb.ny * 0.02 + Math.random() * 0.3; if (s > bs) { bs = s; best = bb; }
           }
-          if (best) { const c = V().set(best.x0 + best.nx * CW / 2, best.ny * CH * 0.55, best.z0 + best.nz * CW / 2); this.startBreath(() => c, rnd(2.5, 4)); }
+          if (best) { const c = V().set(best.sx, best.ny * CH * 0.55, best.sz); this.startBreath(() => c, rnd(2.5, 4)); }
           else this.breathT = 5;
         }
       }
@@ -209,7 +209,7 @@ export class KaijuAI {
     const f = this.fwd(), side = V().set(-f.z, 0, f.x), mv = f.clone().multiplyScalar(this.spd);
     if (foe && dal < 1.3 * S && !busy && this.stun <= 0) mv.addScaledVector(side, 0.13 * S * this.strafe);
     pos.addScaledVector(mv, dt).addScaledVector(this.vel, dt); this.vel.multiplyScalar(Math.exp(-dt * 3));
-    pos.x = clamp(pos.x, -HALF - 150, HALF + 150); pos.z = clamp(pos.z, -HALF - 150, WATER_Z + 280);
+    pos.x = clamp(pos.x, -HALFX - 150, HALFX + 150); pos.z = clamp(pos.z, -HALF - 150, WATER_Z + 280);
     pos.y += (this.city.terrainAt(pos.x, pos.z) * 0.6 - pos.y) * Math.min(1, dt * 3);
     this.speed = mv.length() + this.vel.length();
     // ---------- przebieg ruchu ----------

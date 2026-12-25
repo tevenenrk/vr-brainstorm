@@ -1,7 +1,8 @@
 import { CHMURY, uChmur } from '../szczegol.js';
 import * as THREE from 'three';
 import { CanvasPanel } from '../hud.js';
-import { City, CW, CH, HALF, WATER_Z } from './city.js';
+import { City, CW, CH, HALF, HALFX, WATER_Z } from './city.js';
+import { kolobrzeg } from './kolobrzeg.js';
 import { Bodies, Dust, Clusters } from './physics.js';
 import { Kaiju, KAIJU_COLORS } from './kaiju.js';
 import { KaijuAI } from './ai.js';
@@ -61,11 +62,23 @@ sky.frustumCulled = false; sky.renderOrder = -2; scene.add(sky);
 scene.add(new THREE.HemisphereLight(0xdde8f0, 0x6a6458, 1.6));
 const sun = new THREE.DirectionalLight(0xfff0dc, 1.9); sun.position.set(-300, 500, 200); scene.add(sun);
 
-const city = new City(scene, Number(params.get('seed')) || 7);
-const frags = new Bodies(scene, city, new THREE.BoxGeometry(1, 1, 1), 1500);
+// miejscowości do wyboru: zmyślona metropolia i nadmorski fragment Kołobrzegu z prawdziwej mapy
+const MIASTA = {
+  metropolia: { name: 'Metropolia', daj: () => null },
+  kolobrzeg: { name: 'Kołobrzeg', daj: kolobrzeg },
+};
+const MIASTO_KEYS = Object.keys(MIASTA);
+let miasto = MIASTA[params.get('miasto')] ? params.get('miasto') : 'metropolia';
+const city = new City(scene, Number(params.get('seed')) || 7, MIASTA[miasto].daj());
+// miejsca startu w każdej miejscowości
+const START0 = { potwor: [0, WATER_Z + 70], arena: [10, 40, -10, -160], kamera: [185, 75, -20], hero: [10, HALF - 150], czlowiek: [92.6, 196], czlowiekWalka: [8.6, 215], arena2: [0, 30, 0, -80], zMorza: [20, WATER_Z + 150] };
+const start = () => (city.miasto ? { arena2: city.miasto.start.arena, ...city.miasto.start } : START0);
+// odłamek: nierówna bryła zamiast równego klocka
+const odlamek = (() => { const g = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), p = g.attributes.position, h = (x, y, z, k) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + k * 19.3) * 43758.5453; return (v - Math.floor(v) - 0.5) * 0.42; }; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); p.setXYZ(i, x + h(x, y, z, 1), y + h(x, y, z, 2), z + h(x, y, z, 3)); } g.computeVertexNormals(); return g; })();
+const frags = new Bodies(scene, city, odlamek, 1500);
 const carGeo = (() => { const a = new THREE.BoxGeometry(1, 0.5, 1).translate(0, -0.2, 0), b = new THREE.BoxGeometry(0.8, 0.45, 0.5).translate(0, 0.25, 0.05); const g = new THREE.BufferGeometry(); const pos = [], nor = []; for (const x of [a, b]) { const ni = x.toNonIndexed(); pos.push(...ni.attributes.position.array); nor.push(...ni.attributes.normal.array); } g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return g; })();
 const cars = new Bodies(scene, city, carGeo, 1000);
-const dust = new Dust(scene, 520);
+const dust = new Dust(scene, 520); dust.city = city;
 const clusters = new Clusters(city);
 const kaiju = new Kaiju(rig, scene);
 const audio = new KaijuAudio(camera, scene);
@@ -106,6 +119,7 @@ const fmtT = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart
 // ---------- zagrożenia w punkcie: mieszkańcy (i gracz-mieszkaniec) giną ----------
 function hazard(p, r, dmg, cause) {
   const n = people.killSphere(p, r);
+  if (city.wlasne && city.wlasne.powal && p.y < 14) city.wlasne.powal(p, r * 0.8, 0, 0);
   if (view() === 'human' && !state.rdead) {
     const b = camPos(); b.y -= 0.8;
     const d = Math.hypot(b.x - p.x, b.z - p.z), dy = b.y - p.y;
@@ -134,7 +148,7 @@ city.onBreak = (id, pos, dir, speed, cause, T, prevSt) => {
   audio.play('crash', pos, distVol(pos, cause === 'load' ? 1.2 : 0.9), rnd(0.8, 1.2), 50, 0.05);
 };
 city.onPanel = (pos, n, T, dir) => {
-  if (T.row === 2) {
+  if (T.szyby) {
     for (let k = 0; k < 3; k++) frags.spawn({ p: pos.clone().add(V().set(rnd(-1.6, 1.6), rnd(-1.4, 1.4), rnd(-1.6, 1.6))), v: n.clone().multiplyScalar(rnd(2, 6)).addScaledVector(dir, rnd(2, 8)).add(V().set(0, rnd(0, 3), 0)), s: [rnd(0.4, 0.9), 0.06, rnd(0.4, 0.8)], color: 0xbfdcf0, kind: 1, life: rnd(2.5, 4.5) });
     audio.play('glass', pos, distVol(pos, 0.8), rnd(0.85, 1.2), 40, 0.07);
   } else {
@@ -143,10 +157,28 @@ city.onPanel = (pos, n, T, dir) => {
   }
 };
 city.onCreak = (pos) => { audio.play('creak', pos, distVol(pos, 1.1), rnd(0.7, 1.1), 60, 0.35); if (dust.list.length < 460) dust.spawn(pos, V().set(0, -1.5, 0), 2, 7, 2.5, 0.7, 0.5); };
-const onDetach = (b, comp) => {
+// fala pyłu: kłęby rozchodzące się po ulicach od miejsca zawalenia
+let falT = 0;
+function falaPylu(p, moc, r0 = 6) {
+  let n = 0; for (const d of dust.list) if (d.fala) n++;
+  const ile = Math.min(90 - n, Math.round(5 + moc * 11)), a0 = Math.random() * 6.28;
+  for (let k = 0; k < ile; k++) { const a = a0 + k / ile * 6.283 + rnd(-0.2, 0.2), v = rnd(9, 15) + moc * 8, o = dust.spawn(V().set(p.x + Math.cos(a) * r0, 3 + rnd(0, 3), p.z + Math.sin(a) * r0), V().set(Math.cos(a) * v, rnd(0, 1.5), Math.sin(a) * v), 7, rnd(20, 30) + moc * 8, rnd(7, 11), rnd(0.72, 0.84), 0.9, 0.3); o.fala = 0.1; }
+}
+// piętro zgniatane ciężarem góry: pył i okruchy strzelają na boki przez okna
+clusters.onMiazga = (cl, ys, minY) => {
+  if (cl.pylT > 0) return; cl.pylT = 0.13; const p = V();
+  for (let q = 0; q < 3; q++) { let j = -1; for (let t = 0; t < 8 && j < 0; t++) { const i = ((Math.random() * ys.length / 2) | 0) * 2; if (ys[i + 1] < minY + 3) j = i; } if (j < 0) break; clusters.worldOf(cl, ys[j], p); const n = V().set(p.x - cl.pos.x, 0, p.z - cl.pos.z).normalize(); if (dust.list.length < 430) dust.spawn(p.clone().addScaledVector(n, 3), n.clone().multiplyScalar(rnd(9, 17)).setY(rnd(-1, 2)), 4, rnd(12, 20), rnd(3, 5), 0.8, 0.75); if (Math.random() < 0.5) frags.spawn({ p: p.clone().addScaledVector(n, 2.5), v: n.multiplyScalar(rnd(6, 16)).setY(rnd(0, 5)), s: [rnd(0.6, 1.6), rnd(0.4, 1), rnd(0.5, 1.4)], color: cl.b.T.debris[(Math.random() * cl.b.T.debris.length) | 0] }); }
+  if (minY < 9 && state.t > falT) { falT = state.t + 0.5; falaPylu(cl.pos, Math.min(1, cl.nAlive / 90), 8); hazard(V().set(cl.pos.x, 2, cl.pos.z), 14, 100, 'walący się budynek'); }
+};
+clusters.onPeka = (cl, m) => {
+  audio.play('crash', cl.pos, distVol(cl.pos, 1.2 * m), 0.55, 90, 0.1); audio.play('creak', cl.pos, distVol(cl.pos, m), 0.5, 70, 0.3);
+  for (let k = 0; k < 4 && dust.list.length < 430; k++) dust.spawn(cl.pos.clone().add(V().set(rnd(-6, 6), rnd(-4, 4), rnd(-6, 6))), cl.v.clone().multiplyScalar(0.4).add(V().set(rnd(-4, 4), rnd(0, 3), rnd(-4, 4))), 5, rnd(14, 22), rnd(3, 5), 0.8, 0.75);
+};
+const onDetach = (b, comp, pad) => {
   const rec = city.recent.filter((r) => r.b === b && r.t < 1.5).slice(-6);
   const pivot = rec.length ? rec.reduce((a, r) => a.add(V().set(r.x, r.y, r.z)), V()).divideScalar(rec.length) : null;
-  clusters.create(b, comp, pivot);
+  clusters.create(b, comp, pivot, pad);
+  if (comp.length > 24) falaPylu(V().set(b.sx, 0, b.sz), Math.min(1, comp.length / 200), Math.min(14, Math.max(b.nx, b.nz) * 2));
   const p = V().set(city.cpos[comp[0] * 3], city.cpos[comp[0] * 3 + 1], city.cpos[comp[0] * 3 + 2]);
   audio.play('creak', p, distVol(p, 1.4), 0.6, 80, 0.2);
   audio.play('rumble', p, distVol(p, comp.length > 30 ? 1.3 : 0.7), rnd(0.8, 1.1), 80, 0.6);
@@ -155,6 +187,7 @@ clusters.onImpact = (p, sp, sid, cl) => {
   if (dust.list.length < 400) dust.spawn(p, V().set(rnd(-3, 3), rnd(0, 2), rnd(-3, 3)), 4, rnd(10, 18), rnd(4, 6), 0.68, 0.42);
   audio.play(sp > 9 && cl.mass > 20 ? 'rumble' : 'crash', p, distVol(p, Math.min(1.3, 0.4 + cl.mass / 60)), rnd(0.7, 1), 70, 0.12);
   if (p.y < 12) hazard(p, 6 + Math.min(8, cl.mass / 10), 100, 'walący się budynek');
+  if (cl.mass > 26 && p.y < 10 && sp > 7 && state.t > falT) { falT = state.t + 0.35; falaPylu(p, Math.min(1, cl.mass / 150), 5); }
   if (cl.mass > 20 && Math.random() < 0.12) fire.ignite(p, 1);
   const d = camPos().distanceTo(p);
   if (cl.mass > 15 && d < 400) { state.shake = Math.max(state.shake, Math.min(1, cl.mass / 120) * (1 - d / 400)); for (const h of hands) pulse(h, 0.25, 30); }
@@ -229,7 +262,7 @@ class Menu extends CanvasPanel {
     c.font = 'bold 20px system-ui'; c.fillStyle = '#0e2234'; c.fillText('TRYB (zmiana czyści miasto):', 30, y + 16); y += 26;
     MODE_KEYS.forEach((k, i) => { btn(30 + (i % 3) * 223, y + Math.floor(i / 3) * 64, 213, 56, MODES[k].short, 'mode:' + k, k === o.mode ? '#a8542a' : '#2a3a5a'); });
     y += Math.ceil(MODE_KEYS.length / 3) * 64 + 12;
-    btn(30, y, 660, 56, '↻ Odbuduj miasto', 'reset', '#2a5a3a'); y += 68;
+    btn(30, y, 430, 56, `Miejscowość: ${o.miasto}`, 'miasto', '#2a4a6a'); btn(480, y, 210, 56, '↻ Odbuduj', 'reset', '#2a5a3a'); y += 68;
     btn(30, y, 320, 56, `Rozmiar: ${o.size}`, 'size', '#3a3a5a'); btn(370, y, 320, 56, o.slow ? 'Zwolnione tempo: WŁ.' : 'Zwolnione tempo: wył.', 'slow', '#4a3a2a'); y += 68;
     if (o.view === 'kaiju') { btn(30, y, 320, 56, o.robot ? '🥊 Robot: zakończ' : '🥊 Robot: walcz', 'fight', '#7a2a1a'); btn(370, y, 320, 56, o.rival ? '🦖 Rywal: zakończ' : '🦖 Rywal: walcz', 'rival', '#7a2a1a'); y += 68; }
     else if (o.view === 'drone') { btn(30, y, 660, 56, o.follow ? 'Kamera śledzi akcję: WŁ.' : 'Kamera śledzi akcję: wył.', 'follow', '#3a4a6a'); y += 68; }
@@ -308,7 +341,8 @@ function hitCity(key, p, r, v, kind, mass = 1, stat = true) {
 function stomp(pw, sd, who) {
   if (menu.mesh.visible && who === 'player') return;
   const r = 0.13 * S;
-  const inWater = pw.z > WATER_Z;
+  const inWater = city.terrainAt(pw.x, pw.z) < -1.6;
+  if (city.wlasne && city.wlasne.powal) city.wlasne.powal(pw, r * 1.25, 0, 0);
   const c = camPos(), d = c.distanceTo(pw);
   if (inWater) { audio.play('splash', pw, 1.2, rnd(0.7, 0.9), 80, 0.1); for (let k = 0; k < 4; k++) dust.spawn(pw.clone().add(V().set(rnd(-8, 8), 2, rnd(-8, 8))), V().set(rnd(-6, 6), rnd(6, 14), rnd(-6, 6)), 3, 12, 2.5, 0.95, 0.6); return; }
   audio.play('thud', pw, 1.4, rnd(0.85, 1.05), 120, 0.15);
@@ -576,6 +610,12 @@ function clearWorld() {
   state.breath = 0; state.breathCool = 0; state.charging = 0; state.followPrev = null;
   stats.maxE = 0; stats.lastE = 0;
 }
+// inna miejscowość bez wychodzenia z gogli: burzy starą, stawia nową i zaczyna tryb od początku
+function zmienMiasto(k) {
+  if (!MIASTA[k] || k === miasto) return; miasto = k;
+  stopFight(); for (const a of ais) a.hide(); ais = []; clusters.clear(); frags.clear(); dust.clear(); fire.clear();
+  city.zmienMiasto(MIASTA[k].daj()); setMode(mode); noCull(city.group); rozgrzej(renderer, scene, camera);
+}
 function setMode(m) {
   mode = m;
   clearWorld();
@@ -584,56 +624,57 @@ function setMode(m) {
   rig.rotation.set(0, 0, 0); look.yaw = 0; look.pitch = -0.15; bodyYaw = 0; camera.position.set(0, EYE, 0);
   const v = view();
   if (v === 'kaiju') {
-    rig.position.set(0, 0, WATER_Z + 70);
+    rig.position.set(start().potwor[0], 0, start().potwor[1]);
     if (m === 'robot') startFight();
     else if (m === 'rival') startRival();
     else msg('Wyjdź z zatoki i wejdź do miasta', 4);
   } else if (m === 'watch') {
-    const a = getAI('beast'); a.spawn(V().set(10, 0, 40), 0, S); ais = [a];
-    robot.spawn(V().set(-10, 0, -160), Math.PI, S); robot.setViewScale(VS);
+    const a = getAI('beast'); const A = start().arena, K0 = start().kamera; a.spawn(V().set(A[0], 0, A[1]), 0, S); ais = [a];
+    robot.spawn(V().set(A[2], 0, A[3]), Math.PI, S); robot.setViewScale(VS);
     a.foe = ROBOT_F; robot.foe = aiF(a); a.focus = null;
-    rig.position.set(185, 75, -20); rig.updateMatrixWorld(true);
-    lookAtWorld(V().set(0, 55, -60));
+    rig.position.set(K0[0], K0[1], K0[2]); rig.updateMatrixWorld(true);
+    lookAtWorld(V().set((A[0] + A[2]) / 2, 55, (A[1] + A[3]) / 2));
     state.follow = true;
     msg('Potwór kontra robot — patrz z bliska (lewa gałka / WASD)', 4);
   } else if (m === 'rampage') {
-    const a = getAI('beast'); a.spawn(V().set(20, 0, WATER_Z + 150), 0, S); ais = [a];
+    const a = getAI('beast'); const Z = start().zMorza; a.spawn(V().set(Z[0], 0, Z[1]), 0, S); ais = [a];
     a.foe = null; a.focus = null;
-    rig.position.set(120, 60, HALF - 30); rig.updateMatrixWorld(true);
-    lookAtWorld(V().set(20, 50, WATER_Z + 120));
+    rig.position.set(Z[0] + 100, 60, HALF - 30); rig.updateMatrixWorld(true);
+    lookAtWorld(V().set(Z[0], 50, WATER_Z + 120));
     state.follow = true;
     msg('Potwór wychodzi z zatoki…', 4);
   } else if (m === 'resident') {
-    const a = getAI('beast'); a.spawn(V().set(40, 0, WATER_Z + 240), 0, S); ais = [a];
+    const a = getAI('beast'); const C = start().czlowiek; a.spawn(V().set(C[0] - 52, 0, WATER_Z + 240), 0, S); ais = [a];
     a.foe = null; a.focus = V();
-    rig.position.set(92.6, 0, 196); rig.updateMatrixWorld(true);
-    lookAtWorld(V().set(40, 30, WATER_Z + 200)); look.pitch = 0.05;
+    rig.position.set(C[0], 0, C[1]); rig.updateMatrixWorld(true);
+    lookAtWorld(V().set(C[0] - 52, 30, WATER_Z + 200)); look.pitch = 0.05;
     msg('Słyszysz ryk od strony zatoki… Uciekaj, kryj się, przeżyj!', 5);
   } else if (m === 'residentFight') {
     // walka olbrzymów kilka przecznic dalej: potwór kontra robot, mieszkaniec na ulicy obok
     // olbrzymy na środku alei, mieszkaniec na chodniku tej samej alei — widać walkę wzdłuż ulicy
-    const a = getAI('beast'); a.spawn(V().set(0, 0, 30), 0, S); ais = [a];
-    robot.spawn(V().set(0, 0, -80), Math.PI, S); robot.setViewScale(VS);
+    const a = getAI('beast'); const A = start().arena2, C = start().czlowiekWalka; a.spawn(V().set(A[0], 0, A[1]), 0, S); ais = [a];
+    robot.spawn(V().set(A[2], 0, A[3]), Math.PI, S); robot.setViewScale(VS);
     a.foe = ROBOT_F; robot.foe = aiF(a); a.focus = null;
-    rig.position.set(8.6, 0, 215); rig.updateMatrixWorld(true);
-    lookAtWorld(V().set(0, 60, -20)); look.pitch = 0.15;
+    rig.position.set(C[0], 0, C[1]); rig.updateMatrixWorld(true);
+    lookAtWorld(V().set((A[0] + A[2]) / 2, 60, (A[1] + A[3]) / 2)); look.pitch = 0.15;
     msg('Potwór i robot walczą kilka przecznic stąd… Nie daj się zgnieść!', 5);
   } else if (m === 'hero') {
     const a = getAI('beast'); a.maxHp = 650; a.spawn(V().set(20, 0, WATER_Z + 150), 0, S); ais = [a];
     a.foe = HERO_F; a.focus = null; a.foeRange = 4.5 * S;
     resetHero();
-    rig.position.set(10, 55, HALF - 150); rig.updateMatrixWorld(true);
+    rig.position.set(start().hero[0], 55, start().hero[1]); rig.updateMatrixWorld(true);
     lookAtWorld(V().set(20, 60, WATER_Z + 150));
     msg('Jesteś superbohaterem! Potwór wychodzi z zatoki — leć i walcz', 5);
   }
   menu.last = ''; buildDomMenu(); markModeCards();
-  try { history.replaceState(null, '', '?mode=' + m + (params.get('seed') ? '&seed=' + params.get('seed') : '')); } catch (e) { /* plik lokalny */ }
+  try { history.replaceState(null, '', '?mode=' + m + (miasto === 'metropolia' ? '' : '&miasto=' + miasto) + (params.get('seed') ? '&seed=' + params.get('seed') : '')); } catch (e) { /* plik lokalny */ }
 }
 
 // ---------- menu ----------
 function menuAction(act) {
   const [k, a] = act.split(':');
   if (k === 'reset') resetCity();
+  else if (k === 'miasto') { menu.mesh.visible = false; zmienMiasto(a || MIASTO_KEYS[(MIASTO_KEYS.indexOf(miasto) + 1) % MIASTO_KEYS.length]); }
   else if (k === 'size') { sizeI = (sizeI + 1) % SIZES.length; setSize(); }
   else if (k === 'slow') state.slow = !state.slow;
   else if (k === 'modele') lod.przelacz();
@@ -671,14 +712,14 @@ function resetCity() {
 // ---------- ruch ----------
 function moveRig(dx, dz) {
   const h = camPos(), nx = h.x + dx, nz = h.z + dz;
-  if (Math.abs(nx) > HALF + 300 || nz < -HALF - 300 || nz > WATER_Z + 320) return;
+  if (Math.abs(nx) > HALFX + 300 || nz < -HALF - 300 || nz > WATER_Z + 320) return;
   rig.position.x += dx; rig.position.z += dz;
 }
 // mieszkaniec: nie przechodzi przez stojące ściany
 function humanMove(dx, dz) {
   const p = camPos(), y = rig.position.y + 1.0;
-  const blocked = (x, z) => { for (const [ox, oz] of [[0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]]) if (city.staticAt(x + ox, y, z + oz) >= 0) return true; return false; };
-  const ok = (x, z) => Math.abs(x) < HALF + 120 && z > -HALF - 120 && z < WATER_Z - 2 && !blocked(x, z);
+  const blocked = (x, z) => { for (const [ox, oz] of [[0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]]) { const id = city.staticAt(x + ox, y, z + oz); if (id >= 0 && city.buildings[city.bld[id]].type !== 'molo') return true; } return false; };
+  const ok = (x, z) => Math.abs(x) < HALFX + 120 && z > -HALF - 120 && (z < WATER_Z - 2 || city.podloga(x, z) > -1.4) && (!city.miasto || city.podloga(x, z) > -1.4) && !blocked(x, z);
   if (ok(p.x + dx, p.z + dz)) { rig.position.x += dx; rig.position.z += dz; }
   else if (ok(p.x + dx, p.z)) rig.position.x += dx;
   else if (ok(p.x, p.z + dz)) rig.position.z += dz;
@@ -687,7 +728,7 @@ function droneMove(dx, dy, dz) {
   rig.position.x += dx; rig.position.z += dz;
   rig.position.y = Math.max(city.groundAt(camPos().x, camPos().z) + 1 - EYE, Math.min(900, rig.position.y + dy));
   const p = camPos();
-  if (Math.abs(p.x) > HALF + 700) rig.position.x -= dx; if (p.z < -HALF - 700 || p.z > WATER_Z + 700) rig.position.z -= dz;
+  if (Math.abs(p.x) > HALFX + 700) rig.position.x -= dx; if (p.z < -HALF - 700 || p.z > WATER_Z + 700) rig.position.z -= dz;
 }
 function snapTurn(a) {
   const h0 = camPos(); rig.rotation.y += a; rig.updateMatrixWorld(true);
@@ -917,7 +958,7 @@ function robotUpdate(dt) {
       else if (T) {
         // nowy robot nadchodzi z daleka
         const tp = T.pos(), a = Math.random() * Math.PI * 2, p = V().set(tp.x + Math.sin(a) * 4 * S, 0, tp.z + Math.cos(a) * 4 * S);
-        p.x = Math.max(-HALF, Math.min(HALF, p.x)); p.z = Math.max(-HALF, Math.min(HALF, p.z));
+        p.x = Math.max(-HALFX, Math.min(HALFX, p.x)); p.z = Math.max(-HALF, Math.min(HALF, p.z));
         robot.spawn(p, Math.atan2(p.x - tp.x, p.z - tp.z), S); robot.setViewScale(VS); robotPrev.copy(p);
         msg('Nadchodzi nowy robot!', 3);
       }
@@ -1243,7 +1284,7 @@ function heroTick(dt) {
     }
     rig.position.y = g; if (V0.y < 0) V0.y = 0; V0.x *= Math.exp(-dt * 3); V0.z *= Math.exp(-dt * 3);
   }
-  rig.position.x = Math.max(-HALF - 700, Math.min(HALF + 700, rig.position.x)); rig.position.z = Math.max(-HALF - 700, Math.min(WATER_Z + 700, rig.position.z)); rig.position.y = Math.min(900, rig.position.y);
+  rig.position.x = Math.max(-HALFX - 700, Math.min(HALFX + 700, rig.position.x)); rig.position.z = Math.max(-HALF - 700, Math.min(WATER_Z + 700, rig.position.z)); rig.position.y = Math.min(900, rig.position.y);
   rig.updateMatrixWorld(true);
   // potwór: taranowanie (obrażenia z prędkości), nie da się przez niego przelecieć
   const body = heroBody();
@@ -1318,7 +1359,7 @@ function respawnResident() {
   // bezpieczne miejsce: chodnik daleko od potwora
   const T = threats(), p = {};
   people.place(p, T.map((t) => ({ ...t, r: Math.max(t.r, 300) })));
-  rig.position.set(p.x, city.groundAt(p.x, p.z), p.z); rig.updateMatrixWorld(true);
+  rig.position.set(p.x, city.podloga(p.x, p.z), p.z); rig.updateMatrixWorld(true);
   const a = ais[0]; if (a) lookAtWorld(a.head());
   state.rhp = 100; state.aliveT = 0; state.hurt = 0;
   msg('Nowe życie — inny mieszkaniec, inna ulica', 3);
@@ -1390,7 +1431,7 @@ function updateHud(xr) {
   wrist.draw(s);
   const dm = document.getElementById('msg'); dm.textContent = state.msgT > 0 && state.started ? state.msg : '';
   banner.mesh.visible = xr; banner.draw(state.msgT > 0 ? state.msg : '');
-  menu.draw({ mode, view: v, size: SIZES[sizeI].name, slow: state.slow, robot: robot.active && robot.foe === PLAYER_F, rival: rivalOn(), follow: state.follow, modele: przyciskModeli(lod) });
+  menu.draw({ mode, miasto: MIASTA[miasto].name, view: v, size: SIZES[sizeI].name, slow: state.slow, robot: robot.active && robot.foe === PLAYER_F, rival: rivalOn(), follow: state.follow, modele: przyciskModeli(lod) });
 }
 function updateMenuHover() {
   const r = hands.find((h) => h.hand === 'right' && h.source);
@@ -1417,7 +1458,7 @@ function step(dtReal) {
   if (xr) pollXR(dtReal); else updateDesktop(dtReal);
   const hp = camPos();
   if (v === 'kaiju') rig.position.y += (city.terrainAt(hp.x, hp.z) * 0.6 - rig.position.y) * Math.min(1, dtReal * 3);
-  else if (v === 'human') rig.position.y += (city.groundAt(hp.x, hp.z) - rig.position.y) * Math.min(1, dtReal * 8);
+  else if (v === 'human') rig.position.y += (city.podloga(hp.x, hp.z) - rig.position.y) * Math.min(1, dtReal * 8);
   else if (v === 'hero') { /* lot bohatera: heroTick */ }
   else if (state.follow && live) {
     const c = actionCenter();
@@ -1462,7 +1503,7 @@ function step(dtReal) {
   blackout.material.opacity = state.rdead > 0 ? Math.min(0.85, (4.5 - state.rdead) * 0.8) : v === 'hero' && hero.koT > 0 ? Math.min(0.55, hero.koT * 0.2) : 0;
   clusters.update(dt);
   frags.update(dt); cars.update(dt); dust.update(dt);
-  city.update(dt, onDetach);
+  city.update(dt, onDetach); if (city.wlasne && city.wlasne.update) city.wlasne.update(dt, v === 'kaiju' ? null : hp);
   frags.render(); cars.render();
   for (const [k, t] of cool) if (t < state.t - 1) cool.delete(k);
   if (state.msgT > 0) state.msgT -= dtReal;
@@ -1487,6 +1528,7 @@ function buildDomMenu() {
   const v = view();
   const b = (act, label, cls = '') => `<button data-act="${act}" class="${cls}">${label}</button>`;
   m.innerHTML = `<h2>${MODES[mode].name}</h2><div class="grid">${MODE_KEYS.map((k) => b('mode:' + k, MODES[k].short, k === mode ? 'cur' : 'alt')).join('')}</div>`
+    + `<div class="grid g2">${MIASTO_KEYS.map((k) => b('miasto:' + k, MIASTA[k].name, k === miasto ? 'cur' : 'alt')).join('')}</div>`
     + b('reset', 'Odbuduj miasto (Enter)') + b('size', `Rozmiar potwora: ${SIZES[sizeI].name}`) + b('slow', state.slow ? 'Zwolnione tempo: wł. (M)' : 'Zwolnione tempo: wył. (M)')
     + (v === 'kaiju' ? b('fight', robot.active && robot.foe === PLAYER_F ? 'Robot: zakończ walkę (B)' : 'Walka z robotem (B)') + b('rival', rivalOn() ? 'Rywal: zakończ walkę (N)' : 'Walka z rywalem (N)') : '')
     + (v === 'drone' ? b('follow', state.follow ? 'Śledzenie akcji: wł. (G)' : 'Śledzenie akcji: wył. (G)') : '')
@@ -1495,6 +1537,7 @@ function buildDomMenu() {
 }
 function markModeCards() {
   document.querySelectorAll('#modes [data-mode]').forEach((el) => el.classList.toggle('cur', el.dataset.mode === mode));
+  document.querySelectorAll('#miasta [data-miasto]').forEach((el) => el.classList.toggle('cur', el.dataset.miasto === miasto));
   const d = document.getElementById('mode-desc'); if (d) d.textContent = MODES[mode].desc;
 }
 function begin() {
@@ -1520,7 +1563,10 @@ document.getElementById('hud').style.display = 'none';
   document.getElementById('btn-start').onclick = () => { begin(); renderer.domElement.requestPointerLock?.(); };
   // wybór trybu w menu głównym: świeża strona — przełączenie na miejscu; po grze — przeładowanie (czysta pamięć)
   document.querySelectorAll('#modes [data-mode]').forEach((el) => {
-    el.onclick = () => { const m = el.dataset.mode; if (state.played) location.href = location.pathname + '?mode=' + m; else if (m !== mode) setMode(m); };
+    el.onclick = () => { const m = el.dataset.mode; if (state.played) location.href = location.pathname + '?mode=' + m + (miasto === 'metropolia' ? '' : '&miasto=' + miasto); else if (m !== mode) setMode(m); };
+  });
+  document.querySelectorAll('#miasta [data-miasto]').forEach((el) => {
+    el.onclick = () => { const k = el.dataset.miasto; if (state.played) location.href = location.pathname + '?mode=' + mode + (k === 'metropolia' ? '' : '&miasto=' + k); else zmienMiasto(k); };
   });
   buildDomMenu(); markModeCards();
   if (!navigator.xr) { note.textContent = window.isSecureContext ? 'Ta przeglądarka nie obsługuje WebXR — gra na komputerze.' : 'WebXR wymaga HTTPS.'; b.disabled = true; return; }
@@ -1538,4 +1584,4 @@ function noCull(o) { o.traverse((x) => { x.frustumCulled = false; }); }
 noCull(scene); noCull(wrist.mesh);
 for (const a of Object.values(AIS)) noCull(a.rig);
 
-window.__gz = { lod, renderer, menu, hero, heroIn, HERO_F, traffic, heroGrab, heroThrow, robot, startFight, stopFight, startRival, stopRival, getAI, get ais() { return ais; }, setMode, get mode() { return mode; }, get VS() { return VS; }, people, fire, PLAYER_F, ROBOT_F, aiF, city, frags, cars, dust, clusters, kaiju, rig, camera, scene, THREE, hands, look, keys, punch, state, stats, step, roar, resetCity, hitCity, stomp, grab, release, setSize, begin, get S() { return S; } };
+window.__gz = { onDetach, zmienMiasto, lod, renderer, menu, hero, heroIn, HERO_F, traffic, heroGrab, heroThrow, robot, startFight, stopFight, startRival, stopRival, getAI, get ais() { return ais; }, setMode, get mode() { return mode; }, get VS() { return VS; }, people, fire, PLAYER_F, ROBOT_F, aiF, city, frags, cars, dust, clusters, kaiju, rig, camera, scene, THREE, hands, look, keys, punch, state, stats, step, roar, resetCity, hitCity, stomp, grab, release, setSize, begin, get S() { return S; } };

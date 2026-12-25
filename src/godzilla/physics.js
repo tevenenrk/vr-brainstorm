@@ -139,7 +139,7 @@ export class Bodies {
 function puffTex() {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128;
   const c = cv.getContext('2d');
-  for (let k = 0; k < 16; k++) { const x = 64 + (Math.random() - 0.5) * 56, y = 64 + (Math.random() - 0.5) * 56, r = 20 + Math.random() * 26; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,0.3)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }
+  for (let k = 0; k < 16; k++) { const x = 64 + (Math.random() - 0.5) * 56, y = 64 + (Math.random() - 0.5) * 56, r = 20 + Math.random() * 26; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,255,255,0.42)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }
   c.globalCompositeOperation = 'destination-in';
   const e = c.createRadialGradient(64, 64, 18, 64, 64, 64); e.addColorStop(0, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = e; c.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(cv);
@@ -155,13 +155,14 @@ export class Dust {
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       uniforms: { map: { value: puffTex() }, fogCol: { value: scene.fog.color }, fogD: { value: scene.fog.density }, invS: { value: 1 } },
-      vertexShader: `uniform float fogD; uniform float invS; attribute vec4 pa; attribute vec4 pb; varying vec2 vUv; varying vec4 vC; varying float vFog;
+      vertexShader: `uniform float fogD; uniform float invS; attribute vec4 pa; attribute vec4 pb; varying vec2 vUv; varying vec4 vC; varying float vFog; varying float vY;
         void main(){ vec4 mv = modelViewMatrix * vec4(pa.xyz, 1.0); float c = cos(pb.w), s = sin(pb.w);
-          mv.xy += vec2(position.x * c - position.y * s, position.x * s + position.y * c) * pa.w * invS;     // widok jest w skali gracza
+          vec2 o = vec2(position.x * c - position.y * s, position.x * s + position.y * c) * pa.w; mv.xy += o * invS;     // widok jest w skali gracza
+          vY = pa.y + dot(o, viewMatrix[1].xy) / length(viewMatrix[1].xyz);      // wysokość nad ziemią: kłąb zanika przy gruncie zamiast ucinać się prosto
           gl_Position = projectionMatrix * mv; vUv = uv; float d = -mv.z; vFog = 1.0 - exp(-fogD * fogD * d * d);
-          vC = vec4(pb.x, 0.0, 0.0, pb.y); }`,
-      fragmentShader: `uniform sampler2D map; uniform vec3 fogCol; varying vec2 vUv; varying vec4 vC; varying float vFog;
-        void main(){ vec4 t = texture2D(map, vUv); float a = t.a * vC.a; if (a < 0.004) discard; gl_FragColor = vec4(mix(vec3(vC.x) * vec3(1.0, 0.96, 0.9), fogCol, vFog), a); }`,
+          vC = vec4(pb.x, 0.0, 0.0, pb.y * smoothstep(1.5, 13.0, d / invS)); }`,
+      fragmentShader: `uniform sampler2D map; uniform vec3 fogCol; varying vec2 vUv; varying vec4 vC; varying float vFog; varying float vY;
+        void main(){ vec4 t = texture2D(map, vUv); float a = t.a * vC.a * smoothstep(-0.5, 5.0, vY); if (a < 0.004) discard; gl_FragColor = vec4(mix(vec3(vC.x) * vec3(1.0, 0.95, 0.87) * (0.76 + 0.34 * vUv.y) * (0.88 + 0.24 * t.a), fogCol, vFog), a); }`,
     });
     this.mesh = new THREE.Mesh(geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 10;
     scene.add(this.mesh);
@@ -172,7 +173,8 @@ export class Dust {
   // rise: wypór (m/s²) — dym unosi się wysoko, pył opada
   spawn(p, v, s0, s1, life, bright = 0.62, alpha = 0.7, rise = 0.1) {
     if (this.list.length >= this.cap) this.list.shift();
-    this.list.push({ x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, s0, s1, life, t: 0, br: bright, al: alpha, rot: Math.random() * 6, sp: (Math.random() - 0.5) * 0.4, rise });
+    const o = { x: p.x, y: p.y, z: p.z, vx: v.x, vy: v.y, vz: v.z, s0, s1, life, t: 0, br: bright, al: alpha, rot: Math.random() * 6, sp: (Math.random() - 0.5) * 0.4, rise, fala: 0 };
+    this.list.push(o); return o;
   }
   update(dt) {
     const A = this.a.array, Bb = this.b.array;
@@ -180,14 +182,16 @@ export class Dust {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const d = this.list[i]; d.t += dt;
       if (d.t >= d.life) { this.list.splice(i, 1); continue; }
-      const k = Math.exp(-dt * 0.9);
+      const k = Math.exp(-dt * (d.fala ? 0.42 : 0.9));
       d.vx *= k; d.vy = d.vy * k + d.rise * dt; d.vz *= k;
+      // fala pyłu toczy się przy ziemi i wspina po ścianach, na które wpadnie
+      if (d.fala && this.city) { d.fala -= dt; if (d.fala < 0.02) { d.fala = 0.14 + Math.random() * 0.08; if (this.city.staticAt(d.x + d.vx * 0.35, 4, d.z + d.vz * 0.35) >= 0) { const s = Math.hypot(d.vx, d.vz), l = Math.random() < 0.5 ? 1 : -1, x = d.vx; d.vx = -d.vz * 0.6 * l; d.vz = x * 0.6 * l; d.vy += s * 0.3; } } }
       d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.rot += d.sp * dt;
     }
     for (const d of this.list) {
       const u = d.t / d.life, s = d.s0 + (d.s1 - d.s0) * (1 - (1 - u) ** 2);
       A[n * 4] = d.x; A[n * 4 + 1] = d.y; A[n * 4 + 2] = d.z; A[n * 4 + 3] = s;
-      Bb[n * 4] = d.br; Bb[n * 4 + 1] = d.al * Math.min(1, u * 8) * (1 - u) ** 1.3; Bb[n * 4 + 2] = 0; Bb[n * 4 + 3] = d.rot;
+      Bb[n * 4] = d.br; Bb[n * 4 + 1] = d.al * Math.min(1, u * 8) * (1 - u) ** 1.1; Bb[n * 4 + 2] = 0; Bb[n * 4 + 3] = d.rot;
       n++;
     }
     this.mesh.geometry.instanceCount = n;
@@ -197,45 +201,97 @@ export class Dust {
 
 // ---------- bryły, które straciły podparcie: bryła sztywna z kontaktami kulowymi ----------
 const RS = 1.75;           // promień kuli kontaktowej segmentu
-const CRUSH_V = 3.2, CRUSH_K = 0.55;
+const CRUSH_V = 3.2, CRUSH_K = 0.55, RUCHOME = 18;      // RUCHOME: najwięcej jednocześnie spadających brył
+const SAS = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]];
 export class Clusters {
   constructor(city) { this.city = city; this.list = []; this.nextId = 0; this.onImpact = null; this.onBreakOff = null; this.onSettle = null; }
   clear() { this.list.length = 0; }
-  create(b, ids, pivot) {
-    const C = this.city, n = ids.length;
-    const com = new THREE.Vector3();
+  // pivot: miejsce, gdzie bryła ostatnio miała podparcie; pad: kierunek przewracania (gdy budynek traci równowagę)
+  create(b, ids, pivot, pad) {
+    const C = this.city, n = ids.length, com = new THREE.Vector3(), off = new Float32Array(n * 3);
     for (const id of ids) com.x += C.cpos[id * 3], com.y += C.cpos[id * 3 + 1], com.z += C.cpos[id * 3 + 2];
     com.divideScalar(n);
-    const off = new Float32Array(n * 3), I = new THREE.Matrix3(), e = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-    const box = (CW * CW + CH * CH) / 12;
-    ids.forEach((id, k) => {
-      const x = C.cpos[id * 3] - com.x, y = C.cpos[id * 3 + 1] - com.y, z = C.cpos[id * 3 + 2] - com.z;
-      off[k * 3] = x; off[k * 3 + 1] = y; off[k * 3 + 2] = z;
+    ids.forEach((id, k) => { off[k * 3] = C.cpos[id * 3] - com.x; off[k * 3 + 1] = C.cpos[id * 3 + 1] - com.y; off[k * 3 + 2] = C.cpos[id * 3 + 2] - com.z; });
+    const w = new THREE.Vector3();
+    if (pad) w.set(pad.z, 0, -pad.x).multiplyScalar(0.16);
+    else if (pivot) {      // przechył: środek ciężkości opada na stronę bez podpór
+      const arm = com.clone().sub(pivot); arm.y = 0; const L = arm.length();
+      if (L > 0.5) w.copy(arm.cross(new THREE.Vector3(0, -1, 0)).normalize().multiplyScalar(Math.min(0.5, 0.06 + L * 0.03)));
+    }
+    const cl = this.nowa(b, ids.slice(), off, com, new THREE.Quaternion(), new THREE.Vector3(0, pad ? 0 : -0.4, 0), w);
+    this.place(cl); return cl;
+  }
+  // bryła sztywna z listy segmentów; off: położenia względem środka w osiach bryły
+  nowa(b, ids, off, com, q, v, w) {
+    const C = this.city, n = ids.length, e = [0, 0, 0, 0, 0, 0, 0, 0, 0], box = (CW * CW + CH * CH) / 12;
+    for (let k = 0; k < n; k++) {
+      const x = off[k * 3], y = off[k * 3 + 1], z = off[k * 3 + 2];
       e[0] += y * y + z * z + box; e[4] += x * x + z * z + box; e[8] += x * x + y * y + box;
       e[1] -= x * y; e[3] -= x * y; e[2] -= x * z; e[6] -= x * z; e[5] -= y * z; e[7] -= y * z;
-    });
-    I.fromArray(e);
-    const Iinv = I.clone().invert();
-    const cl = { id: this.nextId++, b, ids: ids.slice(), alive: new Uint8Array(n).fill(1), off, pos: com, q: new THREE.Quaternion(), v: new THREE.Vector3(0, -0.4, 0), w: new THREE.Vector3(), mass: n * b.T.density, Iinv, sleepT: 0, asleep: false, age: 0, m: new THREE.Matrix4(), nAlive: n };
-    // przechył: obrót wokół miejsca, gdzie ostatnio miała podparcie
-    if (pivot) {
-      const arm = com.clone().sub(pivot); arm.y = 0;
-      const L = arm.length();
-      if (L > 0.5) cl.w.copy(arm.clone().cross(new THREE.Vector3(0, -1, 0)).normalize().multiplyScalar(Math.min(0.5, 0.06 + L * 0.03)));      // środek ciężkości opada na stronę bez podpór
     }
+    const Iinv = new THREE.Matrix3().fromArray(e).multiplyScalar(b.T.density).invert();
+    const cl = { id: this.nextId++, b, ids, alive: new Uint8Array(n).fill(1), wew: new Uint8Array(n), off, pos: com, q, v, w, mass: n * b.T.density, Iinv, sleepT: 0, asleep: false, age: 0, m: new THREE.Matrix4(), nAlive: n, bylo: n, pekT: 0.25, pylT: 0, zgiety: false, R: 0 };
+    for (let k = 0; k < n; k++) cl.R = Math.max(cl.R, Math.hypot(off[k * 3], off[k * 3 + 1], off[k * 3 + 2]));
     for (const id of ids) { C.st[id] = 1; C.clusterOf[id] = cl.id; }
-    this.list.push(cl);
-    this.place(cl);
-    return cl;
+    this.list.push(cl); this.wnetrze(cl); return cl;
+  }
+  // segmenty otoczone ze wszystkich stron nie dotykają niczego — nie trzeba dla nich szukać styków
+  wnetrze(cl) {
+    const C = this.city, b = cl.b;
+    for (let k = 0; k < cl.ids.length; k++) {
+      const id = cl.ids[k], x = C.cx[id], y = C.cy[id], z = C.cz[id]; let w = 1;
+      for (const [dx, dy, dz] of SAS) { const j = C.idAt(b, x + dx, y + dy, z + dz); if (j < 0 || C.st[j] !== 1 || C.clusterOf[j] !== cl.id) { w = 0; break; } }
+      cl.wew[k] = w;
+    }
+  }
+  // po ubytkach: rozłączone kawałki lecą dalej osobno; ciecie(id) → numer strony pęknięcia (opcjonalnie)
+  rozdziel(cl, ciecie) {
+    const C = this.city, b = cl.b, nr = this._nr || (this._nr = new Map()), czesci = []; nr.clear();
+    for (let k = 0; k < cl.ids.length; k++) if (cl.alive[k]) { if (C.st[cl.ids[k]] !== 1) cl.alive[k] = 0; else nr.set(cl.ids[k], k); }
+    for (const [id0, k0] of nr) {
+      if (k0 < 0) continue; const cz = [k0]; nr.set(id0, -1);
+      for (let i = 0; i < cz.length; i++) {
+        const id = cl.ids[cz[i]], x = C.cx[id], y = C.cy[id], z = C.cz[id], s = ciecie ? ciecie(id) : 0;
+        for (const [dx, dy, dz] of SAS) { const j = C.idAt(b, x + dx, y + dy, z + dz); if (j < 0) continue; const kj = nr.get(j); if (kj === undefined || kj < 0 || (ciecie && ciecie(j) !== s)) continue; nr.set(j, -1); cz.push(kj); }
+      }
+      czesci.push(cz);
+    }
+    cl.nAlive = czesci.reduce((s, c) => s + c.length, 0); cl.bylo = cl.nAlive;
+    if (czesci.length < 2) { this.wnetrze(cl); return 1; }
+    const r = new THREE.Vector3(), D = new THREE.Vector3(0, -1, 0); let zywe = 0;
+    for (const cz of czesci) {
+      if (cz.length <= 2) { for (const k of cz) { cl.alive[k] = 0; C.breakChunk(cl.ids[k], D, 4 + cl.v.length() * 0.4, 'fall'); } continue; }
+      const m = cz.length, off = new Float32Array(m * 3), c = new THREE.Vector3();
+      for (const k of cz) c.x += cl.off[k * 3], c.y += cl.off[k * 3 + 1], c.z += cl.off[k * 3 + 2]; c.divideScalar(m);
+      cz.forEach((k, i) => { off[i * 3] = cl.off[k * 3] - c.x; off[i * 3 + 1] = cl.off[k * 3 + 1] - c.y; off[i * 3 + 2] = cl.off[k * 3 + 2] - c.z; });
+      r.copy(c).applyQuaternion(cl.q);
+      const v = cl.w.clone().cross(r).add(cl.v).addScaledVector(r, 0.03), w = cl.w.clone().multiplyScalar(0.8).add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.25));
+      const n = this.nowa(b, cz.map((k) => cl.ids[k]), off, r.clone().add(cl.pos), cl.q.clone(), v, w); n.age = Math.min(cl.age, 25); n.touchT = (cl.touchT || 0) * 0.5; n.pekT = 0.45; n.zgiety = cl.zgiety; n.crushT = cl.crushT; zywe++;
+    }
+    cl.nAlive = 0; cl.alive.fill(0); return zywe;
+  }
+  // bryła pęka w poprzek najdłuższego wymiaru, w pobliżu miejsca uderzenia; linia pęknięcia jest postrzępiona
+  peknij(cl, id0) {
+    const C = this.city, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], K = [C.cx, C.cy, C.cz];
+    for (let k = 0; k < cl.ids.length; k++) if (cl.alive[k]) for (let a = 0; a < 3; a++) { const v = K[a][cl.ids[k]]; if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v; }
+    let os = 0, L = 0; for (let a = 0; a < 3; a++) { const d = (hi[a] - lo[a] + 1) * (0.85 + Math.random() * 0.3); if (d > L) { L = d; os = a; } }
+    L = hi[os] - lo[os] + 1; if (L < 3) return false;
+    let gdzie = K[os][id0] + (Math.random() < 0.5 ? 0 : 1); if (gdzie < lo[os] + L * 0.25 || gdzie > hi[os] - L * 0.2) gdzie = lo[os] + Math.round(L * (0.35 + Math.random() * 0.3));
+    const p = K[os], a = K[(os + 1) % 3], b = K[(os + 2) % 3], f = 1 + Math.random() * 9, D = new THREE.Vector3(0, -1, 0);
+    const strona = (id) => p[id] + Math.round(Math.sin(a[id] * 2.1 + f) * 0.7 + Math.sin(b[id] * 1.7 + f * 2) * 0.6) >= gdzie ? 1 : 0;
+    // na samym pęknięciu część segmentów idzie w drobny gruz
+    for (let k = 0; k < cl.ids.length; k++) if (cl.alive[k] && Math.abs(p[cl.ids[k]] - gdzie) <= 1 && Math.random() < 0.22) { cl.alive[k] = 0; C.breakChunk(cl.ids[k], D, 5 + cl.v.length() * 0.35, 'crush'); }
+    if (this.onPeka) this.onPeka(cl, cl.ids.length > 40 ? 1 : 0.6);
+    return this.rozdziel(cl, strona) > 1;
   }
   place(cl) {
-    const C = this.city, M = _m;
+    const C = this.city, M = _m, ry = cl.b.ry;
     cl.m.compose(cl.pos, cl.q, _s.set(1, 1, 1));
     for (let k = 0; k < cl.ids.length; k++) {
       if (!cl.alive[k]) continue;
       const id = cl.ids[k];
       if (C.st[id] === 2) { cl.alive[k] = 0; cl.nAlive--; continue; }
-      M.makeTranslation(cl.off[k * 3], cl.off[k * 3 + 1], cl.off[k * 3 + 2]).premultiply(cl.m);
+      M.makeTranslation(cl.off[k * 3], cl.off[k * 3 + 1], cl.off[k * 3 + 2]).multiply(ry).premultiply(cl.m);
       C.setClusterMatrix(id, M);
     }
   }
@@ -260,9 +316,12 @@ export class Clusters {
     const H = this.hash || (this.hash = new Map()); H.clear();
     const c = new THREE.Vector3();
     for (const cl of this.list) {
-      if (cl.asleep || cl.nAlive <= 0) continue;
+      cl.sasiad = false; if (cl.asleep || cl.nAlive <= 0) continue;
+      // tylko bryły, które mają inną spadającą bryłę w zasięgu, i tylko ich zewnętrzne segmenty
+      for (const o of this.list) if (o !== cl && !o.asleep && o.nAlive > 0 && o.pos.distanceTo(cl.pos) < o.R + cl.R + 2 * RS + 1) { cl.sasiad = true; break; }
+      if (!cl.sasiad) continue;
       for (let k = 0; k < cl.ids.length; k++) {
-        if (!cl.alive[k]) continue;
+        if (!cl.alive[k] || cl.wew[k]) continue;
         this.worldOf(cl, k, c);
         const key = (Math.floor(c.x / 4) + 512) * 1048576 + (Math.floor(c.y / 4) + 64) * 1024 + (Math.floor(c.z / 4) + 512);
         let l = H.get(key); if (!l) H.set(key, l = []);
@@ -271,29 +330,37 @@ export class Clusters {
     }
   }
   update(dt) {
-    const C = this.city, SUB = 3, h = dt / SUB;
+    // obliczenia zajmują za dużo klatki: styki dużych brył liczone są rzadziej
+    const t0 = performance.now(); this.licz(dt); this.koszt = (this.koszt || 0) * 0.85 + (performance.now() - t0) * 0.15;
+  }
+  licz(dt) {
+    const C = this.city, SUB = Math.max(2, Math.min(4, Math.ceil(dt / 0.0095))), h = dt / SUB; this.nrKl = (this.nrKl || 0) + 1;      // w goglach (72 kl./s) 2 podkroki, przy wolniejszym obrazie więcej
     if (this.list.length > 1) this.buildHash(); else if (this.hash) this.hash.clear();
+    let ruch = 0; for (const c of this.list) if (!c.asleep) ruch++;
     for (let ci = this.list.length - 1; ci >= 0; ci--) {
       const cl = this.list[ci];
       if (cl.nAlive <= 0) { this.list.splice(ci, 1); continue; }
       if (cl.asleep) continue;
       cl.age += dt;
-      let contacts = 0, supp = null;
+      let contacts = 0, supp = null, udV = 0, udId = -1; cl.pekT -= dt; cl.pylT -= dt;
+      const blisko = C.near(cl.pos.x, cl.pos.z, cl.R + 4, this._bl || (this._bl = []));      // stojące budynki w pobliżu: raz na klatkę dla całej bryły
       for (let s = 0; s < SUB; s++) {
-        cl.v.y -= G * h;
+        cl.v.y = Math.min(cl.v.y, 5) - G * h; const wm = cl.w.length(); if (wm > 2.4) cl.w.multiplyScalar(2.4 / wm);
         cl.pos.addScaledVector(cl.v, h);
         const wl = cl.w.length();
         if (wl > 1e-5) cl.q.premultiply(_q.setFromAxisAngle(_v.copy(cl.w).divideScalar(wl), wl * h)).normalize();
         const Iw = this.worldIinv(cl);
-        const list = [];
+        const list = [], M = cl.m.compose(cl.pos, cl.q, _s.set(1, 1, 1)).elements, off = cl.off, co = Math.min(4, (cl.nAlive > 70 ? 2 : 1) + (cl.nAlive > 24 && this.koszt > 2.5 ? this.koszt > 4.5 ? 2 : 1 : 0)), reszta = (this.nrKl + s) % co;      // duże bryły: co drugi segment na zmianę
         const c = new THREE.Vector3();
+        const obok = this._ob || (this._ob = []); obok.length = 0; if (cl.sasiad) for (const o of this.list) if (o !== cl && !o.asleep && o.nAlive > 0 && o.pos.distanceTo(cl.pos) < o.R + cl.R + 2 * RS + 1) obok.push(o);
         for (let k = 0; k < cl.ids.length; k++) {
           if (!cl.alive[k]) continue;
           if (C.st[cl.ids[k]] === 2) { cl.alive[k] = 0; cl.nAlive--; continue; }
-          this.worldOf(cl, k, c);
-          const g = C.groundAt(c.x, c.z);
+          if (cl.wew[k] || (co > 1 && k % co !== reszta)) continue;
+          { const x = off[k * 3], y = off[k * 3 + 1], z = off[k * 3 + 2]; c.set(M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13], M[2] * x + M[6] * y + M[10] * z + M[14]); }
+          const g = C.groundAt(c.x, c.z, c.y);
           if (c.y - RS < g) list.push(k, -1, c.x, g, c.z, 0, 1, 0, g - (c.y - RS));
-          const hits = C.sphere(c, RS, this._sp || (this._sp = []));
+          const hits = C.sphere(c, RS, this._sp || (this._sp = []), blisko);
           for (let j = 0; j < hits.length; j += 5) {
             const d = hits[j + 4];
             let nx = c.x - hits[j + 1], ny = c.y - hits[j + 2], nz = c.z - hits[j + 3];
@@ -301,7 +368,8 @@ export class Clusters {
             list.push(k, hits[j], hits[j + 1], hits[j + 2], hits[j + 3], nx, ny, nz, RS - d);
           }
           // inne spadające bryły: kule segmentów nie przenikają się (punkt styku w połowie)
-          if (this.hash && this.hash.size) {
+          let bl = false; for (let j = 0; j < obok.length && !bl; j++) { const o = obok[j], x = c.x - o.pos.x, y = c.y - o.pos.y, z = c.z - o.pos.z, q = o.R + RS * 1.7 + 0.5; bl = x * x + y * y + z * z < q * q; }
+          if (bl) {
             const gx = Math.floor(c.x / 4), gy = Math.floor(c.y / 4), gz = Math.floor(c.z / 4);
             for (let ax = gx - 1; ax <= gx + 1; ax++) for (let ay = gy - 1; ay <= gy + 1; ay++) for (let az = gz - 1; az <= gz + 1; az++) {
               const l = this.hash.get((ax + 512) * 1048576 + (ay + 64) * 1024 + (az + 512)); if (!l) continue;
@@ -333,6 +401,7 @@ export class Clusters {
           const vn = vp.dot(n);
           if (vn < 0) {
             // zgniatanie: to, w co bryła uderza, i jej własny segment
+            if (-vn > udV) { udV = -vn; udId = cl.ids[k]; }
             if (vn < -CRUSH_V) {
               const E = 0.5 * Math.min(cl.mass, mo || 1e9, 3 + cl.mass / Math.max(1, nC)) * vn * vn * CRUSH_K;
               const dir = n.clone().negate();
@@ -363,7 +432,7 @@ export class Clusters {
         if (corr > 0) {
           const avg = new THREE.Vector3();
           for (let j = 0; j < list.length; j += 9) avg.x += list[j + 5] * list[j + 8], avg.y += list[j + 6] * list[j + 8], avg.z += list[j + 7] * list[j + 8];
-          if (avg.lengthSq() > 1e-8) cl.pos.addScaledVector(avg.normalize(), Math.min(corr, 0.5) * 0.6);
+          if (avg.lengthSq() > 1e-8) cl.pos.addScaledVector(avg.normalize(), Math.min(corr, 0.4) * 0.35);
         }
       }
       if (this._oth) this._oth.clear();
@@ -384,9 +453,18 @@ export class Clusters {
             const k = ys[j], id = cl.ids[k];
             if (C.damageChunk(id, C.hp[id] * rate * (0.8 + Math.random() * 0.4), down)) { cl.alive[k] = 0; cl.nAlive--; }
           }
+          if (this.onMiazga) this.onMiazga(cl, ys, minY);
           if (supp) for (let j = 0; j < supp.length; j += 2) { const sid = supp[j + 1]; if (sid >= 0) C.damageChunk(sid, C.hp[sid] * rate / 3, down); }
         }
       }
+      // pękanie: mocne uderzenie łamie dużą bryłę, a wysoka wieża przełamuje się już w trakcie przewracania
+      if (cl.nAlive > 0 && cl.pekT <= 0 && ruch < RUCHOME) {
+        let pek = false;
+        if (udV > 6.5 && cl.nAlive >= 14 && Math.random() < 0.25 + cl.nAlive / 160 + (udV - 6.5) * 0.06) pek = true;
+        else if (!cl.zgiety && cl.nAlive >= 50 && cl.w.length() > 0.32) { cl.zgiety = true; const d = _v.set(0, 1, 0).applyQuaternion(cl.q).y; if (d < 0.97) { pek = true; udId = -1; } }
+        if (pek) { cl.pekT = 0.4; if (udId < 0) { let k = 0; while (!cl.alive[k]) k++; udId = cl.ids[k]; } if (this.peknij(cl, udId)) { ruch++; continue; } }
+      }
+      if (cl.nAlive > 0 && cl.nAlive < cl.bylo && (cl.spojT = (cl.spojT || 0) - dt) <= 0) { cl.spojT = 0.12; if (this.rozdziel(cl) !== 1) continue; }
       // kule kontaktowe toczyłyby się bez końca: opór toczenia i tarcie o podłoże przy kontakcie
       if (contacts > 0) { cl.w.multiplyScalar(Math.exp(-dt * 2.2)); cl.v.x *= Math.exp(-dt * 1.2); cl.v.z *= Math.exp(-dt * 1.2); cl.touchT = (cl.touchT || 0) + dt; }
       else cl.w.multiplyScalar(Math.exp(-dt * 0.15));

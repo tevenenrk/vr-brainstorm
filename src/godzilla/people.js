@@ -60,7 +60,8 @@ export class People {
   }
   // nowa osoba na losowym chodniku (daleko od zagrożeń, jeśli są)
   place(p, threats) {
-    for (let tries = 0; tries < 20; tries++) {
+    if (this.city.siec) return this.placeS(p, threats);
+    p.e = undefined; for (let tries = 0; tries < 20; tries++) {
       p.axis = Math.random() < 0.5 ? 0 : 1;
       const line = LINES[(Math.random() * LINES.length) | 0], along = rnd(-LIM, LIM);
       if (p.axis === 0) { p.z = line; p.x = along; } else { p.x = line; p.z = along; }
@@ -70,6 +71,27 @@ export class People {
     }
     p.z = Math.min(p.z, ZMAX);
     p.dir = Math.random() < 0.5 ? -1 : 1; p.st = 0; p.v = rnd(1.1, 1.6); p.ph = Math.random() * 6; p.calm = 0; p.y = 0; p.t = 0; p.yaw = 0; p.lie = 0;
+  }
+  // miejscowość z prawdziwej mapy: chodniki i ścieżki o dowolnym przebiegu
+  placeS(p, threats) {
+    const S = this.city.siec.pieszo, o = this._o || (this._o = {});
+    for (let tries = 0; tries < 20; tries++) {
+      p.e = S.losowy(); const e = S.k[p.e]; p.s = Math.random() * e.L; p.bok = e.jezdnia ? (Math.random() < 0.5 ? 1 : -1) * (e.szer / 2 + 1.1) : (Math.random() - 0.5) * e.szer * 0.8; S.punkt(p.e, p.s, p.bok, o); p.x = o.x; p.z = o.z;
+      if (!(threats && threats.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r * 1.3))) break;
+    }
+    p.dir = Math.random() < 0.5 ? -1 : 1; p.st = 0; p.v = rnd(1.1, 1.6); p.ph = Math.random() * 6; p.calm = 0; p.y = 0; p.t = 0; p.yaw = 0; p.lie = 0;
+  }
+  krokS(p, dt, tx, tz) {
+    const S = this.city.siec.pieszo, o = this._o || (this._o = {}); let e = S.k[p.e]; const ucieka = p.st === 1;
+    if (ucieka) { S.punkt(p.e, p.s, 0, o); if ((o.tx * (p.x - tx) + o.tz * (p.z - tz)) * p.dir < -6 && Math.random() < dt * 3) p.dir = -p.dir; }
+    p.s += p.v * dt * p.dir;
+    if (p.s < 0 || p.s > e.L) {
+      const w = p.s < 0 ? e.a : e.b, nad = p.s < 0 ? -p.s : p.s - e.L, n = S.dalej(w, p.e, ucieka ? { x: tx, z: tz } : null);
+      if (n < 0) { p.s = Math.max(0, Math.min(e.L, p.s)); p.dir = -p.dir; }
+      else { p.e = n; e = S.k[n]; p.dir = e.a === w ? 1 : -1; p.s = p.dir > 0 ? Math.min(nad, e.L) : Math.max(0, e.L - nad); const b = Math.min(2.4, e.szer * 0.4); p.bok = e.jezdnia ? (p.bok < 0 ? -1 : 1) * (e.szer / 2 + 1.1) : Math.max(-b, Math.min(b, p.bok)); }
+    }
+    S.punkt(p.e, p.s, p.bok, o); const k = Math.min(1, dt * 5), nx = o.x - p.x, nz = o.z - p.z, l = Math.hypot(nx, nz), m = Math.min(l, p.v * dt * 1.7); if (l > 1e-4) { p.x += nx / l * m; p.z += nz / l * m; }
+    const ty = Math.atan2(-o.tx * p.dir, -o.tz * p.dir); p.yaw += Math.atan2(Math.sin(ty - p.yaw), Math.cos(ty - p.yaw)) * k; p.y += (this.city.podloga(p.x, p.z) - p.y) * Math.min(1, dt * 8);
   }
   alive() { let n = 0; for (const p of this.P) if (p.st < 2) n++; return n; }
   // ofiary w kuli (poziomo r, pionowo do r nad gruntem)
@@ -111,6 +133,7 @@ export class People {
       for (const t of threats) { const d = Math.hypot(t.x - p.x, t.z - p.z); if (d / t.r < td / (tr || 1)) { td = d; tx = t.x; tz = t.z; tr = t.r; } }
       if (td < tr) { if (p.st === 0) { p.v = rnd(4.6, 6.4); p.ph += 1; } p.st = 1; p.calm = 8; }
       else if (p.st === 1) { p.calm -= dt; if (p.calm <= 0) { p.st = 0; p.v = rnd(1.1, 1.6); } }
+      if (p.e !== undefined && C.siec) { this.krokS(p, dt, tx, tz); this.anim(p, i, dt); if (p.st === 1 && cam && Math.abs(p.x - cam.x) < 40 && Math.abs(p.z - cam.z) < 40) panicNear++; continue; }
       const ax = p.axis, old = ax === 0 ? p.x : p.z;
       // uciekając: nie biegnij w stronę potwora
       if (p.st === 1) {
@@ -142,13 +165,13 @@ export class People {
       else if (p.z > lim || p.z < lo) { p.z = Math.max(lo, Math.min(lim, p.z)); p.dir = -p.dir; }
       p.y += (C.groundAt(p.x, p.z) - p.y) * Math.min(1, dt * 6);
       p.yaw = p.axis === 0 ? (p.dir > 0 ? -Math.PI / 2 : Math.PI / 2) : p.dir > 0 ? Math.PI : 0;
-      p.ph += dt * p.v * 3.4;
-      W[i * 2] = p.ph; W[i * 2 + 1] = p.st === 1 ? (i % 3 === 0 ? 1.5 : 0.75) : 0.4;
+      this.anim(p, i, dt);
       if (p.st === 1 && cam && Math.abs(p.x - cam.x) < 40 && Math.abs(p.z - cam.z) < 40) panicNear++;
     }
     this.walk.needsUpdate = true;
     return panicNear;
   }
+  anim(p, i, dt) { const W = this.walk.array; p.ph += dt * p.v * 3.4; W[i * 2] = p.ph; W[i * 2 + 1] = p.st === 1 ? (i % 3 === 0 ? 1.5 : 0.75) : 0.4; }
   render() {
     const m = this._m, q = this._q, e = this._e, ps = this._p, U = this.mesh.userData;
     for (let i = 0; i < this.n; i++) {

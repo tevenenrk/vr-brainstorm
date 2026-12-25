@@ -25,13 +25,14 @@
     #menu h2 { margin: 0 0 8px; font-size: 18px; }
     #menu button { display: block; width: 100%; margin: 7px 0; }
     #menu .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+    #menu .g2 { grid-template-columns: 1fr 1fr; }
     #menu .grid button { margin: 0; padding: 8px 6px; font-size: 13px; }
-    #menu button.cur, #modes button.cur { background: #ffb45a; color: #2a1400; }
+    #menu button.cur, #miasta button.cur, #modes button.cur { background: #ffb45a; color: #2a1400; }
     #menu button.warn { background: #c88ab8; color: #200818; }
-    #modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
-    #modes button { text-align: left; padding: 10px 12px; background: #24384a; color: #e8f4ff; }
-    #modes button span { display: block; font: 12px system-ui, sans-serif; color: #b8cad8; margin-top: 3px; }
-    #modes button.cur span { color: #4a2a08; }
+    #miasta, #modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
+    #miasta button, #modes button { text-align: left; padding: 10px 12px; background: #24384a; color: #e8f4ff; }
+    #miasta button span, #modes button span { display: block; font: 12px system-ui, sans-serif; color: #b8cad8; margin-top: 3px; }
+    #miasta button.cur span, #modes button.cur span { color: #4a2a08; }
     #mode-desc { color: #ffd8a0; min-height: 1.2em; }
     details summary { cursor: pointer; font-size: 13px; color: #a8c8e0; margin: 8px 0 2px; }
     .btns.small a.btn { font-size: 13px; padding: 7px 10px; }
@@ -51,6 +52,10 @@
     <a class="menu-glowne" href="./index.html">☰ Menu główne</a>
     <h1>Godzilla</h1>
     <p>Wybierz tryb, potem wejdź w VR albo graj na komputerze. Powrót do tego menu (⌂ w menu gry) przeładowuje stronę i czyści pamięć.</p>
+    <div id="miasta">
+      <button data-miasto="metropolia"><b>Metropolia</b><span>Wymyślone miasto z wieżowcami nad zatoką</span></button>
+      <button data-miasto="kolobrzeg"><b>Kołobrzeg</b><span>Prawdziwa mapa: port, latarnia, plaża, molo</span></button>
+    </div>
     <div id="modes">
       <button data-mode="free"><b>Swobodnie</b><span>Jesteś potworem, bez przeciwnika</span></button>
       <button data-mode="robot"><b>Walka z robotem</b><span>Robot-bokser od pierwszej chwili</span></button>
@@ -67,6 +72,7 @@
       <button id="btn-start" class="alt">Graj na komputerze</button>
     </div>
     <p id="xr-note"></p>
+    <p style="font-size:11px;color:#8aa0b0">Mapa Kołobrzegu: © autorzy <a href="https://www.openstreetmap.org/copyright" style="color:#a8c8e0">OpenStreetMap</a> (ODbL), Overture Maps Foundation. Wygląd budynków przybliżony.</p>
     <details>
       <summary>Sterowanie i opis</summary>
       <p>Budynki rozpadają się stopniowo: lekki cios zbija szyby i kruszy okładzinę, mocniejszy wybija dziurę. Co straci podparcie, odpada jako bryła i spada. Zniszczone budynki płoną i dymią, ogień powoli przenosi się na sąsiednie segmenty. Po ulicach chodzą mieszkańcy — uciekają przed potworami, giną pod stopami, gruzem, w ogniu i od promienia.</p>
