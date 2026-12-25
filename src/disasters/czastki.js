@@ -132,7 +132,7 @@ export class Obloki {
     for (const z of this.zrodla) z.rysuj(this);
     for (const o of this.items) {
       const t = o.t / o.max, e = 1 - (1 - t) * (1 - t), s = (o.s0 + (o.s1 - o.s0) * e) * (o.dod ? 1.45 * (1 - Math.max(0, (t - 0.65) / 0.35)) : 1.3);
-      const u = (1 - t), a = o.a * (o.dod ? Math.min(1, u * 3) : Math.min(1, t * 9 + 0.25) * Math.min(1, u * 2.1));
+      const u = (1 - t), a = o.a * (o.dod ? Math.min(1, u * 3) : Math.min(1, Math.max(t * 5, o.t * 6) + 0.03) * Math.min(1, u * 2.1));
       this.daj(o.x, o.y, o.z, s, o.rot, o.kl, o.r0 * u + o.r1 * t, o.g0 * u + o.g1 * t, o.b0 * u + o.b1 * t, a, o.zar * u * u, o.dod, o.vx * o.smuga, o.vy * o.smuga, o.vz * o.smuga);
     }
     const n = this.n, A = this.b[0], K = this.klucz, H = this.licz; H.fill(0);

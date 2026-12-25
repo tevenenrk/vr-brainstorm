@@ -896,6 +896,16 @@ Narzędzia: `narzedzia/lod-buduj.mjs` (robi lekkie wersje), `narzedzia/lod-ruchy
 - Nowa gra nie zostawia już w pamięci rzeczy z poprzedniej.
 - Artyleria, bitwa, flak i symulator bomby mają ten sam miękki dym i ogień co katastrofy. Gdy gogle nie nadążają, obłoków powstaje mniej.
 
+- Wszystkie tryby przygotowują materiały przy wczytaniu, także potwora i falę uderzeniową w katastrofach. Dawne liczenie planety i mgławicy w każdym pikselu zastąpiły gotowe mapy robione raz na starcie.
+
+## Wygląd otoczenia i materiałów
+
+- Makiety stoją w pomieszczeniach zamiast w pustce: sala sztabowa (artyleria, bitwa, flak), sala zamkowa (średniowiecze), obserwatorium w górach (katastrofy, bomba, stół pinów), sala treningowa (postać).
+  Przy bardzo dużym powiększeniu stołu ściany znikają i widać krajobraz. W trybie MR sali nie ma, widać prawdziwy pokój.
+- Ziemia, woda, dym, skóra Godzilli, metal robota, poszycie statków i chmury mają szczegóły dorysowywane przez kartę graficzną, bez dodatkowych trójkątów.
+
+Technicznie: `src/sala.js` (`sala(styl, {stol, pol})`), `src/szczegol.js` (`grunt`, `woda`, `plamy`, `skora`, `metal`, `CHMURY`), `src/space/backdrop.js` (`wypal` — mapy planety i mgławicy).
+
 Technicznie: `src/usprawnienia.js` (`sklej` — łączenie części, `wyrzuc` — usuwanie ze zwolnieniem pamięci, `rozgrzej` — przygotowanie materiałów),
 `src/drzewa.js` (wersje drzew i cień terenu), `src/lod.js` (tłum). Usuwając coś ze sceny na stałe, użyj `wyrzuc`, nie samego `scene.remove`.
 
@@ -921,6 +931,7 @@ Kostucha po angielsku mówi „It is time” (`assets/reaper/its_time.mp3`, synt
 - `src/enemies.js`: fale piechoty i czołgów, marsz z omijaniem wody, atak na wioskę i obrażenia.
 - `src/effects.js`: wybuchy, źródła dymu i ognia, zasięg fali uderzeniowej i dźwięk przestrzenny (generowany proceduralnie).
 - `src/disasters/czastki.js`: miękkie obłoki dymu i ognia, gruz, grzyb atomowy i fala uderzeniowa (używane przez wszystkie makiety).
+- `src/sala.js`, `src/szczegol.js`: pomieszczenia wokół makiet i szczegóły materiałów (opis w „Wygląd otoczenia i materiałów”).
 - `src/usprawnienia.js`, `src/drzewa.js`: wspólne przyspieszenia (opis w „Płynność i pamięć”).
 - `src/table.js`: chwytanie, obracanie i skalowanie platformy jedną albo dwiema rękami.
 - `src/hud.js`: panel na nadgarstku i menu opcji.
