@@ -11,8 +11,8 @@
     #panel h1 { margin: 0 0 6px; font-size: 22px; color: #ff7a60; font-family: Georgia, serif; letter-spacing: 1px; }
     #panel p { margin: 6px 0; font-size: 13px; line-height: 1.45; color: #d4c4be; }
     .btns { display: flex; gap: 8px; margin: 12px 0 6px; flex-wrap: wrap; }
-    button, a.btn { font: 600 15px system-ui, sans-serif; padding: 10px 14px; border-radius: 10px; border: 0; background: #e06a50; color: #200806; cursor: pointer; text-decoration: none; }
-    button.alt, a.btn.alt { background: #cfe8ff; color: #102233; }
+    button, .btn { font: 600 15px system-ui, sans-serif; padding: 10px 14px; border-radius: 10px; border: 0; background: #e06a50; color: #200806; cursor: pointer; text-decoration: none; }
+    button.alt, .btn.alt { background: #cfe8ff; color: #102233; }
     button:disabled { background: #3a3030; color: #8a7a78; cursor: not-allowed; }
     #xr-note { color: #ffcf8a; min-height: 1em; }
     kbd { background: #3a2a28; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
@@ -37,9 +37,13 @@
     <p>Na Quest: zrób wcześniej skan pokoju (Ustawienia → Przestrzeń fizyczna → Ustawienia przestrzeni) i zaznacz w nim drzwi. Przy wejściu zezwól stronie na dostęp do danych przestrzeni. Najlepiej w słuchawkach.</p>
     <div class="btns">
       <button id="btn-ar">Mixed Reality</button>
+      <button id="btn-moj">Twój pokój</button>
       <button id="btn-vr" class="alt">VR (pokój zastępczy)</button>
     </div>
     <p id="xr-note"></p>
+    <p><b>Twój pokój</b> — zamiast obrazu z kamer widzisz wierny model swojego pokoju. Zasłania on prawdziwe rzeczy i ludzi, więc zrób miejsce i nie chodź, jeśli model nie pokrywa się ze ścianami.</p>
+    <div class="btns"><label class="btn alt" for="plik-pokoju" tabindex="0">Inny pokój (.glb)</label><input id="plik-pokoju" type="file" accept=".glb,model/gltf-binary" hidden><button id="usun-pokoj" class="alt" hidden>Przywróć domyślny</button></div>
+    <p id="opis-pokoju"></p>
     <p><b>Na komputerze</b> (pokój zastępczy): <kbd>Spacja</kbd> — start, <kbd>WASD</kbd> + przeciąganie myszą — ruch i rozglądanie, <kbd>M</kbd> — widok z góry, <kbd>K</kbd> — skan i ścieżka, <kbd>P</kbd> — wskaż drzwi, <kbd>Esc</kbd> — przerwij.</p>
   </div>
   <div id="hud"></div>
