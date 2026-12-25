@@ -1,3 +1,4 @@
+import { rozgrzej } from '../usprawnienia.js';
 import { sala } from '../sala.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -319,3 +320,4 @@ renderer.setAnimationLoop(() => {
 });
 newBattle();
 window.__battle = { lod, renderer, table, simStep, battle, camera, controls, menuAction, THREE, terrain };
+rozgrzej(renderer, scene, camera);      // materiały gotowe, zanim cokolwiek wybuchnie

@@ -1,3 +1,4 @@
+import { rozgrzej } from '../usprawnienia.js';
 import { sala } from '../sala.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -624,3 +625,4 @@ renderer.setAnimationLoop(() => {
 });
 
 window.__flak = { lod, renderer, table, simStep, THREE, flak, air, terrain, camera, controls, menuAction, state, get box() { return box; }, onTrigger, nextWave, setRole, moveBox, setBoxFromCorners };
+rozgrzej(renderer, scene, camera);      // materiały gotowe, zanim cokolwiek wybuchnie

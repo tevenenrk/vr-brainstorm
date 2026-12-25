@@ -1,3 +1,4 @@
+import { metal } from '../szczegol.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sklej } from '../usprawnienia.js';
@@ -51,7 +52,10 @@ function reactorCore(x, y, z, hex) {
   m.add(halo);
   return m;
 }
-const HULL_MAT = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+const HULL_MAT = metal(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { pl: [1.9, 0.48], brud: 0.8 });
+// poszycie krążowników: płyty wielkości domu, a w nich rzędy oświetlonych okien; wrak — ten sam program graficzny, okopcony i bez świateł
+const krazownik = (okna, o = {}) => metal(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...o }), { pl: [21, 5.2, 1.3], okna, blysk: 0.4 });
+const KADLUB = [krazownik('1.0, 0.86, 0.6'), krazownik('1.0, 0.5, 0.3')], WRAK = krazownik('0.02, 0.012, 0.01', { color: new THREE.Color(0.35, 0.33, 0.32) });
 const glowMat = (hex) => new THREE.MeshBasicMaterial({ color: hex, toneMapped: false });
 
 // ---------- krążownik strony A: „Aurora” (jasny, smukły, czerwone pasy) ----------
@@ -75,7 +79,7 @@ export function cruiserA() {
     ...greebles(R, 60, -60, 60, 35, 115, 265, W2), ...greebles(R, 30, -60, 60, -35, 115, 265, W2, -1),
   ]);
   const g = new THREE.Group();
-  const parts = [front, mid, rear].map((geo) => { const m = new THREE.Mesh(geo, HULL_MAT); g.add(m); return m; });
+  const parts = [front, mid, rear].map((geo) => { const m = new THREE.Mesh(geo, KADLUB[0]); g.add(m); return m; });
   // światła: okna mostka, silniki
   const lights = new THREE.Group(); g.add(lights);
   const win = glowMat(0xfff0c0);
@@ -116,7 +120,7 @@ export function cruiserB() {
     ...greebles(R, 50, -60, 60, 43, 150, 250, G2), ...greebles(R, 30, -60, 60, -43, 150, 250, G2, -1),
   ]);
   const g = new THREE.Group();
-  const parts = [front, mid, rear].map((geo) => { const m = new THREE.Mesh(geo, HULL_MAT); g.add(m); return m; });
+  const parts = [front, mid, rear].map((geo) => { const m = new THREE.Mesh(geo, KADLUB[1]); g.add(m); return m; });
   const lights = new THREE.Group(); g.add(lights);
   const win = glowMat(0xff8060), eng = glowMat(0xff5a3a);
   for (let k = 0; k < 7; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 0.5), win); m.position.set(-15 + k * 5, 132, 139.6); lights.add(m); }
@@ -168,4 +172,4 @@ export const FIGHTER = [
   { name: 'Jaskółka', guns: [[-5.3, 0, -2.4], [5.3, 0, -2.4]], engines: [[-1.3, 0, 5.6], [1.3, 0, 5.6]], glow: 0x8ad0ff, eye: [0, 0.95, -0.9] },
   { name: 'Kosa', guns: [[-0.8, -0.55, -5.6], [0.8, -0.55, -5.6]], engines: [[0, 0.2, 4.8], [-1.2, 0.15, 4.5], [1.2, 0.15, 4.5]], glow: 0xff7050, eye: [0, 1.0, -1.3] },
 ];
-export { HULL_MAT, glowMat, tint, box, cyl, vcyl, taper, C, rng, greebles };
+export { HULL_MAT, WRAK, glowMat, tint, box, cyl, vcyl, taper, C, rng, greebles };

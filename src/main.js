@@ -1,3 +1,4 @@
+import { rozgrzej } from './usprawnienia.js';
 import { sala } from './sala.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -666,3 +667,4 @@ window.__sim = {
   THREE, controls, table, scene, terrain, battery, enemies, tableRoot, camera, newGame, onTrigger, menuAction, toggleLock,
   get aim() { return aim; }, set aim(v) { aim = v; }, get lock() { return lock; }, set lock(v) { lock = v; }, CRATER,
 };
+rozgrzej(renderer, scene, camera);      // materiały gotowe, zanim cokolwiek wybuchnie

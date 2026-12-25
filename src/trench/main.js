@@ -1,3 +1,4 @@
+import { CHMURY, uChmur } from '../szczegol.js';
 import * as THREE from 'three';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { CanvasPanel } from '../hud.js';
@@ -40,9 +41,9 @@ let kopula = null;
 const kolNieba = { top: { value: new THREE.Color(0x4a5058) }, mid: { value: new THREE.Color(0x8a7a6a) }, bot: { value: FOG } };
 {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(450, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: kolNieba,
+    uniforms: uChmur(kolNieba),
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top, mid, bot; varying vec3 vP; void main(){ float y = vP.y; vec3 c = y < 0.05 ? mix(bot, mid, smoothstep(-0.05, 0.05, y)) : mix(mid, top, smoothstep(0.05, 0.5, y)); gl_FragColor = vec4(c, 1.0); \n#include <colorspace_fragment>\n}' }));
+    fragmentShader: CHMURY + 'uniform vec3 top, mid, bot; varying vec3 vP; void main(){ float y = vP.y; vec3 c = y < 0.05 ? mix(bot, mid, smoothstep(-0.05, 0.05, y)) : mix(mid, top, smoothstep(0.05, 0.5, y)); c = chmury(c, normalize(vP), vec3(-0.5, 0.45, -0.6), 0.66, mix(mid, vec3(1.0), 0.16) * 1.12, top * 0.72); gl_FragColor = vec4(c, 1.0); \n#include <colorspace_fragment>\n}' }));
   sky.frustumCulled = false; sky.renderOrder = -1; kopula = sky;
   scene.add(sky);
 }

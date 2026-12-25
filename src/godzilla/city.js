@@ -1,3 +1,4 @@
+import { grunt, woda, plynie, plamy } from '../szczegol.js';
 import * as THREE from 'three';
 import { wyrzuc } from '../usprawnienia.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -295,14 +296,14 @@ export class City {
     for (let n = 0; n <= NB; n++) { const s = -HALF + n * (BLOCK + STREET) + STREET / 2; c.beginPath(); c.moveTo(X(s), 0); c.lineTo(X(s), S); c.stroke(); c.beginPath(); c.moveTo(0, X(s)); c.lineTo(S, X(s)); c.stroke(); }
     c.setLineDash([]);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const city = new THREE.Mesh(new THREE.PlaneGeometry(ext * 2, ext * 2).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex }));
+    const city = new THREE.Mesh(new THREE.PlaneGeometry(ext * 2, ext * 2).rotateX(-Math.PI / 2), plamy(new THREE.MeshLambertMaterial({ map: tex }), { s: 60 }));
     this.group.add(city);
     // okolica: trawa, plaża i zatoka od południa
-    const far = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2).translate(0, -1.6, 0), new THREE.MeshLambertMaterial({ color: 0x5a6a44 }));
+    const far = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2).translate(0, -1.6, 0), grunt(new THREE.MeshLambertMaterial({ color: 0x5f7a42 }), { s: 0.4 }));
     this.group.add(far);
-    const beach = new THREE.Mesh(new THREE.PlaneGeometry(4000, 34).rotateX(-Math.PI / 2).translate(0, -0.8, WATER_Z - 10), new THREE.MeshLambertMaterial({ color: 0xc8b88a }));
+    const beach = new THREE.Mesh(new THREE.PlaneGeometry(4000, 34).rotateX(-Math.PI / 2).translate(0, -0.8, WATER_Z - 10), plamy(new THREE.MeshLambertMaterial({ color: 0xc8b88a }), { s: 40, moc: 0.6 }));
     this.group.add(beach);
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(4000, 2000).rotateX(-Math.PI / 2).translate(0, -1.2, WATER_Z + 1000), new THREE.MeshLambertMaterial({ color: 0x2a5a78, transparent: true, opacity: 0.88 }));
+    const water = plynie(new THREE.Mesh(new THREE.PlaneGeometry(4000, 2000).rotateX(-Math.PI / 2).translate(0, -1.2, WATER_Z + 1000), woda(new THREE.MeshLambertMaterial({ color: 0x2a6284, transparent: true, opacity: 0.9 }), { s: 0.35 })));
     this.group.add(water);
     const seabed = new THREE.Mesh(new THREE.PlaneGeometry(4000, 2000).rotateX(-Math.PI / 2).translate(0, -14, WATER_Z + 1000), new THREE.MeshLambertMaterial({ color: 0x3a4a3a }));
     this.group.add(seabed);
@@ -313,7 +314,7 @@ export class City {
   rubbleInit() {
     this.rubVis = new Float32Array(RN * RN); this.colH = new Float32Array(RN * RN);
     const g = new THREE.PlaneGeometry(RN * RG, RN * RG, RN, RN).rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshLambertMaterial({ color: 0x8e887c, flatShading: true });
+    const mat = plamy(new THREE.MeshLambertMaterial({ color: 0x8e887c, flatShading: true }), { s: 14, moc: 1.3 });
     this.rubbleMesh = new THREE.Mesh(g, mat); this.rubbleMesh.frustumCulled = false;
     this.group.add(this.rubbleMesh);
     this.rubbleDirty = true; this.rubbleT = 0; this.updateRubbleMesh();

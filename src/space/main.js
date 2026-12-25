@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CanvasPanel } from '../hud.js';
+import { metal } from '../szczegol.js';
 import { Backdrop } from './backdrop.js';
 import { Battle, SIDE_NAME, EL_NAME } from './battle.js';
 import { fighterAGeo, fighterBGeo, FIGHTER, HULL_MAT } from './models.js';
@@ -36,7 +37,7 @@ const SUN = new THREE.Vector3(-0.55, 0.35, 0.75).normalize();
 const sunL = new THREE.DirectionalLight(0xfff0dc, 2.6); sunL.position.copy(SUN).multiplyScalar(1000); scene.add(sunL);
 scene.add(new THREE.HemisphereLight(0x6a80aa, 0x2a4a7a, 1.1));
 const fill = new THREE.DirectionalLight(0x6a90d0, 0.9); fill.position.copy(SUN).multiplyScalar(-1000).add(new THREE.Vector3(0, -600, 0)); scene.add(fill);     // poświata od planety
-const back = new Backdrop(scene, SUN);
+const back = new Backdrop(scene, SUN); back.wypal(renderer);
 const battle = new Battle(scene);
 const troops = new Troops(scene);
 const lod = nowyLod('kosmos', { budzet: 140000 }); document.getElementById('btn-modele').style.display = 'none'; modeleKosmos(lod, { troops, scene });      // przełącza je „Modele z paczki” w menu
@@ -52,7 +53,7 @@ const SIDE_COL = [0xff7a5a, 0x7aff8a];
 
 // ---------- kokpit (przestrzeń: oko pilota w (0,0,0), przód −Z) ----------
 const cockpitRoot = new THREE.Group(); scene.add(cockpitRoot);
-const STRUT = new THREE.MeshLambertMaterial({ color: 0x3a3e46 }), PANEL = new THREE.MeshLambertMaterial({ color: 0x24272e });
+const STRUT = metal(new THREE.MeshLambertMaterial({ color: 0x3f444d }), { pl: [0.17], blysk: 0.35 }), PANEL = metal(new THREE.MeshLambertMaterial({ color: 0x2a2e36 }), { pl: [0.17], blysk: 0.35 });
 const cockpits = [0, 1].map((side) => {
   const g = new THREE.Group(); g.visible = false; cockpitRoot.add(g);
   const eye = FIGHTER[side].eye;

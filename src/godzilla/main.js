@@ -1,3 +1,4 @@
+import { CHMURY, uChmur } from '../szczegol.js';
 import * as THREE from 'three';
 import { CanvasPanel } from '../hud.js';
 import { City, CW, CH, HALF, WATER_Z } from './city.js';
@@ -53,9 +54,9 @@ const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerH
 camera.rotation.order = 'YXZ';
 const rig = new THREE.Group(); rig.add(camera); scene.add(rig);
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2800, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color(0x5a84b8) }, bot: { value: FOG } },
+  uniforms: uChmur({ top: { value: new THREE.Color(0x3f74b4) }, bot: { value: FOG }, slo: { value: new THREE.Vector3(-300, 500, 200).normalize() } }),
   vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: 'uniform vec3 top, bot; varying vec3 vP; void main(){ gl_FragColor = vec4(mix(bot, top, smoothstep(0.0, 0.45, vP.y)), 1.0); }' }));
+  fragmentShader: `${CHMURY} uniform vec3 top, bot, slo; varying vec3 vP; void main(){ vec3 d = normalize(vP); gl_FragColor = vec4(chmury(mix(bot, top, smoothstep(0.0, 0.5, d.y)), d, slo, 0.52, vec3(0.95, 0.94, 0.92), vec3(0.4, 0.46, 0.55)), 1.0);\n#include <colorspace_fragment>\n}` }));
 sky.frustumCulled = false; sky.renderOrder = -2; scene.add(sky);
 scene.add(new THREE.HemisphereLight(0xdde8f0, 0x6a6458, 1.6));
 const sun = new THREE.DirectionalLight(0xfff0dc, 1.9); sun.position.set(-300, 500, 200); scene.add(sun);

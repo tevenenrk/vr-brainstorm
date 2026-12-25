@@ -1,3 +1,4 @@
+import { rozgrzej } from '../usprawnienia.js';
 import * as THREE from 'three';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { CanvasPanel } from '../hud.js';
@@ -87,7 +88,7 @@ let modelState = 'ładowanie';
 loadModel('./assets/reaper/reaper.glb').then((g) => {
   reaper.useModel(g);
   reaper.root.traverse((o) => { if (o.material) reaperMats.add(o.material); });
-  reaperStencil = null; modelState = 'ok'; rozgrzewka();
+  reaperStencil = null; modelState = 'ok'; reaper.root.visible = true; const g2 = rozgrzej(renderer, scene, camera); if (state.phase === 'setup') reaper.root.visible = false; g2.then(rozgrzewka);
 }).catch((e) => { console.warn('Model kostuchy niedostępny', e); modelState = 'błąd'; });
 
 // zaciemnienie pokoju (rysowane jako pierwsze, przyciemnia obraz z kamer) i czerń po cięciu

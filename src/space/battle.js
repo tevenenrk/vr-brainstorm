@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { wyrzuc } from '../usprawnienia.js';
-import { cruiserA, cruiserB, turretGeo, fighterAGeo, fighterBGeo, FIGHTER, HULL_MAT } from './models.js';
+import { cruiserA, cruiserB, turretGeo, fighterAGeo, fighterBGeo, FIGHTER, HULL_MAT, WRAK } from './models.js';
 import { buildInterior, HG, SPOTS, PARK_Y, BREACH, POD } from './interior.js';
 import { buildPod } from './pods.js';
 
@@ -799,7 +799,7 @@ export class Battle {
         c.pieces = c.M.parts.map((m, k) => {
           const wp = V(), wq = new THREE.Quaternion(); m.getWorldPosition(wp); m.getWorldQuaternion(wq);
           this.scene.attach(m);
-          m.material = m.material.clone(); m.material.color = new THREE.Color(0.35, 0.33, 0.32);
+          m.material = WRAK;
           const dir = V().set(0, k === 3 ? -1 : 0, k === 3 ? 0 : k - 1).applyQuaternion(c.q).add(V().randomDirection().multiplyScalar(0.4));
           return { m, v: dir.multiplyScalar(rnd(8, 20)), w: V().randomDirection().multiplyScalar(rnd(0.02, 0.07)) };
         });

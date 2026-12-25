@@ -1,3 +1,4 @@
+import { metal, zeSkala } from '../szczegol.js';
 import * as THREE from 'three';
 import { Siatka, szkielet, os, staw, Stopy, Sprezyny, Odtwarzacz, clamp, lerp, gl, wrap, rnd } from './ruch.js';
 
@@ -72,7 +73,7 @@ const _a = V(), _b = V(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _
 export class Robot {
   constructor(scene) {
     this.root = new THREE.Group(); scene.add(this.root); const Z = zbuduj(); this.R = Z.R; this.Ri = Z.R.map((m) => m.clone().invert()); this.skel = szkielet(this.root, Z.R); this.B = this.skel.bones; this.C = this.B.map(() => new M4());
-    this.mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }); this.swiatlo = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }); this.root.add(Z.s.mesh(this.mat, this.skel), Z.g.mesh(this.swiatlo, this.skel));
+    const ska = { value: 1 }; this.mat = metal(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), { pl: [0.085, 0.026], ska }); this.swiatlo = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide }); this.root.add(zeSkala(Z.s.mesh(this.mat, this.skel), ska), Z.g.mesh(this.swiatlo, this.skel));
     // płomień dysz przy zrywie
     this.plomien = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.4, 8, 1, true).rotateX(Math.PI).translate(0, -0.2, 0), new THREE.MeshBasicMaterial({ color: 0x70c8ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); this.plomien2 = this.plomien.clone(); for (const [p, x] of [[this.plomien, -0.1], [this.plomien2, 0.1]]) { p.position.set(x, 0.04, 0.215); p.rotation.x = 0.6; p.visible = false; p.frustumCulled = false; this.B[KLP].add(p); }
     this.arms = [-1, 1].map((sd) => ({ sd, cur: V(), prev: V(), vel: V() })); this.r = new Odtwarzacz(RUCHY_ROBOTA); this.e = new Odtwarzacz(RUCHY_ROBOTA); this.spr = new Sprezyny(POZA); this.poza = { ...POZA }; this.pR = {}; this.pE = {};

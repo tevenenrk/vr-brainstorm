@@ -1,3 +1,4 @@
+import { skora, zeSkala } from '../szczegol.js';
 import * as THREE from 'three';
 import { Siatka, szkielet, os, staw, Stopy, Sprezyny, clamp, lerp, wrap } from './ruch.js';
 
@@ -98,8 +99,8 @@ export class Kaiju {
     this.rig = rig; this.scene = scene; const C = this.colors = { ...KAIJU_COLORS.green, ...(opts.colors || {}) };
     this.gl = !!opts.head; const Z = zbuduj(C, this.gl); this.R = Z.R; this.Ri = Z.R.map((m) => m.clone().invert());
     this.skel = szkielet(rig, Z.R); this.B = this.skel.bones;
-    this.skinMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }); this.plateMat = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x000000, flatShading: true, side: THREE.DoubleSide });
-    this.cialo = Z.s.mesh(this.skinMat, this.skel); this.plyty = Z.pl.mesh(this.plateMat, this.skel); rig.add(this.cialo, this.plyty); this.flash = 0; this.siatki = [this.cialo, this.plyty];
+    const ska = { value: 1 }; this.skinMat = skora(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { ska }); this.plateMat = skora(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x000000, side: THREE.DoubleSide }), { s: 0.2, w: 0.004, ska });
+    this.cialo = Z.s.mesh(this.skinMat, this.skel); this.plyty = Z.pl.mesh(this.plateMat, this.skel); zeSkala(this.cialo, ska); zeSkala(this.plyty, ska); rig.add(this.cialo, this.plyty); this.flash = 0; this.siatki = [this.cialo, this.plyty];
     if (this.gl) { const o = new Siatka(); for (const sd of [-1, 1]) o.dodaj(new THREE.SphereGeometry(0.017, 8, 6), new M4().compose(V(sd * 0.099, 1.638, -0.095), new THREE.Quaternion(), V(0.75, 0.8, 1.25)), 0xffffff, GLO); this.oczy = o.mesh(new THREE.MeshBasicMaterial({ color: C.eye, toneMapped: false }), this.skel); rig.add(this.oczy); this.siatki.push(this.oczy); }
     this.TN = TN; this.segLen = SEG; this.tailW = []; this.tailP = []; this.tailVel = []; for (let k = 0; k < TN; k++) { this.tailW.push(V()); this.tailP.push(V()); this.tailVel.push(V()); }
     this.stopy = new Stopy(); this.stopy.naZiemi = (f) => { if (this.onStep) this.onStep(this.rig.worldToLocal(_a.set(f.p.x, this.gruntY, f.p.z)).clone(), f.sd); };

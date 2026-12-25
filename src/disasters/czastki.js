@@ -202,16 +202,17 @@ export class Gruz {
 }
 
 // ---------- fala uderzeniowa: pierścień wzbitego pyłu biegnący po ziemi i przezroczysta kopuła ----------
+export const matKopuly = () => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { a: { value: 0 } },
+  vertexShader: 'varying float vR; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vec3 n = normalize(normalMatrix * position); vR = 1.0 - abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'uniform float a; varying float vR; void main(){ gl_FragColor = vec4(vec3(0.85,0.93,1.0) * pow(vR, 2.6) * a, 0.0); }',
+});
 class Fala {
   constructor(fx, p, R, o = {}) {
     this.fx = fx; this.p = p.clone(); this.R = R; this.t = 0; this.T = o.czas || 3.5; this.kol = _c.set(o.kol ?? 0xcabfae).toArray(); this.sz = o.szer ?? Math.max(6, R * 0.035);
     this.N = Math.min(72, 24 + ((R / 9) | 0)); this.f = Array.from({ length: this.N }, (_, i) => [(i / this.N) * 6.283 + rnd(0.05), Math.random() * 6, (Math.random() * 3) | 0, 0.7 + Math.random() * 0.6]);
     if (o.kopula !== false) {
-      this.kop = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { a: { value: 0 } },
-        vertexShader: 'varying float vR; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vec3 n = normalize(normalMatrix * position); vR = 1.0 - abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }',
-        fragmentShader: 'uniform float a; varying float vR; void main(){ gl_FragColor = vec4(vec3(0.85,0.93,1.0) * pow(vR, 2.6) * a, 0.0); }',
-      }));
+      this.kop = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2), matKopuly());
       this.kop.position.copy(p); this.kop.frustumCulled = false; this.kop.renderOrder = 5; fx.parent.add(this.kop);
     }
   }

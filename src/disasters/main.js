@@ -1,9 +1,10 @@
+import { rozgrzej } from '../usprawnienia.js';
 import { sala } from '../sala.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { Sound } from '../effects.js';
-import { EfektyKatastrof } from './czastki.js';
+import { matKopuly, EfektyKatastrof } from './czastki.js';
 import { TableManipulator } from '../table.js';
 import { World, MAP_SCALE, W, BASE_Y, RESERVOIR_LEVEL, RIVER, DAM, coastX } from './world.js';
 import { Fluid } from './fluid.js';
@@ -11,6 +12,7 @@ import { Agents } from './agents.js';
 import { FireSystem } from './scenarios.js';
 import { DISASTERS, KLAWISZE } from './lista.js';
 import { MeteorytyRys } from './meteoryt.js';
+import { Kaiju } from '../godzilla/kaiju.js';
 import { WojskoRys } from './potwor.js';
 import { tankGeometry } from '../enemies.js';
 import { dodajDzwieki } from './dzwieki.js';
@@ -548,3 +550,6 @@ renderer.setAnimationLoop(() => {
 });
 
 window.__dis = { scene, czlowiek, ctrls, lod, DISASTERS, renderer, simulate, THREE, world, water, lava, agents, scenarios: () => scenarios, startDisaster, resetWorld, camera, controls, ctx, effects, fire, coastX, BASE_Y, menu, hud, menuAction, nr: (k) => DISASTERS.findIndex((d) => d.key === k), uspokoj: () => { flashLight = 0; dark = darkTarget; } };
+// ukryte wzorce potwora i fali uderzeniowej: karta graficzna poznaje ich materiały przy wczytaniu, a nie w chwili pojawienia się
+{ const z = new THREE.Group(); z.visible = false; z.name = 'zapas'; world.group.add(z); const k = new Kaiju(new THREE.Group(), z, { head: true, light: false }); z.add(k.rig, new THREE.Mesh(new THREE.BufferGeometry(), matKopuly())); k.rig.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); }
+rozgrzej(renderer, scene, camera);      // materiały gotowe, zanim cokolwiek wybuchnie

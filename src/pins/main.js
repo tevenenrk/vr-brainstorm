@@ -412,7 +412,7 @@ function placeTable() {
 
 // ---------- komputer ----------
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.minDistance = 0.05; controls.maxDistance = 8;
+controls.enableDamping = true; controls.minDistance = 0.05; controls.maxDistance = 6.5;
 const mouse = new THREE.Vector2();
 let mouseInside = false, downAt = null, desktopDrawing = false, shiftBrush = false, drawLift = 0.05;
 const keys = new Set();
