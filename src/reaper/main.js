@@ -2,13 +2,14 @@ import { rozgrzej } from '../usprawnienia.js';
 import * as THREE from 'three';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
 import { CanvasPanel } from '../hud.js';
-import { Room, NavGrid, itemsFromXR, simulatedItems } from './room.js';
+import { Room, NavGrid, itemsFromXR, simulatedItems, pointInPoly } from './room.js';
 import { Reaper, POSES, SWING, lerpPose, loadModel } from './reaper.js';
 import { FirePortal, K_FULL } from './fire.js';
 import { Afterlife, T_LIGHT } from './afterlife.js';
 import { Judgement } from './judgement.js';
 import { ReaperAudio } from './audio.js';
 import { Pokoj, drzwiTex } from './pokoj.js';
+import { MojPokoj } from './mojpokoj.js';
 import { odbicia } from './kosa.js';
 import { Czastki, uszum, ADD } from './szum.js';
 import '../usprawnienia.js';
@@ -22,7 +23,7 @@ const clamp01 = (t) => Math.max(0, Math.min(1, t));
 
 // ---------- panel ----------
 class Panel extends CanvasPanel {
-  constructor() { super(720, 660, 0.46); this.buttons = []; this.hover = -1; }
+  constructor() { super(720, 804, 0.46); this.buttons = []; this.hover = -1; }
   hit(px, py) { return this.buttons.findIndex((b) => px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h); }
   draw(o) {
     const key = JSON.stringify([o, this.hover]);
@@ -47,6 +48,8 @@ class Panel extends CanvasPanel {
     btn(30, y, 660, 80, o.picking ? 'Wskaż kontrolerem miejsce drzwi…' : '▶  START', o.picking ? 'pick' : 'start', o.picking ? '#5a4a1a' : '#7a1a14'); y += 94;
     btn(30, y, 325, 60, o.scan ? 'Skan: ukryj' : 'Skan: pokaż', 'scan'); btn(365, y, 325, 60, 'Wskaż drzwi ręcznie', 'pick'); y += 72;
     btn(30, y, 325, 60, 'Zeskanuj pokój', 'capture'); btn(365, y, 325, 60, o.xr ? 'Wyjdź' : 'Widok z góry', o.xr ? 'exit' : 'top'); y += 72;
+    btn(30, y, o.obroc ? 440 : 660, 60, o.moj, 'moj', '#33402e'); if (o.obroc) btn(480, y, 210, 60, 'Obróć o 180°', 'obroc', '#33402e'); y += 72;
+    if (o.uklad) { btn(30, y, 325, 60, o.uklad, 'uklad', '#33402e'); btn(365, y, 325, 60, o.reczne ? 'Gotowe, zapisz' : 'Dopasuj ręcznie', 'reczne', o.reczne ? '#7a5a14' : '#33402e'); y += 72; }
     btn(30, y, 660, 56, '☰ Menu główne', 'menu', '#3a1a30'); y += 70;
     c.font = '20px system-ui, sans-serif'; c.fillStyle = '#a8908a';
     c.fillText(o.xr ? 'Spust: wybór · w trakcie sceny B/Y: przerwij' : 'Spacja: start · WASD + mysz: ruch · K: skan · M: widok z góry', 30, y + 10);
@@ -130,6 +133,7 @@ const tunnelMat = new THREE.ShaderMaterial({
     }`,
 });
 const pokoj = new Pokoj(scene, { ...S1, stencilFunc: THREE.NotEqualStencilFunc });
+const moj = new MojPokoj(scene, { ...S1, stencilFunc: THREE.NotEqualStencilFunc });     // model prawdziwego pokoju gracza (jeśli go wczytał)
 // materiały kostuchy: za progiem widać ją tylko przez otwór drzwi
 const reaperMats = new Set();
 reaper.root.traverse((o) => { if (o.material) reaperMats.add(o.material); });
@@ -175,10 +179,13 @@ function geoFromTris(tris) {
 function clearGroup(g) { for (const c of [...g.children]) { g.remove(c); if (c !== fireP.group) c.traverse((o) => { if (o !== fireP.points) o.geometry?.dispose(); }); } }
 function buildRoom(newItems) {
   items = newItems;
-  room = new Room(items, user);
+  if (!state.ar && !moj.wolne) moj.postaw({ x: 0, z: 0.1 }, { x: 0, z: -1 });      // VR i komputer; w MR swobodne ustawienie robi szukajSkanu()
+  moj.ustaw(state.ar, items);
+  room = new Room(moj.gotowy ? moj.items() : items, user);
   nav = new NavGrid(room, user);
   clearGroup(roomGroup); clearGroup(debugGroup);
   for (const oc of room.occluders) {
+    if (!oc.tris.length) continue;
     const m = new THREE.Mesh(geoFromTris(oc.tris), oc.kind === 'wall' ? wallMat : furnMat);
     m.renderOrder = oc.kind === 'wall' ? -2 : -4; m.userData.kind = oc.kind;
     m.visible = state.ar; roomGroup.add(m);
@@ -201,7 +208,9 @@ function chooseDoor() {
   if (manualDoor) { door = manualDoor; doorSource = 'manual'; }
   else if (room.doors.length) {
     // przy kilku drzwiach: najdalsze od gracza
-    door = room.doors.reduce((a, b) => (b.c.distanceTo(user) > a.c.distanceTo(user) ? b : a)); doorSource = 'auto';
+    // w modelu pokoju wiadomo, co stoi pod drzwiami: zastawionymi (np. balkon za choinką) nie wejdzie
+    const wolne = moj.gotowy ? room.doors.filter((d) => !room.obstacles.some((o) => [0.3, 0.6].some((k) => pointInPoly(d.c.x + d.n.x * k, d.c.z + d.n.z * k, o.poly)))) : [];
+    door = (wolne.length ? wolne : room.doors).reduce((a, b) => (b.c.distanceTo(user) > a.c.distanceTo(user) ? b : a)); doorSource = 'auto';
   } else { door = room.fallbackDoor(user, fwd()); doorSource = room.walls.length ? 'wall' : 'portal'; }
   buildDoor();
 }
@@ -237,20 +246,22 @@ function setPortal(k, f) {
 }
 // AR: okludery niewidoczne (tylko głębia), wnętrze pokoju to obraz z kamer
 function applyMode() {
-  const vis = !state.ar;
+  const mam = moj.gotowy, vis = !state.ar && !mam;
   for (const m of [furnMat, wallMat]) m.colorWrite = false;
-  for (const o of roomGroup.children) o.visible = !vis;      // bez MR rysuje się umeblowany pokój, a bryły ze skanu służą tylko do wskazywania drzwi
-  pokoj.g.visible = vis;
-  doorGroup.traverse((o) => { if (o.userData.kind === 'visual') o.visible = vis; if (o.userData.kind === 'debug') o.visible = state.scan; if (o.userData.kind === 'luna') o.visible = !vis; });
+  for (const o of roomGroup.children) { o.visible = !vis && (!mam || o.userData.kind === 'floor'); if (o.userData.kind === 'floor') o.position.y = mam ? 0.012 : 0; }      // bez MR rysuje się umeblowany pokój, a bryły ze skanu służą tylko do wskazywania drzwi
+  pokazPokoj(true); moj.pokazWidok(); cienMat.opacity = mam ? 0.32 : 0.55;
+  doorGroup.traverse((o) => { if (o.userData.kind === 'visual') o.visible = vis; if (o.userData.kind === 'debug') o.visible = state.scan; if (o.userData.kind === 'luna') { o.visible = !vis; o.position.y = mam ? 0.012 : 0; } });
   debugGroup.visible = state.scan;
   pathLine.visible = state.scan;
   scene.background = state.ar ? null : BG;
 }
 
+function pokazPokoj(v) { pokoj.g.visible = v && !state.ar && !moj.gotowy; moj.g.visible = v && moj.gotowy; }
+
 // ---------- sekwencja ----------
 function resetVisuals() {
   black.visible = false; endShown = false; cutDone = false; closeT = -1; glared = false;
-  afterlife.stop(); judge.stop(); rp.judgeMode = null; if (camera.far !== 60) { camera.far = 60; camera.updateProjectionMatrix(); } roomGroup.visible = doorGroup.visible = pokoj.s.visible = true; pokoj.g.visible = !state.ar;
+  afterlife.stop(); judge.stop(); rp.judgeMode = null; if (camera.far !== 60) { camera.far = 60; camera.updateProjectionMatrix(); } roomGroup.visible = doorGroup.visible = pokoj.s.visible = true; pokazPokoj(true);
   hemi.intensity = 0.9; key.intensity = 1.4; faceLight.intensity = 1.2;
   fog.czysc(); reaper.dym.czysc(); reaper.smuga.ukryj(); Object.assign(reaper, { dymi: 0, gniew: 0, wskaz: 0, przechylC: 0, zgarb: 0 }); reaper.zar.value = 0;
   reaper.pose = { ...POSES.carry }; reaper.twist = 0; reaper.head.rotation.set(0, 0, 0);
@@ -265,12 +276,13 @@ function rozgrzewka() {
   const kul = []; scene.traverse((o) => { if (o.frustumCulled) { kul.push(o); o.frustumCulled = false; } }); const rysuj = () => renderer.render(scene, camera);
   try {
     reaper.root.visible = true; setReaperStencil(false); setPortal(0.6, 1); fireP.pek = 0.5; fireP.update(0.05, 800); spawnFog(1, 2); fog.update(0.05, 800); reaper.dymi = 1; reaper.updateSzata(0.1, 800); reaper.smuga.mesh.visible = true; rysuj();
-    roomGroup.visible = doorGroup.visible = pokoj.g.visible = pokoj.s.visible = false; afterlife.group.visible = true; rysuj(); afterlife.group.visible = false; judge.pokazWszystko(true); rysuj(); judge.pokazWszystko(false);
+    pokazPokoj(false); roomGroup.visible = doorGroup.visible = pokoj.s.visible = false; afterlife.group.visible = true; rysuj(); afterlife.group.visible = false; judge.pokazWszystko(true); rysuj(); judge.pokazWszystko(false);
   } catch (e) { console.warn('rozgrzewka', e.message); }
   for (const o of kul) o.frustumCulled = true; reaper.root.visible = false; fireP.pek = 0; fireP.cz.czysc(); resetVisuals(); rysuj();
   if (wXR) { renderer.xr.enabled = xrOn; renderer.setRenderTarget(stary); rt.dispose(); } panel.mesh.visible = pan;
 }
 function startSequence() {
+  if (moj.reczne) { moj.recznie(false); przebuduj(); }
   audio.resume();
   audio.silence();
   resetVisuals();
@@ -386,7 +398,7 @@ function update(dt) {
     if (state.t > T_LIGHT) {
       // po ciemności: tunel i światło
       const f = fwd(); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize();
-      black.visible = false; roomGroup.visible = doorGroup.visible = pokoj.g.visible = pokoj.s.visible = false;
+      black.visible = false; pokazPokoj(false); roomGroup.visible = doorGroup.visible = pokoj.s.visible = false;
       afterlife.start(user, Math.atan2(-f.x, -f.z));
       setPhase('light');
     }
@@ -437,7 +449,7 @@ function update(dt) {
     const depth = -(rp.pos.clone().sub(door.c).dot(door.n));        // >0 = za drzwiami
     setReaperStencil(depth > -0.35);
     const lightK = clamp01(1 - (depth - 0.3) / 3.5);
-    const sa = state.ar ? 1 : 0.55; hemi.intensity = 0.9 * sa * (0.15 + 0.85 * lightK); key.intensity = 1.4 * sa * lightK; faceLight.intensity = 1.2 * (depth > 0 ? 0.12 * lightK : clamp01(0.12 - depth)); reaper.dymi = depth < -0.5 ? 1 : 0; reaper.cien.visible = depth < -0.2;
+    const sa = state.ar && !moj.g.visible ? 1 : 0.55; hemi.intensity = 0.9 * sa * (0.15 + 0.85 * lightK); key.intensity = 1.4 * sa * lightK; faceLight.intensity = 1.2 * (depth > 0 ? 0.12 * lightK : clamp01(0.12 - depth)); reaper.dymi = depth < -0.5 ? 1 : 0; reaper.cien.visible = depth < -0.2;
     if (depth > -0.15 && depth < 0.4 && fireK > 0.3) reaper.zar.value = 1;      // przeszła przez ogień: brzegi szaty się żarzą
   }
   reaper.lookAt = ph === 'steps' || ph === 'wait' ? null : user;
@@ -446,6 +458,11 @@ function update(dt) {
   fog.update(dt, pointScale()); reaper.updateSzata(dt, pointScale());
   fireP.update(dt, pointScale());
   tunnelMat.uniforms.t.value = lunaMat.uniforms.t.value = fireP.time % 300;
+  if (moj.g.visible) {
+    // lampa w Twoim pokoju: mruga, przy krokach ledwie się tli, a gdy drzwi zapłoną — gaśnie
+    const lm = ph === 'setup' ? 1 : ph === 'wait' ? (Math.sin(state.t * 17) * Math.sin(state.t * 5.1) > 0.55 ? 0.35 : 0.85) : ph === 'steps' ? (Math.sin(state.t * 23) * Math.sin(state.t * 3.7) > 0.1 ? 0.12 : 0.5) : 0;
+    if (moj.update(dt, lm, fireK, door) && ph !== 'setup') audio.grzmot?.();
+  }
   if (!pokoj.g.visible) pokoj.update(dt, 0, 0, 0); else {
     const mruga = ph === 'wait' ? (Math.sin(state.t * 17) * Math.sin(state.t * 5.1) > 0.55 ? 0.35 : 0.85) : ph === 'steps' ? (Math.sin(state.t * 23) * Math.sin(state.t * 3.7) > 0.1 ? 0.12 : 0.5) : 0, sam = ph === 'setup' ? 1 : mruga, wc = ['ignite', 'emerge', 'walk', 'raise', 'swing'].includes(ph);
     if (pokoj.update(dt, sam, ph === 'raise' || ph === 'swing' || (ph === 'walk' && dUser < 2.6) ? 0 : ph === 'walk' ? 0.75 : 1, wc ? clamp01(ph === 'ignite' ? state.t / 3 : 1) : 0)) audio.grzmot?.();
@@ -454,11 +471,11 @@ function update(dt) {
   // tętno i ciemność
   audio.bpm = ph === 'walk' ? 64 + 80 * clamp01(1 - (dUser - STOP) / 3.5) * (dUser < 5 ? 1 : 0) : ph === 'raise' || ph === 'swing' ? 150 : ph === 'ignite' || ph === 'emerge' ? 72 : 0;
   // tło dźwiękowe sceny
-  { const p = pokoj.g.visible ? 1 : 0, jm = ph === 'judge' ? judge.mode : '', w0 = ph === 'light' || ph === 'judge'; audio.w(w0 ? 'hala' : 'pokoj', w0 ? 0.5 : 0.3);
+  { const p = pokoj.g.visible || moj.g.visible ? 1 : 0, jm = ph === 'judge' ? judge.mode : '', w0 = ph === 'light' || ph === 'judge'; audio.w(w0 ? 'hala' : 'pokoj', w0 ? 0.5 : 0.3);
     audio.wiatrLevel = p ? (ph === 'raise' || ph === 'swing' ? 0.2 : 0.45) : ph === 'black' ? 0.25 : ph === 'light' ? 0.4 : jm === 'heaven' ? 0.3 : jm === 'choose' ? 0.25 : 0;
     audio.szeptLevel = ph === 'raise' ? 0.35 : ph === 'light' ? 0.75 * clamp01(state.t / 5) * clamp01((17 - state.t) / 3) : jm === 'hell' ? 0.35 : 0;
     audio.chorLevel = jm === 'heaven' ? 1 : ph === 'light' ? clamp01((state.t - 10) / 8) * 0.8 : jm === 'choose' ? 0.28 : 0; audio.piekloLevel = jm === 'hell' ? 1 : jm === 'choose' ? 0.3 : 0;
-    if (p) audio.tykSrc.position.set(0.2, 1.95, -3.55); audio.tykLevel = p && (ph === 'setup' || ph === 'wait' || ph === 'steps') ? 1 : 0;
+    if (pokoj.g.visible) audio.tykSrc.position.set(0.2, 1.95, -3.55); audio.tykLevel = pokoj.g.visible && (ph === 'setup' || ph === 'wait' || ph === 'steps') ? 1 : 0;
     if ((ph === 'walk' || ph === 'emerge' || ph === 'steps') && reaper.root.visible) { audio.oddT -= dt; if (audio.oddT <= 0) { audio.oddT = 4.4 + Math.random() * 1.8; audio.oddech(smA.set(rp.pos.x, room.floorY + 1.75, rp.pos.z), ph === 'steps' ? 0.5 : 1); } }
     if (jm === 'hell') { audio.oddT -= dt; if (audio.oddT <= 0) { audio.oddT = 4 + Math.random() * 6; if (Math.random() < 0.6) audio.lancuch(0.3); else audio.grzmot(); } } }
   audio.update(dt);
@@ -485,15 +502,20 @@ function cut() {
 
 // ---------- panel / akcje ----------
 function panelLines() {
-  const src = state.ar ? (items.length ? 'Skan pokoju z gogli' : 'Brak skanu pokoju — zrób go w ustawieniach przestrzeni') : state.xr ? 'Pokój zastępczy (VR)' : 'Pokój zastępczy (podgląd na komputerze)';
+  const src = !state.ar && moj.gotowy ? 'Twój pokój (model)' : state.ar ? (items.length ? 'Skan pokoju z gogli' : 'Brak skanu pokoju — zrób go w ustawieniach przestrzeni') : state.xr ? 'Pokój zastępczy (VR)' : 'Pokój zastępczy (podgląd na komputerze)';
   const L = [[src, items.length || !state.ar ? '#e6d8d2' : '#ffb070']];
+  if (moj.gotowy && !moj.naSkan) { if (state.ar) L.push([moj.tryb === 'auto' ? 'Twój pokój: skan nie pasuje, stoi swobodnie' : 'Twój pokój: ustawiony swobodnie', '#ffb070']); }
+  else if (moj.gotowy) L.push(moj.pewne ? ['Twój pokój: nałożony', '#9fe0a0'] : ['Twój pokój: sprawdź kierunek — w razie czego „Obróć o 180°”', '#ffb070']);
+  else if (moj.model && moj.widok !== 'wylaczony') L.push(['Twój pokój: szukam ścian w skanie…', '#ffb070']);
   if (room) {
-    L.push([`Podłoga: ${room.floorPoly ? 'tak' : 'brak'} · ściany: ${room.walls.length} · meble: ${room.obstacles.length}`]);
+    L.push([`Podłoga: ${room.floorPoly ? 'tak' : 'brak'} · ściany: ${room.walls.length} · meble: ${moj.gotowy ? moj.ileMebli : room.obstacles.length}`]);
     const ds = { auto: `Drzwi: znalezione w skanie${room.doors.length > 1 ? ` (${room.doors.length}, wybrane najdalsze)` : ''}`, manual: 'Drzwi: wskazane ręcznie', wall: 'Drzwi: brak w skanie — wejdzie z najdalszej ściany', portal: 'Drzwi: brak — otworzy się portal przed Tobą' }[doorSource];
     L.push([ds, doorSource === 'auto' || doorSource === 'manual' ? '#9fe0a0' : '#ffb070']);
   }
   if (modelState !== 'ok') L.push([modelState === 'błąd' ? 'Model kostuchy: błąd wczytania (zastępczy)' : 'Model kostuchy: wczytywanie…', '#ffb070']);
-  L.push([state.voice === 'tts' ? 'Głos: syntezator przeglądarki' : 'Stań na środku pokoju i naciśnij START.', '#a8908a']);
+  if (moj.reczne) L.push(['Prawa gałka: przesuń pokój, lewa: obróć.', '#ffe08a']);
+  else if (moj.gotowy && !moj.naSkan && state.xr) L.push(['Prawa gałka: chodzenie, lewa: obrót.', '#a8908a']);
+  else L.push([state.voice === 'tts' ? 'Głos: syntezator przeglądarki' : 'Stań na środku pokoju i naciśnij START.', '#a8908a']);
   return L;
 }
 function showPanel() {
@@ -511,10 +533,24 @@ function action(a) {
   else if (a === 'scan') { state.scan = !state.scan; applyMode(); }
   else if (a === 'pick') { state.picking = !state.picking; state.scan = state.scan || state.picking; applyMode(); }
   else if (a === 'capture') { const s = renderer.xr.getSession(); if (s?.initiateRoomCapture) s.initiateRoomCapture().catch?.(() => {}); else flash('Skanowanie pokoju: Ustawienia → Przestrzeń fizyczna → Ustawienia przestrzeni'); }
+  else if (a === 'moj') { if (!moj.model) { if (state.xr) flash('Najpierw wczytaj plik pokoju na stronie, przed wejściem w gogle'); else document.getElementById('plik-pokoju').click(); } else { moj.nastepnyWidok(); manualDoor = null; buildRoom(items); } }
+  else if (a === 'uklad') { moj.zmienTryb(); szukam = 0; moj.wolne = null; manualDoor = null; if (moj.tryb !== 'auto') postawMoj(); przebuduj(); }
+  else if (a === 'reczne') { if (!moj.reczne && !moj.gotowy) postawMoj(); moj.recznie(!moj.reczne); manualDoor = null; przebuduj(); }
+  else if (a === 'obroc') { moj.odwroc(); manualDoor = null; przebuduj(); }
   else if (a === 'menu') window.doMenu();
   else if (a === 'exit') renderer.xr.getSession()?.end();
   else if (a === 'top') { state.top = !state.top; }
 }
+// po przesunięciu modelu: nowa droga, drzwi i przeszkody
+let szukam = 0;
+function postawMoj() { const f = fwd(); f.y = 0; if (f.lengthSq() < 1e-4) f.set(0, 0, -1); f.normalize(); moj.postaw(user, f, room && items.length ? room.floorY : 0); }
+// MR: gdy przez 3 s nie widać ścian tego pokoju, jesteś gdzie indziej — model staje swobodnie wokół Ciebie
+function szukajSkanu(dt) {
+  if (!state.ar || state.phase !== 'setup' || !moj.model || moj.widok === 'wylaczony' || moj.gotowy) { szukam = 0; return; }
+  szukam += dt; if (szukam > (moj.tryb === 'auto' ? 3 : 0.3)) { postawMoj(); przebuduj(); }
+}
+function przebuduj() { room = null; buildRoom(items); }
+const nazwaMoj = () => (!moj.model ? 'Twój pokój: brak pliku' : { pelny: 'Twój pokój: pełny', przejrzysty: 'Twój pokój: przejrzysty', wylaczony: 'Twój pokój: wyłączony' }[moj.widok]);
 let flashT = 0, flashMsg = '';
 function flash(m) { flashMsg = m; flashT = 4; }
 // wskazanie drzwi: promień w ścianę (albo w podłogę → wolnostojący portal)
@@ -523,7 +559,9 @@ function pickDoor(origin, dir) {
   raycaster.set(origin, dir);
   const walls = roomGroup.children.filter((m) => m.userData.kind === 'wall');
   const hit = raycaster.intersectObjects(walls, false)[0];
-  if (hit) {
+  const blisko = hit && moj.gotowy && room.doors.find((d) => Math.hypot(d.c.x - hit.point.x, d.c.z - hit.point.z) < d.w / 2 + 0.25);      // w modelu wskazuje się prawdziwe drzwi
+  if (blisko) manualDoor = blisko;
+  else if (hit) {
     const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); n.y = 0;
     if (n.lengthSq() < 0.1) return false;
     n.normalize();
@@ -576,7 +614,15 @@ function onTrigger(o) {
   }
   if (state.picking) pickDoor(p, d);
 }
-function pollXR() {
+let ruszany = false;
+function pollXR(dt) {
+  // przed startem: ręczne dosunięcie modelu do prawdziwych ścian albo (model stoi swobodnie) chodzenie gałką
+  const chodze = moj.gotowy && !moj.naSkan && !moj.reczne;
+  if (moj.gotowy && state.phase === 'setup' && (moj.reczne || chodze)) {
+    let ile = 0; const osie = (o) => [2, 3].map((i) => { const v = o.source?.gamepad?.axes[i] || 0; return Math.abs(v) > 0.25 ? v : 0; });
+    for (const o of ctrls) { const [x, y] = osie(o); if (!x && !y) continue; if (o.hand === 'left') { if (x) { ile = 1; moj.popraw(0, 0, (chodze ? x * 1.4 : -x * 0.12) * dt, user); } } else { ile = 1; const f = fwd(); f.y = 0; f.normalize(); const v = (chodze ? -1.4 : 0.22) * dt; moj.popraw((-f.z * x - f.x * y) * v, (f.x * x - f.z * y) * v, 0, user); } }
+    if (ruszany && !ile) { moj.zapiszPoprawke(); manualDoor = null; przebuduj(); } ruszany = !!ile;
+  }
   for (const o of ctrls) {
     const gp = o.source?.gamepad;
     o.ray.visible = !!o.source && (state.phase === 'setup');
@@ -597,10 +643,10 @@ async function startXR(mode) {
     audio.resume();
     const ar = mode === 'immersive-ar';
     const session = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'hand-tracking', ...(ar ? ['plane-detection', 'mesh-detection'] : [])] });
-    session.addEventListener('end', () => { state.xr = state.ar = false; document.body.classList.remove('in-xr'); abort(); manualDoor = null; buildRoom(simulatedItems()); resetDesktop(); });
+    session.addEventListener('end', () => { state.xr = state.ar = false; document.body.classList.remove('in-xr'); abort(); manualDoor = null; moj.nowaSesja(); buildRoom(simulatedItems()); resetDesktop(); });
     await renderer.xr.setSession(session);
     document.body.classList.add('in-xr');
-    state.xr = true; state.ar = ar; lastSig = ''; scanTimer = 0; manualDoor = null;
+    state.xr = true; state.ar = ar; lastSig = ''; scanTimer = 0; manualDoor = null; moj.nowaSesja();
     abort();
     if (!ar) buildRoom(simulatedItems());
     else { buildRoom([]); }
@@ -675,7 +721,10 @@ scene.add(userMark);
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 (async () => {
   const vrBtn = document.getElementById('btn-vr'), arBtn = document.getElementById('btn-ar'), note = document.getElementById('xr-note');
-  vrBtn.onclick = () => startXR('immersive-vr'); arBtn.onclick = () => startXR('immersive-ar');
+  const mojBtn = document.getElementById('btn-moj'), wejdz = (w, tryb) => { if (moj.model) { moj.recznie(false); moj.ustawWidok(w); } startXR(tryb); };
+  vrBtn.onclick = () => wejdz('wylaczony', 'immersive-vr'); arBtn.onclick = () => wejdz('wylaczony', 'immersive-ar');
+  // bez pliku najpierw wybór pliku; gogle bez MR (i komputer) pokazują model bez dopasowania
+  mojBtn.onclick = () => { if (!moj.model) document.getElementById('plik-pokoju').click(); else if (!arBtn.disabled) wejdz('pelny', 'immersive-ar'); else if (!vrBtn.disabled) wejdz('pelny', 'immersive-vr'); else { moj.ustawWidok('pelny'); buildRoom(items); } };
   if (!navigator.xr) { note.textContent = window.isSecureContext ? 'Ta przeglądarka nie obsługuje WebXR — podgląd na komputerze.' : 'WebXR wymaga HTTPS.'; vrBtn.disabled = arBtn.disabled = true; return; }
   const [vr, ar] = await Promise.all([navigator.xr.isSessionSupported('immersive-vr').catch(() => false), navigator.xr.isSessionSupported('immersive-ar').catch(() => false)]);
   vrBtn.disabled = !vr; arBtn.disabled = !ar;
@@ -688,16 +737,25 @@ buildRoom(simulatedItems());
 const clock = new THREE.Clock();
 function frame(dt, xrFrame) {
   const xr = renderer.xr.isPresenting;
-  if (xr) { xrFrames++; setUserFromCamera(); pollXR(); readScan(xrFrame, dt); if (xrFrames === 5 && state.phase === 'setup') showPanel(); }
+  if (xr) { xrFrames++; setUserFromCamera(); pollXR(dt); readScan(xrFrame, dt); szukajSkanu(dt); if (xrFrames === 5 && state.phase === 'setup') showPanel(); }
   else { desktopCamera(dt); panel.mesh.visible = false; }
   update(dt);
   userMark.visible = !xr && state.top; userMark.position.set(user.x, (room?.floorY || 0) + 0.03, user.z);
   if (flashT > 0) flashT -= dt;
-  panel.draw({ lines: flashT > 0 ? [...panelLines(), [flashMsg, '#ffe08a']] : panelLines(), scan: state.scan, picking: state.picking, xr });
+  panel.draw({ lines: flashT > 0 ? [...panelLines(), [flashMsg, '#ffe08a']] : panelLines(), scan: state.scan, picking: state.picking, xr, moj: nazwaMoj(), obroc: state.ar && moj.naSkan && moj.gotowy, uklad: state.ar && moj.model && moj.widok !== 'wylaczony' ? (moj.tryb === 'auto' ? 'Ustawienie: na skan' : 'Ustawienie: swobodnie') : '', reczne: moj.reczne });
 }
 renderer.setAnimationLoop((time, xrFrame) => {
   const dt = Math.min(0.05, clock.getDelta());
   frame(dt, xrFrame);
   renderer.render(scene, camera);
 });
-window.__reaper = { ctrls, panel, rozgrzewka, pokoj, audio, judge, afterlife, fireP, get modelState() { return modelState; }, state, rp, reaper, user, look, startSequence, abort, action, frame, update, buildRoom, simulatedItems, camera, renderer, scene, THREE, get room() { return room; }, get nav() { return nav; }, get door() { return door; }, audio };
+// ---------- własny pokój z pliku ----------
+{
+  const plik = document.getElementById('plik-pokoju'), opis = document.getElementById('opis-pokoju'), usun = document.getElementById('usun-pokoj');
+  const gotowe = () => { usun.hidden = !moj.model; opis.textContent = moj.model ? 'Pokój wczytany. Kliknij „Twój pokój”: na miejscu nałoży się na prawdziwe ściany, gdzie indziej stanie wokół Ciebie.' : 'Nie wczytano pokoju. Plik zostaje tylko w tej przeglądarce.'; };
+  const poZmianie = () => { gotowe(); if (state.phase === 'setup') { manualDoor = null; buildRoom(items); rozgrzej(renderer, scene, camera); } };
+  plik.onchange = async () => { const f = plik.files[0]; plik.value = ''; if (!f) return; opis.textContent = 'Wczytuję pokój…'; try { await moj.wczytajPlik(f); poZmianie(); } catch (e) { console.warn('pokój', e); opis.textContent = 'Nie udało się wczytać: wybierz plik salon_na_skan.glb.'; usun.hidden = !moj.model; } };
+  usun.onclick = async () => { await moj.zapomnij(); poZmianie(); };
+  gotowe(); moj.wczytajZapisany().then((jest) => { if (jest) poZmianie(); }).catch((e) => console.warn('pokój', e));
+}
+window.__reaper = { moj, get door() { return door; }, get room() { return room; }, get nav() { return nav; }, przebuduj, ctrls, panel, rozgrzewka, pokoj, audio, judge, afterlife, fireP, get modelState() { return modelState; }, state, rp, reaper, user, look, startSequence, abort, action, frame, update, buildRoom, simulatedItems, camera, renderer, scene, THREE, get room() { return room; }, get nav() { return nav; }, get door() { return door; }, audio };

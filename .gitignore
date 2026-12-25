@@ -1,2 +1,5 @@
 node_modules/
 .DS_Store
+# prywatny model mieszkania
+salon_na_skan.glb
+pokoj.json

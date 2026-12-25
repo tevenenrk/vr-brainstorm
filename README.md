@@ -8,7 +8,7 @@ Strona startowa (`index.html`) to **menu główne** ze wszystkimi 13 trybami —
 - **Bitwa** (`battle.html`): dwie armie walczą same, a Ty obserwujesz i dosyłasz posiłki.
 - **Bomba w skali** (`nuke.html`): makieta 40 × 40 km z miastem i wybuch jądrowy w prawdziwych proporcjach, ze zwolnionym tempem.
 - **Bitwa średniowieczna** (`medieval.html`): miecznicy, łucznicy, włócznicy, kawaleria i katapulty; rozstawiasz i dowodzisz oddziałami albo wcielasz się w żołnierza.
-- **Kostucha** (`reaper.html`): horror w Mixed Reality na zeskanowanym pokoju. Z Twoich drzwi wychodzi kostucha i powoli idzie do Ciebie.
+- **Kostucha** (`reaper.html`): horror w Mixed Reality na zeskanowanym pokoju. Z Twoich drzwi wychodzi kostucha i powoli idzie do Ciebie. Można wczytać model swojego pokoju (GLB z danymi `extras.pokoj`, `src/reaper/mojpokoj.js`): w MR nakłada się na skan, w VR zastępuje stary salon. Plik zostaje w przeglądarce, nie dodawaj go do repozytorium.
 - **Obrona okopów** (`trench.html`): stoisz w okopie ze swoją drużyną i odpierasz kolejne fale wroga; amunicja się kończy, a magazynki noszone są w kieszeniach.
 - **Godzilla** (`godzilla.html`): jesteś potworem wysokości ok. 95 m i rozbijasz miasto, a budynki rozpadają się stopniowo, zależnie od siły i miejsca uderzenia.
 - **Bitwa na orbicie** (`space.html`): dwie floty nad planetą — krążowniki wypuszczają myśliwce; oglądasz z zewnątrz, pilotujesz myśliwiec z kokpitu (start z hangaru, znaczniki, flary, reaktor jako słaby punkt) albo jako żołnierz z oddziałem robisz abordaż krążownika wroga i odpalasz jego autodestrukcję; łodzie desantowe wbijają się w burty i wypuszczają po 20 żołnierzy, a Ty możesz lecieć w jednej z nich.
