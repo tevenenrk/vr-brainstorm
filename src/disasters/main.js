@@ -1,3 +1,4 @@
+import { sala } from '../sala.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
@@ -41,24 +42,6 @@ scene.add(camera);
 
 const env = new THREE.Group();
 scene.add(env);
-{
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x4a6a88) }, bottom: { value: new THREE.Color(0x1a2026) }, dark: { value: 0 } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; uniform float dark; varying vec3 vP; void main(){ float t = smoothstep(-0.1, 0.6, vP.y); vec3 c = mix(bottom, top, t); c = mix(c, vec3(0.09,0.07,0.06), dark); gl_FragColor = vec4(c, 1.0); }',
-  });
-  env.add(new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), skyMat));
-  env.userData.sky = skyMat;
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#2a2f2c'; c.fillRect(0, 0, 256, 256); c.strokeStyle = '#3d4540'; c.lineWidth = 3; c.strokeRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(24, 24); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(24, 64), new THREE.MeshLambertMaterial({ map: tex }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
-  env.add(floor);
-}
 const hemi = new THREE.HemisphereLight(0xe4f0ff, 0x4a3c28, 1.6);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
@@ -69,6 +52,7 @@ scene.add(sun, sun.target);
 // ---------- makieta ----------
 const tableRoot = new THREE.Group();
 scene.add(tableRoot);
+env.add(sala('obserwatorium', { stol: tableRoot, pol: 0.45 }));
 const mapGroup = new THREE.Group();
 mapGroup.scale.setScalar(MAP_SCALE);
 tableRoot.add(mapGroup);
@@ -312,7 +296,7 @@ function sterujCzlowiekiem(o, down, pressed, ax, ay, dt) {
 
 // ---------- komputer ----------
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.minDistance = 0.05; controls.maxDistance = 8;
+controls.enableDamping = true; controls.minDistance = 0.05; controls.maxDistance = 6.5;
 const mouse = new THREE.Vector2();
 let mouseInside = false, downAt = null;
 const raycaster = new THREE.Raycaster();
@@ -545,7 +529,7 @@ renderer.setAnimationLoop(() => {
   sun.intensity = 2.6 * (1 - 0.7 * dark);
   if (!czlowiek.gracz && scene.background) scene.background.copy(SKY).lerp(SKY_DARK, dark);
   if (!czlowiek.gracz && scene.fog) scene.fog.color.copy(SKY).lerp(SKY_DARK, dark);
-  env.userData.sky.uniforms.dark.value = dark;
+  env.children[0].userData.sciemnij(dark);
 
   // obłoki: gdy gogle nie nadążają, nowych powstaje mniej (co najmniej 45%)
   effects.klatka(camera, world.group, dt, xr, SUN_DIR, hemi.intensity / 1.6, sun.intensity / 2.6);

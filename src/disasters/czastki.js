@@ -1,3 +1,4 @@
+import { szumTex } from '../reaper/szum.js';
 import * as THREE from 'three';
 import { Effects, shockRadius } from '../effects.js';
 
@@ -57,16 +58,18 @@ void main(){
   vS = mat3(viewMatrix) * slonce; vG = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0);
 }`;
 const FRAG = `
-uniform sampler2D map; uniform vec3 kSlonce; uniform vec3 kNiebo;
+uniform sampler2D map, szum; uniform vec3 kSlonce; uniform vec3 kNiebo;
 varying vec2 vUv; varying vec4 vKol; varying vec2 vObr; varying vec2 vZar; varying vec3 vS; varying vec3 vG;
 void main(){
   vec4 t = texture2D(map, vUv);
+  vec4 sz = texture2D(szum, vUv * 0.9 + vObr * 0.37 + vKol.a * 0.1); float dr = (sz.r - 0.5) * 0.8 + (sz.b - 0.5) * 0.5; t.a *= mix(1.0, smoothstep(0.08, 0.55, t.a + dr * (1.0 - t.a * 0.55)), 0.9 * (1.0 - vZar.y)); t.b = clamp(t.b + dr * 0.55, 0.0, 1.0); t.rg += (sz.gb - 0.5) * 0.22 * (1.0 - vZar.y);
+  vec2 q = t.rg * 2.0 - 1.0; float brz = dot(q, q); t.a *= mix(1.0, 1.0 - smoothstep(0.3 + dr * 0.5, 1.02 + dr * 0.4, brz) * 0.94, 1.0 - vZar.y); q *= mix(0.62, 1.0, vZar.y);
   float a = t.a * vKol.a;
   if (a < 0.004) discard;
-  vec2 q = t.rg * 2.0 - 1.0; q = vec2(q.x * vObr.x - q.y * vObr.y, q.x * vObr.y + q.y * vObr.x);
+  q = vec2(q.x * vObr.x - q.y * vObr.y, q.x * vObr.y + q.y * vObr.x);
   vec3 N = vec3(q, sqrt(max(0.05, 1.0 - dot(q, q))));
-  float s = max(0.0, dot(N, vS) * 0.6 + 0.4);
-  vec3 c = vKol.rgb * (kNiebo * (0.62 + 0.38 * dot(N, vG)) + kSlonce * s * (0.55 + 0.45 * t.b));
+  float s = max(0.0, dot(N, vS) * 0.5 + 0.5);
+  vec3 c = vKol.rgb * (kNiebo * (0.62 + 0.38 * dot(N, vG)) + kSlonce * s * (0.42 + 0.62 * t.b));
   c = mix(c, vKol.rgb, vZar.y);
   float h = vZar.x * (0.35 + 1.15 * t.b);
   vec3 z = vec3(smoothstep(0.0, 0.4, h) * 1.15, smoothstep(0.22, 0.95, h) * 0.85, smoothstep(0.75, 1.5, h) * 0.7);
@@ -86,7 +89,7 @@ export class Obloki {
     this.at = [at('iA', 4), at('iB', 4), at('iC', 4), at('iD', 3)];
     this.b = [4, 4, 4, 3].map((k) => new Float32Array(ile * k));      // bufor przed sortowaniem
     this.klucz = new Float32Array(ile); this.kosz = new Uint16Array(ile); this.licz = new Uint32Array(258);
-    this.uni = { map: { value: zrobAtlas() }, slonce: { value: new V3(0, 1, 0) }, kSlonce: { value: new THREE.Color(1, 1, 1) }, kNiebo: { value: new THREE.Color(1, 1, 1) } };
+    this.uni = { map: { value: zrobAtlas() }, szum: { value: szumTex() }, slonce: { value: new V3(0, 1, 0) }, kSlonce: { value: new THREE.Color(1, 1, 1) }, kNiebo: { value: new THREE.Color(1, 1, 1) } };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.uni, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; g.instanceCount = 0; parent.add(this.mesh);
     const ja = this;

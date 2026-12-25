@@ -86,15 +86,15 @@ export class NukeBlast {
     const { x, y, z } = this.gz, cr = this.cr, capY = this.capY, heat = this.heat, q = 1 - heat, wej = sm(tf * 0.9, tf * 2, t);
     const R = 0.17 + 0.43 * q, G = 0.13 + 0.42 * q, B = 0.11 + 0.4 * q, RT = cr * 0.6, rt = cr * 0.42, sp = 0.62 + 0.2 * heat;      // sp: spłaszczenie czapy
     for (const c of this.kap) {
-      const th = c.th - this.wir, wn = 0.5 - 0.5 * Math.cos(th), r = RT + rt * c.r * Math.cos(th), f = c.f + this.wir * 0.03, j = 0.8 + 0.24 * Math.sin(th);
-      ob.daj(x + Math.cos(f) * r, y + capY + rt * sp * c.r * Math.sin(th), z + Math.sin(f) * r, cr * c.s, c.rot + this.wir * 0.12, c.kl, R * j, G * j, B * j, 0.94 * wej, heat * (0.4 + 1.1 * wn));
+      const th = c.th - this.wir, wn = 0.5 - 0.5 * Math.cos(th), r = RT + rt * c.r * Math.cos(th), f = c.f + this.wir * 0.03, j = (0.74 + 0.3 * Math.sin(th) + 0.1 * Math.cos(th)) * (0.93 + 0.14 * c.s / 0.46);
+      ob.daj(x + Math.cos(f) * r, y + capY + rt * sp * c.r * Math.sin(th), z + Math.sin(f) * r, cr * c.s * 1.22, c.rot + this.wir * 0.12, c.kl, R * j, G * j, B * j, 0.9 * wej, heat * (0.4 + 1.1 * wn));
     }
-    for (const c of this.czub) ob.daj(x + Math.cos(c.f) * c.r * cr * 0.72, y + capY + cr * (0.3 - 0.24 * c.r * c.r) * sp * 1.3, z + Math.sin(c.f) * c.r * cr * 0.72, cr * c.s, c.rot + this.wir * 0.05, c.kl, R * 1.06, G * 1.06, B * 1.06, 0.94 * wej, heat * 0.6);
+    for (const c of this.czub) ob.daj(x + Math.cos(c.f) * c.r * cr * 0.72, y + capY + cr * (0.3 - 0.24 * c.r * c.r) * sp * 1.3, z + Math.sin(c.f) * c.r * cr * 0.72, cr * c.s * 1.2, c.rot + this.wir * 0.05, c.kl, R * 1.06, G * 1.06, B * 1.06, 0.94 * wej, heat * 0.6);
     // trzon rośnie za kulą ognia; w środku kłęby płyną w górę
     const tk = sm(tf, tf * 3 + 3, t), sr = Math.max(cr * (0.15 + 0.05 * Math.min(1, t / p.tauC)), p.fireball * 0.5), H = capY * tk;
     if (tk > 0) for (const c of this.trz) {
       const u = (c.u + this.wir * 0.07) % 1, r = sr * (0.62 + 1.5 * (1 - u) ** 5 + 0.7 * u ** 4), j = 0.8 + 0.2 * u;
-      ob.daj(x + Math.cos(c.f + u * 4) * r * 0.6, y + u * H, z + Math.sin(c.f + u * 4) * r * 0.6, r * c.s, c.rot, c.kl, R * j, G * j * 0.96, B * j * 0.9, 0.92 * tk * Math.min(1, u * 8 + 0.4), heat * (0.25 + 0.8 * u));
+      ob.daj(x + Math.cos(c.f + u * 4) * r * 0.6, y + u * H, z + Math.sin(c.f + u * 4) * r * 0.6, r * c.s * 1.25, c.rot, c.kl, R * j, G * j * 0.96, B * j * 0.9, 0.92 * tk * Math.min(1, u * 8 + 0.4), heat * (0.25 + 0.8 * u));
     }
     // pył zmieciony przez falę, potem powoli opada
     const rr = Math.min(this.sr, p.psi5 * 1.15), s = p.cloudTop * 0.045 * Math.min(1, t / (p.tauC * 0.5) + 0.35), ab = 0.72 * wej * (1 - sm(p.tauC * 2, p.tauC * 6, t));

@@ -1,3 +1,4 @@
+import { sala } from './sala.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
@@ -38,27 +39,6 @@ scene.add(camera);
 // otoczenie (ukrywane w trybie MR/passthrough)
 const env = new THREE.Group();
 scene.add(env);
-{
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x3a5a78) }, bottom: { value: new THREE.Color(0x1a2026) } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ float t = smoothstep(-0.1, 0.6, vP.y); gl_FragColor = vec4(mix(bottom, top, t), 1.0); }',
-  });
-  env.add(new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), skyMat));
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#2a2f2c'; c.fillRect(0, 0, 256, 256);
-  c.strokeStyle = '#3d4540'; c.lineWidth = 3; c.strokeRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(24, 24);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(24, 64), new THREE.MeshLambertMaterial({ map: tex }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  env.add(floor);
-}
-
 const hemi = new THREE.HemisphereLight(0xe4f0ff, 0x4a3c28, 1.6);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
@@ -71,6 +51,7 @@ scene.add(sun, sun.target);
 // ---------- lewitująca platforma ze światem w miniaturze ----------
 const tableRoot = new THREE.Group();
 scene.add(tableRoot);
+env.add(sala('sztab', { stol: tableRoot, pol: 1 }));
 const mapGroup = new THREE.Group();
 mapGroup.scale.setScalar(MAP_SCALE);
 tableRoot.add(mapGroup);
@@ -416,7 +397,7 @@ function pollXRInput(dt) {
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.minDistance = 0.05;
-controls.maxDistance = 8;
+controls.maxDistance = 6.5;
 const mouse = new THREE.Vector2();
 let mouseInside = false;
 let downAt = null;

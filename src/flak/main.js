@@ -1,3 +1,4 @@
+import { sala } from '../sala.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
@@ -34,23 +35,6 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
 scene.add(camera);
 const env = new THREE.Group();
 scene.add(env);
-{
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x5a7a98) }, bottom: { value: new THREE.Color(0x1a2026) } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ gl_FragColor = vec4(mix(bottom, top, smoothstep(-0.1, 0.6, vP.y)), 1.0); }',
-  });
-  env.add(new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), skyMat));
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#2a2f2c'; c.fillRect(0, 0, 256, 256); c.strokeStyle = '#3d4540'; c.lineWidth = 3; c.strokeRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(24, 24); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(24, 64), new THREE.MeshLambertMaterial({ map: tex }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
-  env.add(floor);
-}
 scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x4a3c28, 1.6));
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
 const SUN_DIR = new THREE.Vector3(0.45, 1, 0.35).normalize();
@@ -59,6 +43,7 @@ scene.add(sun, sun.target);
 
 const tableRoot = new THREE.Group();
 scene.add(tableRoot);
+env.add(sala('sztab', { stol: tableRoot, pol: 1 }));
 const mapGroup = new THREE.Group();
 mapGroup.scale.setScalar(MAP_SCALE);
 tableRoot.add(mapGroup);
@@ -445,7 +430,7 @@ function updateMenuHover() {
 
 // ---------- komputer ----------
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true; controls.minDistance = 0.05; controls.maxDistance = 8;
+controls.enableDamping = true; controls.minDistance = 0.05; controls.maxDistance = 6.5;
 const mouse = new THREE.Vector2();
 const raycaster = new THREE.Raycaster();
 let mouseInside = false, downAt = null, dragBox = null;

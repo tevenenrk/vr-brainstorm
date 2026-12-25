@@ -1,3 +1,4 @@
+import { grunt, woda, plynie } from '../szczegol.js';
 import * as THREE from 'three';
 import { mulberry32 } from '../terrain.js';
 
@@ -89,9 +90,6 @@ export class NukeWorld {
       if (h < 0.5) c.setRGB(0.3, 0.33, 0.28);
       else {
         c.setRGB(0.42, 0.55, 0.28).lerp(t.setRGB(0.58, 0.6, 0.34), sm(-0.4, 0.4, fbm(this.n2, x / 3000, z / 3000, 3)));
-        const id = ((Math.floor(x / 900) * 73856093) ^ (Math.floor(z / 700) * 19349663)) >>> 0;
-        const pal = [[0.72, 0.64, 0.32], [0.5, 0.42, 0.28], [0.42, 0.58, 0.25], [0.62, 0.6, 0.3]];
-        c.lerp(t.setRGB(...pal[id % 4]), 0.45);
         if (fbm(this.n1, x / 4000 + 9, z / 4000, 3) > 0.15) c.lerp(t.setRGB(0.2, 0.34, 0.16), 0.8);
         const r = Math.hypot(x, z);
         c.lerp(t.setRGB(0.55, 0.55, 0.54), (1 - sm(3000, 7500, r)) * 0.85);
@@ -107,14 +105,14 @@ export class NukeWorld {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setIndex(idx); g.computeVertexNormals();
     this.baseCol = col.slice();
-    this.terrain = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    this.terrain = new THREE.Mesh(g, grunt(new THREE.MeshLambertMaterial({ vertexColors: true }), { s: 4, pola: 1 }));
     this.terrain.receiveShadow = true;
     this.group.add(this.terrain);
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2), new THREE.MeshPhongMaterial({ color: 0x2f6f99, transparent: true, opacity: 0.85, shininess: 60 }));
+    const water = plynie(new THREE.Mesh(new THREE.PlaneGeometry(SIZE, SIZE).rotateX(-Math.PI / 2), woda(new THREE.MeshPhongMaterial({ color: 0x2f6f99, transparent: true, opacity: 0.85, shininess: 60 }), { s: 6 })));
     water.position.y = 0; this.group.add(water);
     // bryła makiety
     const slab = new THREE.Mesh(new THREE.BoxGeometry(SIZE + 600, 300, SIZE + 600), new THREE.MeshLambertMaterial({ color: 0x2b3036 }));
-    slab.position.y = BASE_Y; this.group.add(slab);
+    slab.position.y = BASE_Y; slab.castShadow = true; this.group.add(slab);
     const sideMat = new THREE.MeshLambertMaterial({ color: 0x5a4632 });
     for (const [w, d, x, z] of [[SIZE, 20, 0, SIZE / 2], [SIZE, 20, 0, -SIZE / 2], [20, SIZE, SIZE / 2, 0], [20, SIZE, -SIZE / 2, 0]]) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, -BASE_Y, d), sideMat); m.position.set(x, BASE_Y / 2, z); this.group.add(m);

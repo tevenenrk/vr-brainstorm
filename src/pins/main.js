@@ -1,3 +1,4 @@
+import { sala } from '../sala.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
@@ -37,23 +38,6 @@ const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerH
 scene.add(camera);
 const env = new THREE.Group();
 scene.add(env);
-{
-  const skyMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x3c5a78) }, bottom: { value: new THREE.Color(0x161c22) } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ gl_FragColor = vec4(mix(bottom, top, smoothstep(-0.1, 0.6, vP.y)), 1.0); }',
-  });
-  env.add(new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), skyMat));
-  const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const c = cv.getContext('2d');
-  c.fillStyle = '#2a2f2c'; c.fillRect(0, 0, 256, 256); c.strokeStyle = '#3d4540'; c.lineWidth = 3; c.strokeRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(24, 24); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(24, 64), new THREE.MeshLambertMaterial({ map: tex }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
-  env.add(floor);
-}
 scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x4a3c28, 1.5));
 const sun = new THREE.DirectionalLight(0xfff4e4, 2.4);
 const SUN_DIR = new THREE.Vector3(0.5, 1, 0.3).normalize();
@@ -63,6 +47,7 @@ scene.add(sun, sun.target);
 // ---------- stół ----------
 const tableRoot = new THREE.Group();
 scene.add(tableRoot);
+env.add(sala('obserwatorium', { stol: tableRoot, pol: 0.5 }));
 const field = new PinField(tableRoot, { cols: opts.cols, maxH: opts.maxH, speed: opts.speed });
 field.setShadows(opts.shadows);
 const W = field.cols * field.pitch, D = field.rows * field.pitch;
@@ -598,4 +583,4 @@ renderer.setAnimationLoop(() => {
 applyPreset('face');
 undo.length = 0;
 spawn('box');
-window.__pins = { simStep, THREE, field, physics, applyPreset, spawn, menuAction, startProgram, camera, controls, curves, buildSurface, Body, ctxP, setResolution, tableRoot, get fps() { return fps; } };
+window.__pins = { renderer, scene, simStep, THREE, field, physics, applyPreset, spawn, menuAction, startProgram, camera, controls, curves, buildSurface, Body, ctxP, setResolution, tableRoot, get fps() { return fps; } };

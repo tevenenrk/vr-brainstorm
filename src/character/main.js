@@ -1,3 +1,4 @@
+import { sala } from '../sala.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
@@ -38,9 +39,7 @@ const sun = new THREE.DirectionalLight(0xfff2e0, 2.4); sun.position.set(2.5, 5, 
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 14 }); sun.shadow.bias = -0.0005;
 scene.add(sun);
 const env = new THREE.Group(); scene.add(env);
-const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.95 }));
-floor.position.y = -0.002; floor.receiveShadow = true; env.add(floor);
-const grid = new THREE.GridHelper(30, 60, 0x5a6270, 0x464c56); grid.position.y = 0.0; env.add(grid);
+env.add(sala('trening'));
 const stage = new THREE.Group(); stage.position.set(0, 0, -2.4); scene.add(stage);
 const disc = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.35, 0.04, 64), new THREE.MeshStandardMaterial({ color: 0x5a6070, roughness: 0.6, transparent: true, opacity: 0.95 }));
 disc.position.y = 0.02; disc.receiveShadow = true; stage.add(disc);

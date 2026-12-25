@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   MAP_W, MAP_D, RES_X, RES_Z, WATER_LEVEL, BASE_Y, HOME, CRATER,
 } from './config.js';
+import { grunt, woda, plynie } from './szczegol.js';
 import { iglak, lisciaste, zWersjami, cienTerenu, kepy } from './drzewa.js';
 
 // ---------- losowość i szum ----------
@@ -242,7 +243,7 @@ export class Terrain {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
     this.baseColors = col.slice();
-    this.mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    this.mesh = new THREE.Mesh(geo, grunt(new THREE.MeshLambertMaterial({ vertexColors: true })));
     this.mesh.receiveShadow = true;
     this.mesh.castShadow = true;
     cienTerenu(this.mesh, RES_X, RES_Z);
@@ -309,10 +310,10 @@ export class Terrain {
     const mat = new THREE.MeshPhongMaterial({
       color: 0x2f6f99, specular: 0x9fc8e8, shininess: 80,
       transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide,
-    });
+    }); woda(mat);
     const geo = new THREE.PlaneGeometry(MAP_W, MAP_D, 1, 1);
     geo.rotateX(-Math.PI / 2);
-    const water = new THREE.Mesh(geo, mat);
+    const water = plynie(new THREE.Mesh(geo, mat));
     water.position.y = WATER_LEVEL;
     water.receiveShadow = true;
     water.renderOrder = 2;
