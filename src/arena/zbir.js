@@ -57,18 +57,23 @@ export class Zbir extends Zawodnik {
       // obrona
       if (C.atak && !this.widzial && d < 1.9) { this.widzial = true; if (Math.random() < G.trud.obrona * (this.R.szef ? 1.5 : 1)) { this.zagraj(Math.random() < 0.65 ? 'blok' : Math.random() < 0.5 ? 'odchylenie' : 'unik'); return this._idz(0, 0, dt, T); } } if (!C.atak) this.widzial = false;
       if (!this.zeton) this.zeton = G.zeton(this);
-      if (this.zeton) { const zas = this.R.styl === 'kopacz' ? 1.35 : 1.12; if (d > zas) { cel = d > 3 ? 3.6 : 1.9; [wx, wz] = this._kier(dx, dz, d, dt, T, C); } else if (d < 0.72) { cel = 1.4; wx = -dx / d; wz = -dz / d; }
-        if (this.cd <= 0 && T.widac(_a.set(p.x, p.y + 1.2, p.z), _b.set(C.p.x, C.p.y + 1.2, C.p.z))) { const L = CIOSY[this.R.styl].filter((c) => d > c[1] && d < c[2]); if (L.length) { let s = L.reduce((q, c) => q + c[3], 0) * Math.random(), w = L[0]; for (const c of L) { s -= c[3]; if (s <= 0) { w = c; break; } } this.zagrajSerie(w[0]); this.cd = rnd(0.7, 1.7) / G.trud.tempo / this.R.tempo; this.oddaj = true; cel = 0; } } }
+      if (this.zeton) { const zas = this.zasieg || (this.R.styl === 'kopacz' ? 1.35 : 1.12); if (d > zas) { cel = d > 3 ? 3.6 : 1.9; [wx, wz] = this._kier(dx, dz, d, dt, T, C); } else if (d < 0.72) { cel = 1.4; wx = -dx / d; wz = -dz / d; }
+        if (this.cd <= 0 && T.widac(_a.set(p.x, p.y + 1.2, p.z), _b.set(C.p.x, C.p.y + 1.2, C.p.z))) { const L = (this.ciosy || CIOSY[this.R.styl]).filter((c) => d > c[1] && d < c[2]); if (L.length) { let s = L.reduce((q, c) => q + c[3], 0) * Math.random(), w = L[0]; for (const c of L) { s -= c[3]; if (s <= 0) { w = c; break; } } this.zagrajSerie(w[0]); this.cd = rnd(0.7, 1.7) / G.trud.tempo / this.R.tempo; this.oddaj = true; cel = 0; } } }
       else { // krąży w bezpiecznej odległości
         this.kat += dt * 0.35 * (this.nrK % 2 ? 1 : -1); const R = 2.7 + (this.nrK || 0) * 0.35, kx = C.p.x + Math.sin(this.kat) * R - p.x, kz = C.p.z + Math.cos(this.kat) * R - p.z, l = Math.hypot(kx, kz); if (l > 0.35) { cel = d > 5 ? 3.6 : 1.25; if (d > 5) [wx, wz] = this._kier(dx, dz, d, dt, T, C); else { wx = kx / l; wz = kz / l; } } }
-    } else if (wCios && this.t < r.cios[0] && !r.dz) { const zas = r.grupa === 'kop' ? 1.2 : 0.92; if (d > zas) { cel = 2.4; wx = dx / d; wz = dz / d; } }
+    } else if (wCios && this.t < r.cios[0] && !r.dz) { const zas = r.grupa === 'kop' ? 1.2 : r.grupa === 'bron' && this.zasieg ? this.zasieg - 0.15 : 0.92; if (d > zas) { cel = 2.4; wx = dx / d; wz = dz / d; } }
     if (this.oddaj && this.stan === 'garda' && !this.kolejka.length) { this.oddaj = false; if (Math.random() < 0.6) this.zeton = false; } if (!this.stoi) this.zeton = false;
     if (this.stoi) for (const o of G.zbiry) { if (o === this || !o.czynny || !o.stoi) continue; const ex = p.x - o.grupa.position.x, ez = p.z - o.grupa.position.z, l = Math.hypot(ex, ez) || 0.01; if (l < 1.05) { p.x += ex / l * (1.05 - l) * Math.min(1, dt * 5); p.z += ez / l * (1.05 - l) * Math.min(1, dt * 5); } }
     if (this.stoi && d < 0.62) { p.x -= dx / d * (0.62 - d) * 0.5; p.z -= dz / d * (0.62 - d) * 0.5; } this._idz(wx * cel, wz * cel, dt, T);
   }
   // kierunek do gracza: prosto albo drogą omijającą przeszkody
   _kier(dx, dz, d, dt, T, C) {
-    const p = this.grupa.position; this.nz -= dt; if (this.nz <= 0) { this.nz = 0.5; this.prosto = T.widac(_a.set(p.x, p.y + 0.6, p.z), _b.set(C.p.x, C.p.y + 0.6, C.p.z)); if (!this.prosto && !this.pyt) { this.pyt = true; T.popros(p, C.p, (L) => { this.pyt = false; this.droga = L; }); } }
+    const p = this.grupa.position; this.nz -= dt;
+    // idzie, a stoi w miejscu (niski mebel, barierka, róg): szuka drogi naokoło i na chwilę odchodzi w bok
+    const zx = p.x - (this.zx ?? p.x), zz = p.z - (this.zz ?? p.z); this.zx = p.x; this.zz = p.z; this.utk = Math.max(0, (this.utk || 0) + (dt > 0 && Math.hypot(zx, zz) < dt * 0.5 ? dt : -dt * 2)); this.objazd = Math.max(0, (this.objazd || 0) - dt); this.krokB = Math.max(0, (this.krokB || 0) - dt);
+    if (this.utk > 0.45) { this.utk = 0; if (this.objazd > 0) { this.krokB = 0.35; this.bokZ = Math.random() * 6.28; } this.objazd = 2.5; this.prosto = false; this.nz = Math.min(this.nz, 0.1); }
+    if (this.nz <= 0) { this.nz = 0.5; this.prosto = this.objazd <= 0 && Math.abs(C.p.y - p.y) < 0.5 && T.widac(_a.set(p.x, p.y + 0.6, p.z), _b.set(C.p.x, C.p.y + 0.6, C.p.z)) && T.widac(_a.set(p.x, p.y + 0.27, p.z), _b.set(C.p.x, C.p.y + 0.27, C.p.z)); if (!this.prosto && !this.pyt) { this.pyt = true; T.popros(p, C.p, (L) => { this.pyt = false; this.droga = L; }); } }
+    if (this.krokB > 0) return [Math.sin(this.bokZ), Math.cos(this.bokZ)];
     if (!this.prosto && this.droga?.length) { const q = this.droga[0], ex = q.x - p.x, ez = q.z - p.z, l = Math.hypot(ex, ez); if (l < 0.4) this.droga.shift(); else return [ex / l, ez / l]; } return [dx / d, dz / d];
   }
   _idz(vx, vz, dt, T) {
@@ -83,7 +88,7 @@ export class Zbir extends Zawodnik {
     if (this.hp <= 0) { this.pada += dt; if (this.pada > 3.2) g.position.y -= dt * 0.35; if (this.pada > 5) this.zejdz(); }
   }
   rysuj(dt) {
-    if (!this.czynny) return; this.rig.apply(this.poza); const s = this.skin; if (s) { const f = this.stoi ? PALCE.piesc : PALCE.luzno; s.update(f, f); } const h = this.st.Hips ? this.staw('Hips', _b) : this.grupa.position; this.S.swiatloWzgl(h.x, h.y + 0.3, h.z, _k); this.jas = Math.max(0, this.jas - dt * 7); const K = this.R.kolor, j = 1 + this.jas * 1.6; for (const m of this.mat) m.color.setRGB(_k[0] * K[0] * j, _k[1] * K[1] * j, _k[2] * K[2] * j);
+    if (!this.czynny) return; this.rig.apply(this.poza); const s = this.skin; if (s) { const f = this.stoi ? PALCE.piesc : PALCE.luzno; s.update(this.palceL || f, this.palceP || f); } const h = this.st.Hips ? this.staw('Hips', _b) : this.grupa.position; this.S.swiatloWzgl(h.x, h.y + 0.3, h.z, _k); this.jas = Math.max(0, this.jas - dt * 7); const K = this.R.kolor, j = 1 + this.jas * 1.6; for (const m of this.mat) m.color.setRGB(_k[0] * K[0] * j, _k[1] * K[1] * j, _k[2] * K[2] * j);
   }
 }
 void OY;

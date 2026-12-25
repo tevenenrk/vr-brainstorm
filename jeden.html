@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Jeden na wszystkich VR</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #14181c; overflow: hidden; font-family: system-ui, sans-serif; color: #ece6d6; }
+    #app canvas { display: block; }
+    #panel { position: fixed; left: 16px; top: 16px; max-width: 400px; max-height: calc(100vh - 70px); overflow-y: auto; background: rgba(16, 20, 26, 0.86); border: 1px solid rgba(230, 90, 150, 0.4); border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,.45); z-index: 3; }
+    #panel h1 { margin: 0 0 6px; font-size: 22px; color: #f4ecd4; }
+    #panel p { margin: 6px 0; font-size: 13px; line-height: 1.45; color: #c8d0d4; }
+    .btns { display: flex; gap: 8px; margin: 10px 0 6px; flex-wrap: wrap; }
+    button { font: 600 15px system-ui, sans-serif; padding: 10px 14px; border-radius: 10px; border: 0; background: #f0c860; color: #201808; cursor: pointer; }
+    button.alt { background: #cfe0e8; color: #102233; }
+    button.wyb { background: #34485a; color: #eef4f8; font-size: 14px; padding: 8px 12px; }
+    button:disabled { background: #33383c; color: #868c90; cursor: not-allowed; }
+    #xr-note { color: #ffcf8a; min-height: 1em; }
+    kbd { background: #2c363e; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+    #cross { --r: 14px; display: none; position: fixed; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 2px #000; pointer-events: none; }
+    #cross i { position: absolute; background: rgba(255,255,255,.92); box-shadow: 0 0 2px #000; left: 0.5px; top: 0.5px; }
+    #cross i:nth-child(1) { width: 9px; height: 2px; transform: translate(calc(var(--r)), 0); } #cross i:nth-child(2) { width: 9px; height: 2px; transform: translate(calc(-1 * var(--r) - 7px), 0); }
+    #cross i:nth-child(3) { width: 2px; height: 9px; transform: translate(0, calc(var(--r))); } #cross i:nth-child(4) { width: 2px; height: 9px; transform: translate(0, calc(-1 * var(--r) - 7px)); }
+    #scope { display: none; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 0, rgba(0,0,0,0) 40vmin, #000 41.5vmin); }
+    #scope::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; background: rgba(0,0,0,.85); }
+    #scope::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1.5px; background: rgba(0,0,0,.85); }
+    #laduje { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: rgba(16,20,26,.86); border-radius: 10px; padding: 10px 18px; font-weight: 600; }
+    #menu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; background: rgba(16, 20, 26, 0.94); border: 1px solid rgba(230, 90, 150, 0.5); border-radius: 14px; padding: 16px 22px; z-index: 4; }
+    #menu button { display: block; width: 280px; margin: 7px 0; }
+    body.in-xr #panel, body.in-xr #cross, body.in-xr #scope, body.in-xr #menu, body.in-xr .hud-panel { display: none !important; }
+  </style>
+  <script src="./src/jezyk-en.js"></script>
+  <script src="./src/jezyk.js"></script>
+  <script src="./src/powrot.js"></script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="panel">
+    <a class="menu-glowne" href="./index.html">☰ Menu główne</a>
+    <h1>Jeden na wszystkich</h1>
+    <p>Nocny klub „Obsydian”, siedem sal i cała ochrona przeciwko Tobie. Bij, łap co popadnie — butelki, krzesła, kije, patelnie, noże — odbieraj broń z rąk, rzucaj nią i ludźmi, a gdy robi się gęsto, zwolnij czas. Na końcu czeka Baron.</p>
+    <div class="btns">
+      <button id="btn-vr">Wejdź w VR</button>
+      <button class="alt" data-act="graj">Graj na komputerze</button>
+      <button class="alt" id="dalej" data-act="dalej" style="display:none">Od ostatniej sali</button>
+    </div>
+    <p id="xr-note"></p>
+    <p id="rekord"></p>
+    <div class="btns">
+      <button class="wyb" data-act="tryb" data-wybor="tryb"></button>
+      <button class="wyb" data-act="tr" data-wybor="tr"></button>
+      <button class="wyb" data-act="wolno" data-wybor="wolno"></button>
+      <button class="wyb" data-act="chwyt" data-wybor="chwyt"></button>
+      <button class="wyb" data-act="postac" data-wybor="postac"></button>
+      <button class="wyb" data-act="krew" data-wybor="krew"></button>
+      <button class="wyb" data-act="muz" data-wybor="muz"></button>
+      <button class="wyb" data-act="obrot" data-wybor="obrot"></button>
+      <button class="wyb" data-act="niesm" data-wybor="niesm"></button>
+    </div>
+    <p><b>VR:</b> przycisk boczny (chwyt) — złap rzecz przy dłoni albo wskazaną z kilku kroków, chwyć przeciwnika lub wyrwij mu broń. Machnij i puść — rzut. <b>Spust</b> — strzał. Pustą dłonią po prostu bij. <b>B</b> — zwolnione tempo, <b>A</b> — kopnięcie, <b>X</b> — kolano, prawa gałka w górę — unik, w dół — kucnięcie, <b>Y</b> — menu.</p>
+    <p><b>Komputer:</b> <kbd>WASD</kbd> ruch, <kbd>Shift</kbd> bieg, lewy przycisk myszy — cios, zamach albo strzał, prawy — blok lub celowanie, <kbd>E</kbd> weź rzecz albo odbierz broń, <kbd>Q</kbd> rzuć, <kbd>F</kbd> kopnięcie, <kbd>V</kbd> chwyć i rzuć przeciwnikiem, <kbd>R</kbd> zwolnione tempo, <kbd>Spacja</kbd> unik, <kbd>C</kbd> kucnięcie, <kbd>Esc</kbd> menu.</p>
+    <p>Czerwony błysk ostrzega przed ciosem albo strzałem. Pociski lecą naprawdę — w zwolnionym tempie widać je i można zejść im z drogi. Im więcej różnych rzeczy użyjesz, tym lepszy styl i więcej punktów.</p>
+  </div>
+  <div id="laduje">Wczytuję klub…</div>
+  <div id="menu">
+    <button data-act="graj">Wróć do gry</button>
+    <button data-act="nowy">Zacznij od nowa</button>
+    <button class="wyb" data-act="tr" data-wybor="tr"></button>
+    <button class="wyb" data-act="wolno" data-wybor="wolno"></button>
+    <button class="wyb" data-act="postac" data-wybor="postac"></button>
+    <button class="wyb" data-act="krew" data-wybor="krew"></button>
+    <button class="wyb" data-act="muz" data-wybor="muz"></button>
+    <button class="wyb" data-act="niesm" data-wybor="niesm"></button>
+    <button data-act="menu">☰ Menu główne</button>
+  </div>
+  <script type="module" src="./src/arena/jeden.js"></script>
+</body>
+</html>

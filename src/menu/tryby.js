@@ -1,6 +1,7 @@
 // Lista wszystkich trybów aplikacji — jedno miejsce, z którego buduje się menu główne (strona i VR).
 // Nowy tryb: dopisz tu wiersz, dodaj obrazek assets/menu/<id>.jpg i w stronie trybu wczytaj src/powrot.js.
 export const TRYBY = [
+  { id: 'jeden', strona: 'jeden.html', nazwa: 'Jeden na wszystkich', opis: 'Sam przeciw całemu klubowi: butelki, krzesła, odebrana broń i zwolnione tempo.', kolor: '#7a2ab0' },
   { id: 'strzelanka', strona: 'strzelanka.html', nazwa: 'Strzelanka', opis: 'Dwie drużyny na jednej mapie. Biegasz, strzelasz i rzucasz granaty.', kolor: '#3a7ac0' },
   { id: 'walka', strona: 'walka.html', nazwa: 'Walka na ulicy', opis: 'Bijatyka wręcz na nocnej ulicy: pięści, kopnięcia, bloki i szefowie.', kolor: '#c0305a' },
   { id: 'okopy', strona: 'trench.html', nazwa: 'Obrona okopów', opis: 'Okopy albo plaża z łodziami desantowymi. Bronisz lub nacierasz.', kolor: '#8a6a3a' },

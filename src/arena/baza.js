@@ -31,6 +31,8 @@ export class Silnik {
     this.kolSl = new THREE.Color(...(s.M.slonce?.kol || [0.6, 0.7, 1])); this.mocSl = s.M.slonce?.moc || 0; rozgrzej(this.renderer, this.scena, this.kamera); return s;
   }
   // jasność rzeczy w punkcie względem świateł sceny (te świecą jak w miejscu gracza): mnożniki r, g, b
+  // jasność dymu i pyłu według światła wokół gracza
+  dym() { const g = this.swG || [0.5, 0.5, 0.5, 0], j = klam(0.38 + 0.6 * ((g[0] + g[1] + g[2]) / 3 + this.mocSl * g[3] * 0.5), 0.4, 1.05), o = this._dym ??= { niebo: 1, slonce: 1 }; o.niebo = o.slonce = j; return o; }
   swiatloWzgl(x, y, z, out) { const s = this.swiat.swiatlo(x, y, z, this._sw ??= [0, 0, 0, 0]), g = this.swG || [1, 1, 1, 0], m = this.mocSl * 0.42; for (let k = 0; k < 3; k++) { const c = [this.kolSl.r, this.kolSl.g, this.kolSl.b][k]; out[k] = klam((s[k] + s[3] * c * m) / Math.max(0.02, g[k] + g[3] * c * m), 0.04, 9); } return out; }
   // ---------- ręce ----------
   _rece() {

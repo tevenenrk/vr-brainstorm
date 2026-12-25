@@ -64,7 +64,7 @@ export class Teren {
   // żeby długa droga nie przycięła obrazu. unikaj(i) → dodatkowy koszt pola
   popros(a, b, fn, unikaj = null) { const z = { a: { ...a }, b: { ...b }, fn, unikaj }; (this.kolejka ??= []).push(z); return z; }
   pracuj(ms = 1.2) {
-    const K = this.kolejka; if (!K?.length) return; const kon = performance.now() + ms; do { if (!this.szuk) { const z = K.shift(); if (!z) return; if (z.anuluj || !this._zacznij(z)) continue; } if (this._szukaj(kon)) this.szuk = null; } while (performance.now() < kon);
+    const K = this.kolejka; if (!K?.length && !this.szuk) return; const kon = performance.now() + ms; do { if (!this.szuk) { const z = K?.shift(); if (!z) return; if (z.anuluj || !this._zacznij(z)) continue; } if (this._szukaj(kon)) this.szuk = null; } while (performance.now() < kon);
   }
   droga(a, b, unikaj = null) { let w = null; const st = this.szuk; this.szuk = null; if (this._zacznij({ a, b, unikaj, fn: (d) => { w = d; } })) this._szukaj(Infinity); this.szuk = st ? null : st; if (st) this.kolejka.unshift(st.z); return w; }
   _zacznij(z) {

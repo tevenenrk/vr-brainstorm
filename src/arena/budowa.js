@@ -3,13 +3,16 @@
 // Osie: x w prawo, y w górę, z do widza; wszystko w metrach.
 
 export const WARSTWY = ['tynk', 'tynk_odpadl', 'cegla', 'beton', 'piach', 'bruk', 'asfalt', 'blacha', 'deski', 'skrzynia', 'dachowka', 'kafle', 'stal', 'worek', 'okno', 'drzwi', 'brama', 'okno_noc', 'witryna'];
-export const NR = Object.fromEntries(WARSTWY.map((n, i) => [n, i]));
-const SKALA = { tynk: 3, tynk_odpadl: 3.4, cegla: 2, beton: 3.2, piach: 5, bruk: 3, asfalt: 5, blacha: 2.4, deski: 1.6, dachowka: 2, kafle: 2.4, stal: 2, worek: 0.8 };      // ile metrów ma jeden kafelek; brak = obrazek na całą ściankę
+// zestawy tekstur: [plik, które warstwy z niego wziąć]; mapa wybiera zestaw polem „tekstury”
+export const W_KLUB = ['marmur', 'dywan', 'parkiet', 'tapeta', 'plytki', 'skora', 'boazeria', 'butelki', 'obraz', 'obraz2', 'ekran'];
+export const ZESTAWY = { ulica: [['tex.webp', WARSTWY, WARSTWY]], klub: [['tex.webp', WARSTWY, ['tynk', 'cegla', 'beton', 'asfalt', 'blacha', 'deski', 'skrzynia', 'stal', 'worek', 'drzwi']], ['tex_klub.webp', W_KLUB, W_KLUB]] };
+export const NR = Object.fromEntries([...WARSTWY, ...W_KLUB].map((n, i) => [n, i]));
+const SKALA = { marmur: 3, dywan: 2.4, parkiet: 1.7, tapeta: 1.8, plytki: 1.2, skora: 1.1, boazeria: 1.3, tynk: 3, tynk_odpadl: 3.4, cegla: 2, beton: 3.2, piach: 5, bruk: 3, asfalt: 5, blacha: 2.4, deski: 1.6, dachowka: 2, kafle: 2.4, stal: 2, worek: 0.8 };      // ile metrów ma jeden kafelek; brak = obrazek na całą ściankę
 export const LM = 1024;      // szerokość mapy światła
 const E = 1e-3;
 
 export class Budowa {
-  constructor() { this.kloc = []; this.siatki = []; this.lampy = []; this.start = [[], []]; this.modele = []; this.napisy = []; this.neony = []; this.t = (x, z) => [x, z]; this.obr = 0; }
+  constructor() { this.kloc = []; this.siatki = []; this.lampy = []; this.start = [[], []]; this.modele = []; this.napisy = []; this.neony = []; this.rzeczy = []; this.strefy = []; this.t = (x, z) => [x, z]; this.obr = 0; }
   // to samo dwa razy: raz normalnie, raz obrócone o 180° (mapa sprawiedliwa dla obu drużyn); fn(strona)
   sym(fn) { fn(0); const t = this.t; this.obr = 1; this.t = (x, z) => { const [a, b] = t(x, z); return [-a, -b]; }; fn(1); this.t = t; this.obr = 0; }
   // klocek; mat: nazwa albo { b: boki, g: góra, d: dół, px, nx, pz, nz }; opcje: kol (barwa), duch (bez kolizji), niewid (tylko kolizja i cień), bezC (nie rzuca cienia), gest (gęstość mapy światła), skala, obrT (tekstura obrócona), mocS (świeci samo)
@@ -92,7 +95,7 @@ export function scianki(B, gestosc = 7) {
     if (u1 < 0) continue;
     u0 = Math.max(0, u0 - 1); v0 = Math.max(0, v0 - 1); u1 = Math.min(nu, u1 + 1); v1 = Math.min(nv, v1 + 1);
     const a0 = u0 / nu * W, a1 = u1 / nu * W, b0 = v0 / nv * H, b1 = v1 / nv * H, m = typeof k.mat === 'string' ? k.mat : k.mat[nz] || (nz !== 'g' && nz !== 'd' ? k.mat.b : null) || k.mat.b, sk = k.skala || SKALA[m];
-    const f = { n, u, v, o: [0, 1, 2].map((i) => o[i] + u[i] * a0 + v[i] * b0), W: a1 - a0, H: b1 - b0, mat: m, kol: nz === 'g' && k.kolG || k.kol || [1, 1, 1], k, gest: k.gest || gestosc, sw: k.mocS || 0 };
+    const f = { n, u, v, o: [0, 1, 2].map((i) => o[i] + u[i] * a0 + v[i] * b0), W: a1 - a0, H: b1 - b0, mat: m, kol: nz === 'g' && k.kolG || k.kolS?.[nz] || k.kol || [1, 1, 1], k, gest: k.gest || gestosc, sw: k.mocS || 0 };
     // uv tekstury: położenie w świecie (łączenia sąsiednich klocków się zgadzają) albo cały obrazek na ściankę
     if (sk) { const p = f.o, U = u[0] * p[0] + u[1] * p[1] + u[2] * p[2], Vv = v[0] * p[0] + v[1] * p[1] + v[2] * p[2]; f.uv = [U / sk, Vv / sk, (U + f.W) / sk, (Vv + f.H) / sk]; if (nz === 'g' || nz === 'd' ? k.obrT : k.obrB) f.obrT = true; if (k.lok) { f.uv[2] -= f.uv[0]; f.uv[3] -= f.uv[1]; f.uv[0] = f.uv[1] = 0; } }
     else f.uv = [a0 / W, b0 / H, a1 / W, b1 / H];

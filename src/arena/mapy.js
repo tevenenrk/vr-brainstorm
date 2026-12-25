@@ -1,3 +1,4 @@
+import { klub } from './klub.js';
 import { Budowa } from './budowa.js';
 import * as R from './rzeczy.js';
 
@@ -169,5 +170,5 @@ function zaulek() {
   return { id: 'zaulek', nazwa: 'Zaułek', B, slonce: { kier: [0.5, 0.6, -0.62], kol: [0.5, 0.62, 1], moc: 0.16 }, niebo: { gora: [0.05, 0.06, 0.13], horyzont: [0.2, 0.14, 0.27], moc: 1.1 }, obrazNieba: 'niebo_noc.webp', mgla: [0.09, 0.07, 0.13, 0.012], granice: [-22.2, -8.2, 21.4, 8.2], mokro: 1, ileBlaskow: 12, probkiY: [0.9, 1.8, 3.2], gestosc: 7, pow: 1 };
 }
 
-export const MAPY = { osada, port, zaulek };
+export const MAPY = { osada, port, zaulek, klub };
 export const mapa = (id) => MAPY[id]();

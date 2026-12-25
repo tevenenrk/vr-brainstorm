@@ -1,18 +1,18 @@
 import * as THREE from 'three';
 import { mapa } from './mapy.js';
-import { scianki, suma, LM, NR, WARSTWY } from './budowa.js';
+import { scianki, suma, LM, ZESTAWY } from './budowa.js';
 import { Teren } from './teren.js';
 
 // Wczytuje mapę: klocki z policzonym wcześniej światłem (jedna siatka), rzeczy o dowolnym kształcie (druga siatka), niebo, szyldy.
-// Wszystkie tekstury leżą w jednej wielowarstwowej, więc cała mapa to dwa polecenia rysowania na oko.
+// Wszystkie tekstury zestawu leżą w jednej wielowarstwowej, więc cała mapa to dwa polecenia rysowania na oko.
 const S = 768, BAZA = './assets/arena/';
-let texP = null;
-function tekstury(renderer) {
-  return texP ??= (async () => {
-    const blob = await (await fetch(BAZA + 'tex.webp')).blob(), n = WARSTWY.length, d = new Uint8Array(S * S * 4 * n), cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d', { willReadFrequently: true }), caly = await createImageBitmap(blob);
-    for (let i = 0; i < n; i++) { c.drawImage(caly, 0, i * S, S, S, 0, 0, S, S); const src = new Uint32Array(c.getImageData(0, 0, S, S).data.buffer), dst = new Uint32Array(d.buffer, i * S * S * 4, S * S); for (let y = 0; y < S; y++) dst.set(src.subarray(y * S, y * S + S), (S - 1 - y) * S); await null; }
-    caly.close(); const t = new THREE.DataArrayTexture(d, S, S, n); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.source.dataReady = false; };
-    renderer.initTexture(t); return t;
+const texP = {};
+function tekstury(renderer, zestaw) {
+  return texP[zestaw] ??= (async () => {
+    const Z = ZESTAWY[zestaw], nr = {}, n = Z.reduce((q, z) => q + z[2].length, 0), d = new Uint8Array(S * S * 4 * n), cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d', { willReadFrequently: true }); let i = 0;
+    for (const [plik, sa, chce] of Z) { const caly = await createImageBitmap(await (await fetch(BAZA + plik)).blob()); for (const w of chce) { c.drawImage(caly, 0, sa.indexOf(w) * S, S, S, 0, 0, S, S); const src = new Uint32Array(c.getImageData(0, 0, S, S).data.buffer), dst = new Uint32Array(d.buffer, i * S * S * 4, S * S); for (let y = 0; y < S; y++) dst.set(src.subarray(y * S, y * S + S), (S - 1 - y) * S); nr[w] = i++; await null; } caly.close(); }
+    const t = new THREE.DataArrayTexture(d, S, S, n); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.source.dataReady = false; };
+    renderer.initTexture(t); return { t, nr, n };
   })();
 }
 const VERT = `attribute vec2 uvL; attribute vec3 kol; attribute float war; attribute vec3 sw; varying vec2 vUv; varying vec2 vL; varying vec3 vK; varying float vW; varying vec3 vP; varying vec3 vN; varying vec3 vS;
@@ -24,6 +24,9 @@ void main() { vUv = uv; vL = uvL; vK = kol; vW = war; vS = sw; vec4 w = modelMat
 const FRAG = `precision highp float; precision highp sampler2DArray; uniform sampler2DArray tex; uniform sampler2D lm; uniform float zakres; varying vec2 vUv; varying vec2 vL; varying vec3 vK; varying float vW; varying vec3 vP; varying vec3 vN; varying vec3 vS;
 #ifdef BLASK
 uniform vec4 lamP[BLASK]; uniform vec3 lamK[BLASK]; uniform float mokro;
+#ifdef POLYSK
+uniform float polysk[POLYSK]; uniform vec4 lamS[BLASK];
+#endif
 #endif
 #include <common>
 #include <fog_pars_fragment>
@@ -37,9 +40,21 @@ void main() {
   vec3 c = t.rgb * vK * L;
   #ifdef BLASK
   // odblaski lamp i neonów na mokrej ziemi
-  if (vN.y > 0.9) { vec3 E = normalize(cameraPosition - vP); float ka = 1.0 - smoothstep(0.02, 0.35, t.g), pl = smoothstep(0.35, 0.75, 0.5 + 0.5 * sin(vP.x * 0.9 + sin(vP.z * 0.7) * 1.7) * sin(vP.z * 1.1 + 1.0)); float m = mokro * (0.25 + 0.75 * pl) * (0.45 + 0.55 * ka); vec3 r = vec3(0.0); float f = 0.06 + 0.94 * pow(1.0 - max(E.y, 0.0), 4.0);
-    for (int i = 0; i < BLASK; i++) { vec3 D = lamP[i].xyz - vP; float d2 = dot(D, D); vec3 l = D / sqrt(d2), h = normalize(l + E); vec3 hh = vec3(h.x, h.y, h.z); float s = pow(max(hh.y, 0.0), mix(60.0, 420.0, pl)); r += lamK[i] * s * lamP[i].w / (1.0 + d2 * 0.02); }
+  if (vN.y > 0.9) { vec3 E = normalize(cameraPosition - vP); float ka = 1.0 - smoothstep(0.02, 0.35, t.g), pl = smoothstep(0.35, 0.75, 0.5 + 0.5 * sin(vP.x * 0.9 + sin(vP.z * 0.7) * 1.7) * sin(vP.z * 1.1 + 1.0)); float m = mokro * (0.25 + 0.75 * pl) * (0.45 + 0.55 * ka);
+  #ifdef POLYSK
+  pl = 0.8; m = polysk[int(vW + 0.5)];
+  #endif
+  vec3 r = vec3(0.0); float f = 0.06 + 0.94 * pow(1.0 - max(E.y, 0.0), 4.0);
+    for (int i = 0; i < BLASK; i++) {
+    #ifdef POLYSK
+    if (vP.x < lamS[i].x || vP.z < lamS[i].y || vP.x > lamS[i].z || vP.z > lamS[i].w) continue;
+    #endif
+    vec3 D = lamP[i].xyz - vP; float d2 = dot(D, D); vec3 l = D / sqrt(d2), h = normalize(l + E); vec3 hh = vec3(h.x, h.y, h.z); float s = pow(max(hh.y, 0.0), mix(60.0, 420.0, pl)); r += lamK[i] * s * lamP[i].w / (1.0 + d2 * 0.02); }
+    #ifdef POLYSK
+    c += r * m * f * min(vec3(1.0), 0.35 + L * 2.0); }
+    #else
     c = c * mix(1.0, 0.62, m) + r * m * f * min(vec3(1.0), 0.35 + L * 2.0); }
+    #endif
   #endif
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
@@ -49,7 +64,7 @@ void main() {
 function material(tex, lm, zakres, def = {}, uni = {}) { return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines: def, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), tex: { value: tex }, lm: { value: lm }, zakres: { value: zakres }, ...uni } }); }
 
 export async function wczytajSwiat(id, renderer, scena) {
-  const M = mapa(id), B = M.B, [tex, buf, bl] = await Promise.all([tekstury(renderer), fetch(BAZA + id + '.bin').then((r) => r.arrayBuffer()), fetch(BAZA + id + '.webp').then((r) => r.blob())]);
+  const M = mapa(id), B = M.B, [{ t: tex, nr: NR, n: nTex }, buf, bl] = await Promise.all([tekstury(renderer, M.tekstury || 'ulica'), fetch(BAZA + id + '.bin').then((r) => r.arrayBuffer()), fetch(BAZA + id + '.webp').then((r) => r.blob())]);
   const nh = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, nh))), vs = new Uint8Array(buf, 4 + nh, h.nV * 3), pb = new Uint8Array(buf, 4 + nh + h.nV * 3); if (h.suma !== suma(B)) console.warn('Światło mapy nieaktualne — uruchom narzedzia/arena-swiatlo.mjs', id);
   const lm = new THREE.Texture(await createImageBitmap(bl, { colorSpaceConversion: 'none' })); lm.flipY = false; lm.generateMipmaps = false; lm.minFilter = lm.magFilter = THREE.LinearFilter; lm.needsUpdate = true;
   const grupa = new THREE.Group(); grupa.name = 'mapa:' + id; scena.add(grupa); const geo = [];
@@ -57,7 +72,7 @@ export async function wczytajSwiat(id, renderer, scena) {
   const { S: F, wys } = scianki(B, M.gestosc || 7), n = F.length, P = new Float32Array(n * 12), N = new Int8Array(n * 12), U = new Float32Array(n * 8), L = new Float32Array(n * 8), K = new Float32Array(n * 12), W = new Uint8Array(n * 4), I = new Uint32Array(n * 6);
   F.forEach((f, i) => { const [u0, v0, u1, v1] = f.uv, uv = f.obrT ? [[v0, u0], [v0, u1], [v1, u1], [v1, u0]] : [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([a, b], q) => { const k = i * 4 + q; for (let e = 0; e < 3; e++) { P[k * 3 + e] = f.o[e] + f.u[e] * f.W * a + f.v[e] * f.H * b; N[k * 3 + e] = f.n[e] * 127; K[k * 3 + e] = f.kol[e]; } U[k * 2] = uv[q][0]; U[k * 2 + 1] = uv[q][1]; L[k * 2] = (f.lx + 0.5 + a * (f.lw - 1)) / LM; L[k * 2 + 1] = (f.ly + 0.5 + b * (f.lh - 1)) / wys; W[k] = NR[f.mat]; }); I.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6); });
   // odblaski na mokrym (mapy nocne)
-  const uni = {}, def = {}; if (M.mokro) { const la = [...B.neony, ...B.lampy].slice(0, M.ileBlaskow || 8); def.BLASK = la.length; uni.lamP = { value: la.map((l) => new THREE.Vector4(l.x, l.y, l.z, l.blask ?? 1)) }; uni.lamK = { value: la.map((l) => new THREE.Vector3(...l.kol)) }; uni.mokro = { value: M.mokro }; }
+  const uni = {}, def = {}; if (M.mokro) { const la = [...B.neony, ...B.lampy].slice(0, M.ileBlaskow || 8); def.BLASK = la.length; uni.lamP = { value: la.map((l) => new THREE.Vector4(l.x, l.y, l.z, l.blask ?? 1)) }; uni.lamK = { value: la.map((l) => new THREE.Vector3(...l.kol)) }; uni.mokro = { value: M.mokro }; if (M.polysk) { def.POLYSK = nTex; const p = new Float32Array(nTex); for (const k in M.polysk) if (NR[k] !== undefined) p[NR[k]] = M.polysk[k]; uni.polysk = { value: p }; uni.lamS = { value: la.map((l) => new THREE.Vector4(...(l.sala || [-99, -99, 99, 99]))) }; } }
   const mk = (p, nor, u, kol, w, ix, extra, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setAttribute('kol', new THREE.BufferAttribute(kol, 3)); g.setAttribute('war', new THREE.BufferAttribute(w, 1)); for (const [a, b] of extra) g.setAttribute(a, b); g.setIndex(new THREE.BufferAttribute(ix, 1)); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; grupa.add(m); geo.push(g, mat); return m; };
   const klocki = mk(P, N, U, K, W, I, [['uvL', new THREE.BufferAttribute(L, 2)]], material(tex, lm, h.zakres, def, uni));
   // ---- rzeczy: światło w wierzchołkach; obustronne mają dołożone odwrócone trójkąty ----

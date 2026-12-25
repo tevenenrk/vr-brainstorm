@@ -108,7 +108,19 @@ Tryby:
 - **Komputer:** lewy przycisk myszy seria ciosów, prawy blok, E / Q / F kopnięcia i podbródkowy, Spacja odskok, R furia.
 - Blok w ostatniej chwili to kontra, trafienia ładują furię, w co drugiej fali pojawia się apteczka.
 
-Kod obu trybów jest w `src/arena/`. Mapy są opisane w `mapy.js`, a ich światło jest policzone z góry — po każdej zmianie mapy trzeba uruchomić `node narzedzia/arena-swiatlo.mjs assets/arena <osada|port|zaulek> 80` (inaczej gra ostrzega w konsoli, że światło jest nieaktualne).
+## Tryb: Jeden na wszystkich
+
+`jeden.html` — brutalna bijatyka „sam na wszystkich” w nocnym klubie: siedem sal (hol, magazyn, kuchnia, sala taneczna, bilard, VIP, gabinet Barona) albo gra bez końca.
+
+- **Przedmioty:** ponad 40 rodzajów rzeczy (butelki, krzesła, kije, patelnie, noże, siekiery, gaśnice, broń palna…), około 285 sztuk na mapie. Każdą można złapać, bić nią i rzucać. Szkło pęka, kije i krzesła się łamią, ostrza wbijają się po rzucie, gaśnica wybucha obłokiem, który oślepia.
+- **Przeciwnicy:** oprychy, osiłki, ochroniarze, miecznicy i najemnicy. Biją tym, co mają, strzelają, rzucają i podnoszą rzeczy z podłogi. Broń można im wyrwać z ręki, a ich samych złapać (żywa tarcza) i rzucić w kolegów.
+- **Zwolnione tempo:** zużywa pasek skupienia (albo bez limitu — opcja w menu). Pociski lecą naprawdę, więc widać je i można zejść z drogi.
+- **VR:** chwyt łapie rzecz, broń przeciwnika albo jego samego, puszczenie w ruchu to rzut, spust strzela, B zwalnia czas, A kopnięcie, X kolano, prawa gałka unik / kucnięcie, Y menu. Drugą ręką można podtrzymać długą broń.
+- **Komputer:** WASD, Shift, lewy przycisk cios / zamach / strzał, prawy blok / celowanie, E weź lub odbierz, Q rzuć, F kopnięcie, V chwyć i rzuć przeciwnikiem, R zwolnione tempo, Spacja unik, C kucnięcie.
+
+Pliki: `jeden.js` (gra), `napastnik.js` (przeciwnik z bronią), `przedmioty.js` (rzeczy i ich fizyka), `klub.js` (mapa), `klub-swiatla.js` (parkiet, ekran, reflektory). Tekstury klubu robi `narzedzia/klub-tekstury.py`.
+
+Kod tych trybów jest w `src/arena/`. Mapy są opisane w `mapy.js`, a ich światło jest policzone z góry — po każdej zmianie mapy trzeba uruchomić `node narzedzia/arena-swiatlo.mjs assets/arena <osada|port|zaulek|klub> 80` (inaczej gra ostrzega w konsoli, że światło jest nieaktualne).
 
 ## Tryb: Makieta katastrof
 
