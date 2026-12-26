@@ -645,9 +645,9 @@ Tryb można podać w adresie: `godzilla.html?mode=free|robot|rival|watch|rampage
 
 **Miejscowość.** Na stronie, w menu na komputerze i w menu gogli (Y/B → „Miejscowość”) wybiera się:
 - **Metropolia** — wymyślone miasto z wieżowcami nad zatoką;
-- **Kołobrzeg** — od portu, latarni i mola przez dworzec i starówkę z katedrą po ul. Budowlaną nad Parsętą (ok. 1,2 km² lądu). Ulice, ścieżki, kształty i wysokości budynków,
+- **Kołobrzeg** — od portu, latarni i mola przez dworzec, Wyspę Solną i starówkę z ratuszem i katedrą po ul. Budowlaną nad Parsętą (ok. 1,3 km² lądu). Ulice, ścieżki, kształty i wysokości budynków,
   linia brzegu, kanał portowy, falochrony i molo pochodzą z prawdziwej mapy. Elewacje, balkony i dachy są odtworzone w przybliżeniu.
-  Burzyć można 834 obiekty (w tym latarnię, molo, katedrę, ratusz, dworzec i mosty); domy poza tym obszarem stoją w tle jako proste bryły. Drzewa się przewracają, łodzie toną.
+  Burzyć można 932 obiekty (w tym latarnię, molo, katedrę, ratusz, dworzec i mosty); domy poza tym obszarem stoją w tle jako proste bryły. Drzewa się przewracają, łodzie toną.
   Druga wersja makiety: jezdnie, chodniki, ścieżki i trawniki mają ostre krawędzie z każdej odległości, są pasy, przejścia i tory,
   a budynki i drzewa rzucają cienie, które znikają po ich zburzeniu. Rodzaje elewacji jest kilkanaście (apartamenty, klinkier, mur
   pruski, kamienice, bloki, smażalnie, kawiarnie), na dachach są attyki, kominy i panele. Doszedł Pomnik Zaślubin Polski z Morzem,
@@ -657,6 +657,11 @@ Tryb można podać w adresie: `godzilla.html?mode=free|robot|rival|watch|rampage
   Trzecia wersja: teren sięga ul. Budowlanej. Żeby gra się nie przycinała, miasto jest podzielone na kwartały po 150 m: bliżej niż
   ok. 200 m widać dokładne budynki, dalej proste bryły z tymi samymi oknami (ruiny też), a drobiazgów i drzew poza polem widzenia
   gra nie rysuje. Ludzie i auta są tam, gdzie jest gracz. Kształt katedry, ratusza i dworca jest uproszczony.
+  Czwarta wersja: doszła cała Wyspa Solna między Parsętą a Kanałem Drzewnym — Marina Solna z pomostami i jachtami, Reduta Bagienna,
+  Źródło Solanki, domy przy Zygmuntowskiej i Warzelniczej, bloki, cerkiew, apartamenty przy Szpitalnej i mosty. Ratusz ma prawdziwy obrys:
+  trzy skrzydła wokół dziedzińca, wieżę z zegarem, blanki i okrągłą wieżyczkę; na Placu Ratuszowym jest fontanna „Kula ziemska”,
+  wzór z kostki, klomby i ogródki kawiarni, kamienice mają lukarny, a katedra ceglane szczyty. Położenie i liczba pięter pochodzą
+  z mapy; wysokość wieży, zdobienia, wzór kostki, ogródki, liczba jachtów i wygląd cerkwi są przyjęte na oko.
 
 W adresie: `godzilla.html?miasto=kolobrzeg`. Dane mapy: © autorzy OpenStreetMap (licencja ODbL, https://www.openstreetmap.org/copyright)
 oraz Overture Maps Foundation.

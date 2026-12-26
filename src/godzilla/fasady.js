@@ -139,7 +139,10 @@ export function dachMat() {
     sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nvarying vec3 vD;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         { vec3 ns = normalize(cross(dFdx(vD), dFdy(vD))); if (abs(ns.x) < 0.7 && abs(ns.y) > 0.12) { float r = vD.z * 3.2, k = vD.x * 3.6, px = max(fwidth(r), fwidth(k)); float wz = (abs(fract(r) - 0.5) * 0.5 + abs(fract(k) - 0.5) * 0.28 - 0.2) * (1.0 - smoothstep(0.2, 0.7, px));
-          float lu = clamp(dot(vColor, vec3(0.4)), 0.45, 1.0); diffuseColor.rgb = vec3(0.5, 0.135, 0.07) * lu * (1.0 + wz * 1.6) * (0.85 + 0.3 * fract(sin(floor(k) * 12.9 + floor(r) * 78.2) * 43758.5) * (1.0 - smoothstep(0.2, 0.7, px)) + 0.05); } }`);
+          float lu = clamp(dot(vColor, vec3(0.4)), 0.45, 1.0); diffuseColor.rgb = vec3(0.5, 0.135, 0.07) * lu * (1.0 + wz * 1.6) * (0.85 + 0.3 * fract(sin(floor(k) * 12.9 + floor(r) * 78.2) * 43758.5) * (1.0 - smoothstep(0.2, 0.7, px)) + 0.05); }
+          else if (vColor.r > vColor.b * 2.6) { float t = vD.x + vD.z, px = max(fwidth(vD.y), fwidth(t)), bl = 1.0 - smoothstep(0.05, 0.16, px), rz = floor(vD.y * 5.0), ce = floor(t * 2.5 + 0.5 * mod(rz, 2.0)); // ceglany szczyt z płytkimi blendami
+            float fu = max(step(0.86, fract(vD.y * 5.0)), step(0.93, fract(t * 2.5 + 0.5 * mod(rz, 2.0)))), wn = smoothstep(0.62, 0.56, abs(fract(t * 0.5) - 0.5) * 2.0);
+            diffuseColor.rgb = vec3(0.37, 0.1, 0.06) * dot(vColor, vec3(0.62)) * (1.0 - 0.2 * wn) * (1.0 + bl * (0.36 * fract(sin(ce * 12.9 + rz * 78.2) * 43758.5) - 0.18)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.17, 0.12), fu * bl * 0.55); } }`);
   };
   mat.customProgramCacheKey = () => 'dach-godzilla'; return mat;
 }

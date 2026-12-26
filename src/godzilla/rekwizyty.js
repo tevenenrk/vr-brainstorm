@@ -46,7 +46,7 @@ export class Rekwizyty {
     mat.customProgramCacheKey = () => 'rekwizyty'; this.naMat(mat);
     // drobiazgi (do 2,6 m, bez własnej barwy) idą do osobnych siatek, które znikają z daleka — tam miałyby po parę punktów obrazu
     const wlk = new Map(), rozm = (o) => { let m = wlk.get(o.w); if (m === undefined) { m = 0; for (let j = 0; j < o.w.p.length; j += 3) m = Math.max(m, Math.hypot(o.w.p[j], o.w.p[j + 1], o.w.p[j + 2])); wlk.set(o.w, m); } m *= o.sk; return m < 2.6 && o.kol === null ? 'm' : m < 9 ? 's' : 'd'; };      // m: drobiazgi, s: latarnie, znaki, ławki, d: duże
-    const S = new Map(); for (const o of this.L) { const k = o.tryb === 'plywa' ? 'woda' : `${rozm(o)}${Math.floor(o.x / pole)},${Math.floor(o.z / pole)}`; if (!S.has(k)) S.set(k, []); S.get(k).push(o); }
+    const S = new Map(); for (const o of this.L) { const k = o.tryb === 'plywa' ? 'woda' + (o.z < -340) : `${rozm(o)}${Math.floor(o.x / pole)},${Math.floor(o.z / pole)}`; if (!S.has(k)) S.set(k, []); S.get(k).push(o); }
     this.msh = [...S].map(([kl, l]) => {
       let n = 0; for (const o of l) n += o.w.p.length / 3; const P = new Float32Array(n * 3), A = new Int8Array(n * 3), K = new Uint8Array(n * 3), I = new Float32Array(n), kc = new THREE.Color(); let v = 0; const B = new THREE.Box3();
       for (const o of l) {

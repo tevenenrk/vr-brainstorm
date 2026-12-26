@@ -4,6 +4,7 @@ import * as THREE from 'three';
 // Kwartałów za plecami karta graficzna w ogóle nie dostaje. Daleka wersja powstaje z aktualnego stanu, więc ruiny też widać z daleka.
 const CW = 4, CH = 3.6, DROBNE = 170, BLISKO = 210;
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const CEGLA = [0.37, 0.1, 0.06];      // ceglany szczyt (barwa jak w fasady.js)
 const DZIURA = 1 << 14, BLAT = 1 << 13;
 class Siatka {
   constructor() { this.p = []; this.n = []; this.k = []; this.u = []; this.t = []; this.i = []; }
@@ -55,7 +56,7 @@ function daleka(c, s) {
       }
     }
     // dachy: cały dwuspadowy naraz, dopóki jest nienaruszony; w ruinie pole po polu
-    const lx = nx >= nz, n = lx ? nz : nx, dl = lx ? nx : nz, sp = CW * (b.spad || 0.8), cal = b.dach && b.broken === 0 && !b.h, sz = b.szczyt || wall, lu = Math.max(0.45, Math.min(1, 0.4 * (sz[0] + sz[1] + sz[2]))), DA = [0.5 * lu, 0.135 * lu, 0.07 * lu];
+    const lx = nx >= nz, n = lx ? nz : nx, dl = lx ? nx : nz, sp = CW * (b.spad || 0.8), cal = b.dach && b.broken === 0 && !b.h, sr = b.szczyt || wall, sz = b.szczyt ? CEGLA : wall, lu = Math.max(0.45, Math.min(1, 0.4 * (sr[0] + sr[1] + sr[2]))), DA = [0.5 * lu, 0.135 * lu, 0.07 * lu];
     const Q = (l, t, h) => { const r = lx ? W(l, ny, t) : W(t, ny, l); r[1] += h + 0.03; return r; };
     const skos = (l0, l1, t0, t1, h0, h1, dy = 0) => { const g = Math.hypot(t1 - t0, (h1 - h0) / CW), ns = -(h1 - h0) / CW / g, nu = (t1 - t0) / g, ax = lx ? -ns * sa : ns * ca, az = lx ? ns * ca : ns * sa, P = [Q(l0, t0, h0), Q(l1, t0, h0), Q(l1, t1, h1), Q(l0, t1, h1)]; for (const q of P) q[1] += dy; if (lx) P.reverse(); S.czw(...P, ax, nu, az, ...DA, -1, 0, 0); };
     if (cal) {
