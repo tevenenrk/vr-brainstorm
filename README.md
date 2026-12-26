@@ -114,11 +114,13 @@ Tryby:
 
 - **Przedmioty:** ponad 40 rodzajów rzeczy (butelki, krzesła, kije, patelnie, noże, siekiery, gaśnice, broń palna…), około 285 sztuk na mapie. Każdą można złapać, bić nią i rzucać. Szkło pęka, kije i krzesła się łamią, ostrza wbijają się po rzucie, gaśnica wybucha obłokiem, który oślepia.
 - **Przeciwnicy:** oprychy, osiłki, ochroniarze, miecznicy i najemnicy. Biją tym, co mają, strzelają, rzucają i podnoszą rzeczy z podłogi. Broń można im wyrwać z ręki, a ich samych złapać (żywa tarcza) i rzucić w kolegów.
+- **Trafienia bez gotowych animacji:** ciało przeciwnika jest liczone fizycznie. Cios, kopniak czy kula popycha dokładnie trafione miejsce w kierunku i z siłą uderzenia, a przeciwnik sam ratuje równowagę krokami, łapie się za ranę, utyka albo pada. Śrut i mocne kopnięcia odrzucają go do tyłu, a uderzenie o ścianę dodatkowo boli.
+- **Rany:** siniaki, dziury po kulach i rozcięcia zostają na ciele w miejscu trafienia, krew ścieka i plami podłogę. Katana, siekiera, tasak, strzelba z bliska i wybuch mogą odciąć rękę, nogę lub głowę. Opcja „Krew i rany” w menu wyłącza krew, rany i odcinanie (reakcje fizyczne zostają).
 - **Zwolnione tempo:** zużywa pasek skupienia (albo bez limitu — opcja w menu). Pociski lecą naprawdę, więc widać je i można zejść z drogi.
 - **VR:** chwyt łapie rzecz, broń przeciwnika albo jego samego, puszczenie w ruchu to rzut, spust strzela, B zwalnia czas, A kopnięcie, X kolano, prawa gałka unik / kucnięcie, Y menu. Drugą ręką można podtrzymać długą broń.
 - **Komputer:** WASD, Shift, lewy przycisk cios / zamach / strzał, prawy blok / celowanie, E weź lub odbierz, Q rzuć, F kopnięcie, V chwyć i rzuć przeciwnikiem, R zwolnione tempo, Spacja unik, C kucnięcie.
 
-Pliki: `jeden.js` (gra), `napastnik.js` (przeciwnik z bronią), `przedmioty.js` (rzeczy i ich fizyka), `klub.js` (mapa), `klub-swiatla.js` (parkiet, ekran, reflektory). Tekstury klubu robi `narzedzia/klub-tekstury.py`.
+Pliki: `jeden.js` (gra), `napastnik.js` (przeciwnik z bronią), `bezwlad.js` (fizyka trafionego ciała), `rany.js` (rany, odcinanie, krew), `przedmioty.js` (rzeczy i ich fizyka), `klub.js` (mapa), `klub-swiatla.js` (parkiet, ekran, reflektory). Tekstury klubu robi `narzedzia/klub-tekstury.py`.
 
 Kod tych trybów jest w `src/arena/`. Mapy są opisane w `mapy.js`, a ich światło jest policzone z góry — po każdej zmianie mapy trzeba uruchomić `node narzedzia/arena-swiatlo.mjs assets/arena <osada|port|zaulek|klub> 80` (inaczej gra ostrzega w konsoli, że światło jest nieaktualne).
 

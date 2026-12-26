@@ -5,15 +5,16 @@ import { JOINT_NAMES, PARENT, REST } from './rig.js';
 // napięte mięśnie przez chwilę trzymają postawę i podpierają się rękami, potem ciało wiotczeje i układa się na ziemi.
 // Układ współrzędnych: ten sam co szkielet postaci (podłoga y = 0).
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
-const N = ['bL', 'bR', 'br', 'rL', 'rR', 'szyja', 'glowa', 'lL', 'lR', 'dL', 'dR', 'kL', 'kR', 'sL', 'sR', 'pL', 'pR'];
-const I = {}; N.forEach((n, i) => { I[n] = i; });
+export const N = ['bL', 'bR', 'br', 'rL', 'rR', 'szyja', 'glowa', 'lL', 'lR', 'dL', 'dR', 'kL', 'kR', 'sL', 'sR', 'pL', 'pR'];
+export const I = {}; N.forEach((n, i) => { I[n] = i; });
 const STAW = { bL: 'LeftUpLeg', bR: 'RightUpLeg', br: 'Spine1', rL: 'LeftArm', rR: 'RightArm', szyja: 'Neck', lL: 'LeftForeArm', lR: 'RightForeArm', dL: 'LeftHand', dR: 'RightHand', kL: 'LeftLeg', kR: 'RightLeg', sL: 'LeftFoot', sR: 'RightFoot', pL: 'LeftToeBase', pR: 'RightToeBase' };
-const MASA = [6, 6, 9, 7, 7, 4, 5, 2.2, 2.2, 1.4, 1.4, 5, 5, 2.4, 2.4, 0.7, 0.7], PROM = [0.105, 0.105, 0.1, 0.085, 0.085, 0.075, 0.1, 0.045, 0.045, 0.045, 0.045, 0.065, 0.065, 0.065, 0.065, 0.03, 0.03];
+export const MASA = [6, 6, 9, 7, 7, 4, 5, 2.2, 2.2, 1.4, 1.4, 5, 5, 2.4, 2.4, 0.7, 0.7];
+export const PROM = [0.105, 0.105, 0.1, 0.085, 0.085, 0.075, 0.1, 0.045, 0.045, 0.045, 0.045, 0.065, 0.065, 0.065, 0.065, 0.03, 0.03];
 const GLOWA = V(0, 0.09, 0.01);
 // położenia w T-pozie → długości
 const T0 = {}; { const w = {}; for (const n of JOINT_NAMES) { const p = PARENT[n]; w[n] = REST[n].clone(); if (p) w[n].add(w[p]); } for (const n of N) T0[n] = n === 'glowa' ? w.Head.clone().add(GLOWA) : w[STAW[n]].clone(); }
 const dl = (a, b) => T0[a].distanceTo(T0[b]);
-const WIEZY = [];
+export const WIEZY = [];
 const W2 = (a, b, mn = 1, mx = 1, s = 1) => { const d = dl(a, b); WIEZY.push([I[a], I[b], d * mn, d * mx, s]); };
 const WM = (a, b, mn) => WIEZY.push([I[a], I[b], mn, 9, 0.8]);
 W2('bL', 'bR'); W2('rL', 'rR'); W2('szyja', 'rL'); W2('szyja', 'rR'); W2('br', 'bL'); W2('br', 'bR'); W2('br', 'rL', 0.94, 1.03); W2('br', 'rR', 0.94, 1.03); W2('br', 'szyja', 0.97, 1.01);
@@ -25,7 +26,7 @@ for (const S of ['L', 'R']) {
 }
 WM('kL', 'kR', 0.13); WM('sL', 'sR', 0.12); WM('dL', 'dR', 0.09); WM('kL', 'bR', 0.3); WM('kR', 'bL', 0.3);
 // odruch: ręce do podparcia, lekko ugięte nogi — względem bioder (dół) i klatki (góra)
-const ODRUCH = { lL: [0.4, 0.05, 0.12], lR: [-0.4, 0.05, 0.12], dL: [0.44, -0.06, 0.36], dR: [-0.44, -0.06, 0.36], kL: [0.13, -0.42, 0.16], kR: [-0.13, -0.42, 0.16], sL: [0.14, -0.8, 0.0], sR: [-0.14, -0.8, 0.0] };
+export const ODRUCH = { lL: [0.4, 0.05, 0.12], lR: [-0.4, 0.05, 0.12], dL: [0.44, -0.06, 0.36], dR: [-0.44, -0.06, 0.36], kL: [0.13, -0.42, 0.16], kR: [-0.13, -0.42, 0.16], sL: [0.14, -0.8, 0.0], sR: [-0.14, -0.8, 0.0] };
 const _a = V(), _b = V(), _c = V(), _d = V(), _m = new THREE.Matrix4(), _q = Q(), _x = V(), _y = V(), _z = V();
 const klatka = (q, gora, bok) => { _y.copy(gora).normalize(); _x.copy(bok).addScaledVector(_y, -bok.dot(_y)).normalize(); _z.crossVectors(_x, _y); return q.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); };
 
