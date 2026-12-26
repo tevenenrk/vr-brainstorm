@@ -127,6 +127,7 @@ export function dachGeo(h) {
   const P = [], K = [], w = 2.02, pas = [[-w, 0, 0], [0, 0, 1], [w, 0, 2]];
   const v = (x, z, wys) => { P.push(x, wys < 0 ? 0 : 1, z); K.push(wys < 0 ? 0 : wys === 0 ? 1 : wys === 1 ? 2 : 3); };
   for (let i = 0; i < 2; i++) { const [z0, , a] = pas[i], [z1, , b] = pas[i + 1]; v(-w, z0, a); v(-w, z1, b); v(w, z1, b); v(-w, z0, a); v(w, z1, b); v(w, z0, a); for (const [x, s] of [[-w + 0.03, 1], [w - 0.03, 0]]) { const q = [[z0, -1], [z1, -1], [z1, b], [z0, -1], [z1, b], [z0, a]]; if (!s) q.reverse(); for (const [z, t] of q) v(x, z, t); } }
+  for (const [z, a, s] of [[-w + 0.03, 0, 1], [w - 0.03, 2, 0]]) { const q = [[w, -1], [-w, -1], [-w, a], [w, -1], [-w, a], [w, a]]; if (!s) q.reverse(); for (const [x, t] of q) v(x, z, t); }      // ścianka pod okapem
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 1));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length).fill(0.577), 3)); g.setAttribute('aH', new THREE.InstancedBufferAttribute(h.length ? h : new Float32Array(3), 3)); return g;
 }
@@ -137,7 +138,7 @@ export function dachMat() {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (aK > 0.5) transformed.y = aK < 1.5 ? aH.x : aK < 2.5 ? aH.y : aH.z; vD = transformed;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nvarying vec3 vD;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        { vec3 ns = normalize(cross(dFdx(vD), dFdy(vD))); if (abs(ns.x) < 0.7) { float r = vD.z * 3.2, k = vD.x * 3.6, px = max(fwidth(r), fwidth(k)); float wz = (abs(fract(r) - 0.5) * 0.5 + abs(fract(k) - 0.5) * 0.28 - 0.2) * (1.0 - smoothstep(0.2, 0.7, px));
+        { vec3 ns = normalize(cross(dFdx(vD), dFdy(vD))); if (abs(ns.x) < 0.7 && abs(ns.y) > 0.12) { float r = vD.z * 3.2, k = vD.x * 3.6, px = max(fwidth(r), fwidth(k)); float wz = (abs(fract(r) - 0.5) * 0.5 + abs(fract(k) - 0.5) * 0.28 - 0.2) * (1.0 - smoothstep(0.2, 0.7, px));
           float lu = clamp(dot(vColor, vec3(0.4)), 0.45, 1.0); diffuseColor.rgb = vec3(0.5, 0.135, 0.07) * lu * (1.0 + wz * 1.6) * (0.85 + 0.3 * fract(sin(floor(k) * 12.9 + floor(r) * 78.2) * 43758.5) * (1.0 - smoothstep(0.2, 0.7, px)) + 0.05); } }`);
   };
   mat.customProgramCacheKey = () => 'dach-godzilla'; return mat;
