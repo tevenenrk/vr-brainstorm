@@ -1,7 +1,7 @@
 import { CHMURY, uChmur } from '../szczegol.js';
 import * as THREE from 'three';
 import { CanvasPanel } from '../hud.js';
-import { City, CW, CH, HALF, HALFX, WATER_Z } from './city.js';
+import { City, CW, CH, HALF, GR, WATER_Z } from './city.js';
 import { kolobrzeg } from './kolobrzeg.js';
 import { Bodies, Dust, Clusters } from './physics.js';
 import { Kaiju, KAIJU_COLORS } from './kaiju.js';
@@ -85,6 +85,7 @@ const kaiju = new Kaiju(rig, scene);
 const audio = new KaijuAudio(camera, scene);
 const robot = new Robot(scene);
 const fire = new Fire(scene, city, dust);
+const _kier = new THREE.Vector3();
 const people = new People(scene, city, 300);
 const lod = nowyLod('godzilla', { budzet: 120000 });
 modeleGodzilla(lod, { cars, people });
@@ -713,14 +714,14 @@ function resetCity() {
 // ---------- ruch ----------
 function moveRig(dx, dz) {
   const h = camPos(), nx = h.x + dx, nz = h.z + dz;
-  if (Math.abs(nx) > HALFX + 300 || nz < -HALF - 300 || nz > WATER_Z + 320) return;
+  if (!city.wGranicy(nx, nz, 300, 320)) return;
   rig.position.x += dx; rig.position.z += dz;
 }
 // mieszkaniec: nie przechodzi przez stojące ściany
 function humanMove(dx, dz) {
   const p = camPos(), y = rig.position.y + 1.0;
-  const blocked = (x, z) => { for (const [ox, oz] of [[0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]]) { const id = city.staticAt(x + ox, y, z + oz); if (id >= 0 && city.buildings[city.bld[id]].type !== 'molo') return true; } return false; };
-  const ok = (x, z) => Math.abs(x) < HALFX + 120 && z > -HALF - 120 && (z < WATER_Z - 2 || city.podloga(x, z) > -1.4) && (!city.miasto || city.podloga(x, z) > -1.4) && !blocked(x, z);
+  const blocked = (x, z) => { for (const [ox, oz] of [[0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]]) { const id = city.staticAt(x + ox, y, z + oz); if (id >= 0 && city.buildings[city.bld[id]].T.row >= 0) return true; } return false; };
+  const ok = (x, z) => city.wGranicy(x, z, 120, 320) && (z < WATER_Z - 2 || city.podloga(x, z) > -1.4) && (!city.miasto || city.podloga(x, z) > -1.4) && !blocked(x, z);
   if (ok(p.x + dx, p.z + dz)) { rig.position.x += dx; rig.position.z += dz; }
   else if (ok(p.x + dx, p.z)) rig.position.x += dx;
   else if (ok(p.x, p.z + dz)) rig.position.z += dz;
@@ -729,7 +730,7 @@ function droneMove(dx, dy, dz) {
   rig.position.x += dx; rig.position.z += dz;
   rig.position.y = Math.max(city.groundAt(camPos().x, camPos().z) + 1 - EYE, Math.min(900, rig.position.y + dy));
   const p = camPos();
-  if (Math.abs(p.x) > HALFX + 700) rig.position.x -= dx; if (p.z < -HALF - 700 || p.z > WATER_Z + 700) rig.position.z -= dz;
+  if (p.x < GR.x0 - 700 || p.x > GR.x1 + 700) rig.position.x -= dx; if (p.z < GR.z0 - 700 || p.z > WATER_Z + 700) rig.position.z -= dz;
 }
 function snapTurn(a) {
   const h0 = camPos(); rig.rotation.y += a; rig.updateMatrixWorld(true);
@@ -959,7 +960,7 @@ function robotUpdate(dt) {
       else if (T) {
         // nowy robot nadchodzi z daleka
         const tp = T.pos(), a = Math.random() * Math.PI * 2, p = V().set(tp.x + Math.sin(a) * 4 * S, 0, tp.z + Math.cos(a) * 4 * S);
-        p.x = Math.max(-HALFX, Math.min(HALFX, p.x)); p.z = Math.max(-HALF, Math.min(HALF, p.z));
+        city.przytnij(p, 0, -46);
         robot.spawn(p, Math.atan2(p.x - tp.x, p.z - tp.z), S); robot.setViewScale(VS); robotPrev.copy(p);
         msg('Nadchodzi nowy robot!', 3);
       }
@@ -1285,7 +1286,7 @@ function heroTick(dt) {
     }
     rig.position.y = g; if (V0.y < 0) V0.y = 0; V0.x *= Math.exp(-dt * 3); V0.z *= Math.exp(-dt * 3);
   }
-  rig.position.x = Math.max(-HALFX - 700, Math.min(HALFX + 700, rig.position.x)); rig.position.z = Math.max(-HALF - 700, Math.min(WATER_Z + 700, rig.position.z)); rig.position.y = Math.min(900, rig.position.y);
+  rig.position.x = Math.max(GR.x0 - 700, Math.min(GR.x1 + 700, rig.position.x)); rig.position.z = Math.max(GR.z0 - 700, Math.min(WATER_Z + 700, rig.position.z)); rig.position.y = Math.min(900, rig.position.y);
   rig.updateMatrixWorld(true);
   // potwór: taranowanie (obrażenia z prędkości), nie da się przez niego przelecieć
   const body = heroBody();
@@ -1490,7 +1491,7 @@ function step(dtReal) {
     const thr = threats();
     const panic = people.update(dt, thr, hp);
     traffic.stopAt = v === 'human' ? camPos() : null;
-    traffic.update(dt, thr);
+    traffic.update(dt, thr, hp);
     debrisHazards();
     if (v !== 'kaiju') audio.loop('crowd', 'crowd', Math.min(0.55, panic * 0.04), 1);
     state.burnT -= dt; if (state.burnT <= 0) { state.burnT = 0.5; burnBuildings(); for (const e of fire.em) people.killSphere(e, 2 + e.str); }
@@ -1504,7 +1505,7 @@ function step(dtReal) {
   blackout.material.opacity = state.rdead > 0 ? Math.min(0.85, (4.5 - state.rdead) * 0.8) : v === 'hero' && hero.koT > 0 ? Math.min(0.55, hero.koT * 0.2) : 0;
   clusters.update(dt);
   frags.update(dt); cars.update(dt); dust.update(dt);
-  city.update(dt, onDetach); if (city.wlasne && city.wlasne.update) city.wlasne.update(dt, v === 'kaiju' ? null : hp, hp);
+  city.update(dt, onDetach, hp); if (city.wlasne && city.wlasne.update) city.wlasne.update(dt, v === 'kaiju' ? null : hp, hp, camera.getWorldDirection(_kier));
   frags.render(); cars.render();
   for (const [k, t] of cool) if (t < state.t - 1) cool.delete(k);
   if (state.msgT > 0) state.msgT -= dtReal;

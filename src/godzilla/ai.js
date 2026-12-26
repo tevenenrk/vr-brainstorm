@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Kaiju, POZA0 } from './kaiju.js';
 import { Odtwarzacz, clamp, lerp, gl, wrap, rnd } from './ruch.js';
 import { RUCHY, STOI, BOJOWA, GARDA, SZARZA, RANNA, ZIEJE1, ZIEJE2 } from './ruchy.js';
-import { CH, HALF, HALFX, WATER_Z } from './city.js';
+import { CH, WATER_Z } from './city.js';
 
 // Potwór sterowany przez SI: ten sam model co gracz (z głową), własny rig w skali potwora.
 // Tryby mózgu: niszczenie miasta (depcze niskie domy, okłada wysokie, kopie, zieje, ryczy, węszy, wali ogonem)
@@ -209,7 +209,7 @@ export class KaijuAI {
     const f = this.fwd(), side = V().set(-f.z, 0, f.x), mv = f.clone().multiplyScalar(this.spd);
     if (foe && dal < 1.3 * S && !busy && this.stun <= 0) mv.addScaledVector(side, 0.13 * S * this.strafe);
     pos.addScaledVector(mv, dt).addScaledVector(this.vel, dt); this.vel.multiplyScalar(Math.exp(-dt * 3));
-    pos.x = clamp(pos.x, -HALFX - 150, HALFX + 150); pos.z = clamp(pos.z, -HALF - 150, WATER_Z + 280);
+    this.city.przytnij(pos, 150, 280);
     pos.y += (this.city.terrainAt(pos.x, pos.z) * 0.6 - pos.y) * Math.min(1, dt * 3);
     this.speed = mv.length() + this.vel.length();
     // ---------- przebieg ruchu ----------

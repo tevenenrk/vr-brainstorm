@@ -9,6 +9,7 @@ const LINES = [];      // osie chodników (x = const albo z = const)
 for (let k = 0; k <= NB; k++) { const c = -HALF + k * (BLOCK + STREET) + STREET / 2; LINES.push(c - 8.6, c + 8.6); }
 LINES.sort((a, b) => a - b);
 const LIM = HALF - 2, ZMAX = Math.min(HALF - 2, WATER_Z - 50);
+const OKOLICA = 340;
 const SHIRTS = [0xc83a30, 0x2a5aa8, 0xe8c040, 0x3a8a4a, 0xe8e4dc, 0x7a3a8a, 0xd8742a, 0x30a0b0, 0x404448, 0xe06a90];
 
 function personGeo() {
@@ -73,10 +74,12 @@ export class People {
     p.dir = Math.random() < 0.5 ? -1 : 1; p.st = 0; p.v = rnd(1.1, 1.6); p.ph = Math.random() * 6; p.calm = 0; p.y = 0; p.t = 0; p.yaw = 0; p.lie = 0;
   }
   // miejscowość z prawdziwej mapy: chodniki i ścieżki o dowolnym przebiegu
-  placeS(p, threats) {
-    const S = this.city.siec.pieszo, o = this._o || (this._o = {});
-    for (let tries = 0; tries < 20; tries++) {
+  // w dużej miejscowości ludzie są tam, gdzie patrzy gracz (do OKOLICA metrów) — dalej i tak byłoby ich nie widać
+  placeS(p, threats, dal = 0) {
+    const S = this.city.siec.pieszo, o = this._o || (this._o = {}), C = this.oko;
+    for (let tries = 0; tries < 40; tries++) {
       p.e = S.losowy(); const e = S.k[p.e]; p.s = Math.random() * e.L; p.bok = e.jezdnia ? (Math.random() < 0.5 ? 1 : -1) * (e.szer / 2 + 1.1) : (Math.random() - 0.5) * e.szer * 0.8; S.punkt(p.e, p.s, p.bok, o); p.x = o.x; p.z = o.z;
+      if (C && tries < 34) { const d = Math.hypot(p.x - C.x, p.z - C.z); if (d > OKOLICA || d < dal) continue; }
       if (!(threats && threats.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r * 1.3))) break;
     }
     p.dir = Math.random() < 0.5 ? -1 : 1; p.st = 0; p.v = rnd(1.1, 1.6); p.ph = Math.random() * 6; p.calm = 0; p.y = 0; p.t = 0; p.yaw = 0; p.lie = 0;
@@ -121,6 +124,7 @@ export class People {
   update(dt, threats, cam) {
     const C = this.city, W = this.walk.array;
     let panicNear = 0;
+    if (C.siec && cam) { const o = this.oko || (this.oko = { x: 0, z: 0 }); o.x = cam.x; o.z = cam.z; for (let k = 0; k < 6; k++) { const p = this.P[this.kol = ((this.kol || 0) + 1) % this.n]; if (Math.hypot(p.x - cam.x, p.z - cam.z) > OKOLICA * 1.35 && p.st !== 1) this.placeS(p, threats, 150); } }
     for (let i = 0; i < this.n; i++) {
       const p = this.P[i];
       if (p.st === 2) {

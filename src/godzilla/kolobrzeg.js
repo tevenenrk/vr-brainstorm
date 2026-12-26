@@ -10,7 +10,7 @@ import { nawierzchnia, znakiITory } from './nawierzchnia.js';
 import { Cienie } from './cienie.js';
 import { wyposazenie } from './kol-rekwizyty.js';
 
-// Kołobrzeg: nadmorski fragment od portu i latarni po molo i Hotel Bałtyk. Obrysy budynków, ulice, ścieżki, drzewa, lampy, brzeg i falochrony
+// Kołobrzeg: od portu, latarni i mola przez dworzec i starówkę z katedrą po ulicę Budowlaną. Obrysy budynków, ulice, ścieżki, drzewa, lampy, brzeg i falochrony
 // pochodzą z OpenStreetMap; wysokości z liczby pięter, a tam, gdzie mapa jej nie zna, z rodzaju budynku. Wygląd fasad jest przybliżony.
 const SLONCE = [-430, 440, 170];
 const TX0 = -475, TX1 = 475, TZ0 = -292, TZ1 = 322;      // zasięg obrazu terenu w metrach
@@ -19,7 +19,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const brzeg = (x) => { const t = Math.max(0, Math.min(D.brzeg.length - 1.001, (x + 480) / 10)), i = Math.floor(t); return lerp(D.brzeg[i], D.brzeg[i + 1], t - i); };
 // wysokość plaży: płasko przy promenadzie, łagodnie do wody i dalej w głąb
 const plaza = (x, z) => { const b = brzeg(x); return z < PLAZA0 ? 0 : z < b ? lerp(0, POZIOM, ((z - PLAZA0) / (b - PLAZA0)) ** 1.3) : POZIOM - 12.8 * Math.min(1, (z - b) / 36); };
-const wPoly = (p, x, z) => { let w = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) w = !w; return w; };
+// drugi obraz terenu: miasto na południe i wschód od pierwszego
+const UX0 = -1340, UX1 = 420, UZ0 = -1300, UZ1 = 250;
 const kawalki = (p, fn) => { for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) fn(p[j], p[j + 1], p[i], p[i + 1]); };
 const ksztalt = (p) => { const s = new THREE.Shape(); for (let i = 0; i < p.length; i += 2) i ? s.lineTo(p[i], -p[i + 1]) : s.moveTo(p[i], -p[i + 1]); return s; };
 const plasko = (p, y = 0) => new THREE.ShapeGeometry(ksztalt(p)).rotateX(-Math.PI / 2).translate(0, y, 0);
@@ -35,50 +36,54 @@ const FASADY = {
   kurort: [{ p: [4], d: [15, 30, 15, 31] }, { p: [4], d: [30, 15, 15], s: 19 }],
   kamien: [{ p: [6], d: [9, 23, 8] }, { p: [24], d: [9, 31, 23, 20] }, { p: [25], d: [20, 9, 21, 31] }],
   beton: [{ p: [6], d: [23, 29, 23] }, { p: [28], d: [29, 23, 23], s: 19 }, { p: [24], d: [23, 9, 23] }],
-  blok: [{ p: [28], d: [29, 23, 23] }], sklep: [{ p: [22, 5], d: [20, 21, 31, 8] }, { p: [5], d: [21, 8, 20, 31] }, { p: [22, 5], d: [31, 20, 21, 21] }],
+  blok: [{ p: [28], d: [29, 23, 23] }, { p: [3], d: [29, 23, 23] }, { p: [28], d: [23, 29, 23], s: 19 }],
+  gotyk: [{ p: [0], d: [0] }], galeria: [{ p: [2], d: [31, 2, 21, 2] }], most: [{ p: [13], d: [13] }], sklep: [{ p: [22, 5], d: [20, 21, 31, 8] }, { p: [5], d: [21, 8, 20, 31] }, { p: [22, 5], d: [31, 20, 21, 21] }],
 };
 
 export function kolobrzeg() {
-  // raster wody po stronie portu (kanał, basen, wejście do portu)
-  const RX = 340, RZ = -300, RK = 5, NX = 112, NZ = 164, mokro = new Uint8Array(NX * NZ), lady = [...D.lad, ...D.lad2];
-  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const x = RX + (i + 0.5) * RK, z = RZ + (j + 0.5) * RK; mokro[j * NX + i] = lady.some((p) => wPoly(p, x, z)) ? 0 : 1; }
+  // raster wody: port, kanał i Parsęta
+  const RX = -1420, RZ = -1420, RK = 5, NX = 464, NZ = 388, mokro = new Uint8Array(NX * NZ).fill(1), prz = [];
+  for (const p of [...D.lad, ...D.lad2]) for (let j = 0; j < NZ; j++) {
+    const z = RZ + (j + 0.5) * RK; prz.length = 0; for (let i = 0, k = p.length - 2; i < p.length; k = i, i += 2) if ((p[i + 1] > z) !== (p[k + 1] > z)) prz.push((p[k] - p[i]) * (z - p[i + 1]) / (p[k + 1] - p[i + 1]) + p[i]);
+    prz.sort((a, b) => a - b); for (let q = 0; q + 1 < prz.length; q += 2) for (let i = Math.max(0, Math.ceil((prz[q] - RX) / RK - 0.5)); i < NX && RX + (i + 0.5) * RK < prz[q + 1]; i++) mokro[j * NX + i] = 0;
+  }
   const wysokosc = (x, z) => {
-    if (z > PLAZA0 && x < PX1) return plaza(x, z);
+    if (z > PLAZA0 && x < PX1) return plaza(x, z); if (z > 230 && x < 340) return 0;      // pas przy promenadzie
     const i = Math.floor((x - RX) / RK), j = Math.floor((z - RZ) / RK); if (i < 0 || j < 0 || j >= NZ) return z > PLAZA0 ? -14 : 0; if (i >= NX) return z > 240 ? -14 : 0;
-    return mokro[j * NX + i] ? (z > 300 ? -13 : -8) : 0;
+    return mokro[j * NX + i] ? (z > 300 ? -13 : z < -430 && x < 330 ? -3.4 : -8) : 0;      // Parsęta jest płytka
   };
   const siec = { pieszo: new Siec(D.pieszo), auta: new Siec(D.auta) };
   return {
-    id: 'kolobrzeg', halfX: 445, siec, wysokosc, slonce: SLONCE,
+    id: 'kolobrzeg', granice: { x0: -1310, x1: 445, z0: -1280, z1: 262 }, obszar: D.obszar, siec, wysokosc, slonce: SLONCE,
     start: { potwor: [40, WATER_Z + 70], arena: [62, 92, 62, -58], kamera: [205, 62, 120], hero: [70, 170], czlowiek: [150, 238], czlowiekWalka: [118, 215], zMorza: [60, WATER_Z + 150] },
     generate(R) {
-      const buildings = D.bud.map(([type, kat, x0, z0, nx, nz, dach, odc, h]) => {
+      const buildings = D.bud.map(([type, kat, x0, z0, nx, nz, dach, odc, h, styl]) => {
         const H = h.length > 1 ? Array.from(h, (c) => '0123456789ABCDEFGH'.indexOf(c)) : null, ny = H ? Math.max(...H) : '0123456789ABCDEFGH'.indexOf(h);
         const b = { type, kat: kat * Math.PI / 180, x0, z0, nx, ny, nz, h: H, dach, odc, okr: type === 'latarnia' };
-        if (type === 'molo') b.y0 = -2.3;
-        if (type === 'kamien') { b.tint = TYNKI[(R() * TYNKI.length) | 0]; b.spad = 0.75 + R() * 0.25; } else if (type === 'beton') b.tint = TYNKI[odc % TYNKI.length]; else if (type === 'tarasy' || type === 'kurort') b.tint = JASNE[odc % JASNE.length];
-        const F = FASADY[type]; if (F) { const w = type === 'kamien' ? (z0 > 110 && x0 > 200 ? 2 - (odc % 3 === 1) : odc % 2) : (odc + (type === 'tarasy' ? Math.abs(Math.round(x0 + z0)) : 0)) % F.length; b.fas = { t: type === 'blok' || type === 'beton' || (type === 'sklep' && odc % 2) ? 26 : 12, tar: type === 'tarasy' || type === 'kurort' ? 27 : undefined, dl: type === 'sklep' ? 1 : 2, ...F[w] }; if (F[w].p[0] === 25 || F[w].p[0] === 17) b.tint = undefined; }
+        if (type === 'molo') b.y0 = -2.3; if (type === 'most') b.y0 = -CH; b.styl = styl; if (type === 'gotyk') { b.szczyt = [0.95, 0.4, 0.27]; b.spad = styl === 'bazylika' ? 0.85 : 1.1; }
+        if (type === 'kamien') { b.tint = TYNKI[(R() * TYNKI.length) | 0]; b.spad = 0.75 + R() * 0.25; } else if (type === 'beton' || type === 'blok') b.tint = TYNKI[odc % TYNKI.length]; else if (type === 'tarasy' || type === 'kurort') b.tint = JASNE[odc % JASNE.length];
+        const F = FASADY[type]; if (F) { const w = type === 'kamien' ? (z0 > 110 && x0 > 200 ? 2 - (odc % 3 === 1) : odc % 2) : (odc + (type === 'tarasy' ? Math.abs(Math.round(x0 + z0)) : 0)) % F.length; b.fas = { t: type === 'blok' || type === 'beton' || (type === 'sklep' && odc % 2) ? 26 : 12, tar: type === 'tarasy' || type === 'kurort' ? 27 : undefined, dl: type === 'sklep' ? 1 : 2, ...F[w] }; if (styl === 'starowka') { Object.assign(b.fas, [{ p: [1], d: [9, 21, 31] }, { p: [24], d: [20, 9, 31] }, { p: [1], d: [22, 31, 9] }, { p: [6], d: [9, 8, 21] }, { p: [25], d: [31, 21, 9] }][(odc + Math.abs(Math.round(x0 / 5))) % 5]); b.spad = 0.95; } if (styl === 'dworzec') { Object.assign(b.fas, { p: [24], d: [23, 22, 23], s: undefined, t: 26 }); b.tint = [1, 0.95, 0.86]; } if (type === 'most') b.fas.t = odc ? 13 : 26; if (b.fas.p[0] === 25 || b.fas.p[0] === 17 || type === 'gotyk') b.tint = undefined; }
         return b;
       });
       // auta na parkingach i przy krawężnikach
       const cars = D.park.map(([x, z, k]) => ({ x, z, yaw: -k * Math.PI / 180 - Math.PI / 2 })), o = {};
-      siec.auta.k.forEach((e, i) => { if (e.szer < 6 || e.L < 24) return; for (let s = 11; s < e.L - 11; s += 6.5 + R() * 5) if (R() < 0.34) { const b = R() < 0.5 ? 1 : -1; siec.auta.punkt(i, s, b * (e.szer / 2 + 1.2), o); if (Math.abs(o.x) < 438 && o.z > -256) cars.push({ x: o.x, z: o.z, yaw: Math.atan2(-o.tz, o.tx) - Math.PI / 2 }); } });
+      siec.auta.k.forEach((e, i) => { if (e.szer < 6 || e.L < 24) return; for (let s = 11; s < e.L - 11; s += 6.5 + R() * 5) if (R() < 0.34) { const b = R() < 0.5 ? 1 : -1; siec.auta.punkt(i, s, b * (e.szer / 2 + 1.2), o); if (o.x < 438) cars.push({ x: o.x, z: o.z, yaw: Math.atan2(-o.tz, o.tx) - Math.PI / 2 }); } });
+      for (let i = cars.length - 1; i > 0; i--) { const j = (R() * (i + 1)) | 0; [cars[i], cars[j]] = [cars[j], cars[i]]; } cars.length = Math.min(cars.length, 640);
       return { buildings, cars, blocks: [] };
     },
     teren(city) {
       const G = city.group, dodaj = (g, m) => { const s = new THREE.Mesh(g, m); G.add(s); return s; };
-      const uv = (g) => { const p = g.attributes.position, u = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { u[i * 2] = (p.getX(i) - TX0) / (TX1 - TX0); u[i * 2 + 1] = 1 - (p.getZ(i) - TZ0) / (TZ1 - TZ0); } g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); return g; };
-      const cien = new Cienie({ x0: -480, z0: -300, x1: 480, z1: 500, slonce: SLONCE }), zC = (m, o) => cien.naMat(m, o), nw = zC(nawierzchnia(), { wPikselu: true });
-      dodaj(mergeGeometries([...D.lad, ...D.lad2.map((p) => p.map((v, i) => (i % 2 === 0 && v > 475 && v < 476 ? 474.8 : v))), [-2175, -292, -475, -292, -475, 236, -2175, 236], [890, -292, 2190, -292, 2190, 168, 890, 168]].map((p) => uv(plasko(p)))), nw).renderOrder = 5; /* ziemia po budynkach: karta nie liczy tego, co zasłonięte */ const znaki = znakiITory(S.pasy, S.tory); zC(znaki.material, { wPikselu: true }); G.add(znaki);
-      dodaj(new THREE.PlaneGeometry(4400, 1760).rotateX(-Math.PI / 2).translate(0, -0.05, -292 - 880), grunt(new THREE.MeshLambertMaterial({ color: 0x66784c }), { s: 0.4, pola: 1 })).renderOrder = 5;
+      const uv = (g, a = TX0, b = TX1, c = TZ0, d = TZ1) => { const p = g.attributes.position, u = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { u[i * 2] = (p.getX(i) - a) / (b - a); u[i * 2 + 1] = 1 - (p.getZ(i) - c) / (d - c); } g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); return g; };
+      const cien = new Cienie({ x0: -1360, z0: -1320, x1: 480, z1: 500, slonce: SLONCE }), zC = (m, o) => cien.naMat(m, o), nw = zC(nawierzchnia(), { wPikselu: true }), nw2 = zC(nawierzchnia('kol2'), { wPikselu: true });
+      dodaj(mergeGeometries(D.lad.map((p) => uv(plasko(p)))), nw).renderOrder = 5; dodaj(mergeGeometries(D.lad2.map((p) => uv(plasko(p, -0.02), UX0, UX1, UZ0, UZ1))), nw2).renderOrder = 5; /* ziemia po budynkach: karta nie liczy tego, co zasłonięte */ const znaki = znakiITory(S.pasy, S.tory); zC(znaki.material, { wPikselu: true }); for (const s of znaki.siatki) G.add(s);
       // plaża: pas siatki od promenady pod wodę, dalej na wschód bez obrazu
       const pas = (xs) => { const P = [], I = [], w = (b) => [229, PLAZA0, PLAZA0 + 9, lerp(PLAZA0, b, 0.55), b - 7, b, b + 12, b + 38], n = 8; xs.forEach((x, i) => { const b = brzeg(x); for (const z of w(b)) P.push(x, plaza(x, z) + (z < PLAZA0 + 1 ? 0.02 : 0), z); if (i) for (let k = 0; k < n - 1; k++) { const a = (i - 1) * n + k, c = i * n + k; I.push(a, a + 1, c, c, a + 1, c + 1); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; };
       const xs = []; for (let x = TX0; x < PX1; x += 10) xs.push(x); xs.push(PX1); dodaj(uv(pas(xs)), nw).renderOrder = 5;
       const pd = pas([-2400, -1500, -900, -600, TX0]); dodaj(pd, plamy(new THREE.MeshLambertMaterial({ color: 0xd4c094 }), { s: 14, moc: 0.5 }));
       // morze i kanał portowy
-      const mk = plasko(D.kanal[0], POZIOM), mm = new THREE.PlaneGeometry(4400, 2200).rotateX(-Math.PI / 2).translate(0, POZIOM, 232 + 1100); for (const g of [mk, mm]) g.deleteAttribute('uv');
-      plynie(dodaj(mergeGeometries([mk.toNonIndexed(), mm.toNonIndexed()]), woda(new THREE.MeshLambertMaterial({ color: 0x2f6a80, transparent: true, opacity: 0.9 }), { s: 0.35 })));
-      dodaj(new THREE.PlaneGeometry(4400, 2200).rotateX(-Math.PI / 2).translate(0, -14, 260 + 1100), new THREE.MeshLambertMaterial({ color: 0x4a5a48 }));
+      const mm = new THREE.PlaneGeometry(4400, 4940).rotateX(-Math.PI / 2).translate(0, POZIOM, -38); mm.deleteAttribute('uv');
+      plynie(dodaj(mm, woda(new THREE.MeshLambertMaterial({ color: 0x2f6a80, transparent: true, opacity: 0.9 }), { s: 0.35 })));
+      dodaj(new THREE.PlaneGeometry(4400, 4940).rotateX(-Math.PI / 2).translate(0, -14, -38), new THREE.MeshLambertMaterial({ color: 0x4a5a48 }));
       // przybój: pas piany wzdłuż brzegu
       { const P = [], U = [], I = []; xs.forEach((x, i) => { const b = brzeg(x); P.push(x, POZIOM + 0.06, b - 1.5, x, POZIOM + 0.06, b + 58); U.push(x / 14, 0, x / 14, 1); if (i) { const a = i * 2 - 2; I.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
         const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -86,21 +91,24 @@ export function kolobrzeg() {
         const s = dodaj(g, m); s.renderOrder = 1; s.onBeforeRender = () => { m.uniforms.t.value = performance.now() / 1000 % 1000; }; }
       // nabrzeża i falochrony
       { const P = []; kawalki(D.kanal[0], (x0, z0, x1, z1) => { if ((z0 > 238 && z1 > 238) || (z0 < -290 && z1 < -290)) return; P.push(x0, 0.35, z0, x0, -9, z0, x1, -9, z1, x0, 0.35, z0, x1, -9, z1, x1, 0.35, z1); }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); dodaj(g, plamy(new THREE.MeshLambertMaterial({ color: 0x8d897e, side: THREE.DoubleSide }), { s: 8 })); }
+      // brzegi Parsęty i dalszych basenów portowych: z góry trawa, niżej umocniona skarpa
+      { const P = [], K = [], c = new THREE.Color(); for (const r of D.rzeka) for (let i = 2; i < r.length; i += 2) { const [x0, z0, x1, z1] = [r[i - 2], r[i - 1], r[i], r[i + 1]]; if ((z0 > -290 && z1 > -290) || (z0 < -1490 && z1 < -1490) || (x0 > 890 && x1 > 890) || (x0 < -1490 && x1 < -1490)) continue; const port = z0 > -430 || x0 > 330, k = port ? 0x8d897e : 0x5c6a3c, d = port ? 0x7b776c : 0x54503c; for (const [a, y0, y1, h] of [[0, 0.02, -0.7, k], [1, -0.7, -6, d]]) { P.push(x0, y0, z0, x0, y1, z0, x1, y1, z1, x0, y0, z0, x1, y1, z1, x1, y0, z1); c.set(h); for (let q = 0; q < 6; q++) K.push(c.r, c.g, c.b); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.computeVertexNormals(); dodaj(g, plamy(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { s: 8 })); }
       const fal = D.fal.map((p) => new THREE.ExtrudeGeometry(ksztalt(p), { depth: 9, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -7.4, 0)); fal.forEach((g) => g.deleteAttribute('uv')); dodaj(mergeGeometries(fal), zC(plamy(new THREE.MeshLambertMaterial({ color: 0xaaa69a }), { s: 10 })));
       { // głazy i betonowe bryły po zewnętrznej stronie falochronów
         const M = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); let r = 1; const L = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
         for (const p of D.fal) kawalki(p, (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l < 9) return; for (let s = 2; s < l; s += 5) { const nx = (z1 - z0) / l, nz = -(x1 - x0) / l, o = L() * 3 + 0.5, k = 1 + L() * 1.3; M.push(m.compose(new THREE.Vector3(x0 + (x1 - x0) * s / l + nx * o, -1.2 + L() * 0.9, z0 + (z1 - z0) * s / l + nz * o), q.setFromEuler(e.set(L() * 6, L() * 6, L() * 6)), new THREE.Vector3(k * 1.3, k, k)).clone()); } });
         const g = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.1, 0), new THREE.MeshLambertMaterial({ color: 0x77736a, flatShading: true }), M.length); M.forEach((x, i) => g.setMatrixAt(i, x)); g.frustumCulled = false; G.add(g); }
-      tlo(dodaj); pale(G); const drzewa = new Drzewa(G, D.drzewa, zC), rek = wyposazenie(G, cien, { plaza, wolne: miejsca(wysokosc) }), ozdoby = []; drzewa.naPada = (i) => cien.drzewo(i); let zegar = 0;
+      tlo(dodaj); pale(G); const drzewa = new Drzewa(G, D.drzewa, zC), rek = wyposazenie(G, cien, { plaza, wolne: miejsca(wysokosc) }), ozdoby = []; drzewa.naPada = (i) => cien.drzewo(i); let zegar = 0; const zPasami = znaki.siatki.filter((s) => s.userData.maly);
       return {
         drzewa, rek, cien, ozdoby, detale,
         reset() { drzewa.reset(); rek.reset(); for (const o of ozdoby) o.id = -1; },
         poBudowie(c) { ustawOzdoby(c, G, ozdoby, zC); cien.zbuduj(c, drzewa); },
         // łodzie w pobliżu toną, drzewa i rekwizyty się przewracają
         powal(p, r, vx, vz) { for (const l of rek.lodzie) if (!l.ton && Math.hypot(p.x - l.x, p.z - l.z) < r + l.rr) l.ton = 0.001; return drzewa.powal(p.x, p.z, r, vx, vz) + rek.powal(p.x, p.z, r, vx, vz); },
-        update(dt, oko, wzrok) {
+        update(dt, oko, wzrok, kier) {
+          if (wzrok) for (const s of zPasami) s.visible = s.geometry.boundingBox.distanceToPoint(wzrok) < 330;
           zegar += dt; for (const l of rek.lodzie) { if (l.ton) l.ton = Math.min(1, l.ton + dt * 0.16); const u = l.ton * l.ton, k = l.lekka ? 5 : l.rr < 2 ? 2.2 : 1; l.dy = Math.sin(zegar * 0.9 + l.x) * 0.12 * (1 - l.ton) - u * 7; l.rx = Math.sin(zegar * 0.7 + l.z) * 0.012 * k + u * 0.35; l.rz = Math.sin(zegar * 0.8 + l.x) * 0.02 * k + u * 1.1 * l.bok; rek.zapisz(l); }
-          drzewa.update(dt, oko, wzrok); rek.update(dt, wzrok); cien.update();
+          drzewa.update(dt, oko, wzrok, kier); rek.update(dt, wzrok); cien.update();
         },
       };
     },
@@ -112,19 +120,20 @@ function tlo(dodaj) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 128, 128);
   for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { c.fillStyle = '#d8d4ca'; c.fillRect(i * 64 + 10, j * 64 + 12, 44, 38); c.fillStyle = (i + j) % 2 ? '#3c4e60' : '#4c6276'; c.fillRect(i * 64 + 13, j * 64 + 15, 38, 32); c.fillStyle = '#d8d4ca'; c.fillRect(i * 64 + 30, j * 64 + 15, 3, 32); } c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(0, 60, 128, 4); c.fillRect(0, 124, 128, 4);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-  const P = [], U = [], K = [], C = [0xe8dcc4, 0xd8ccb8, 0xdedad0, 0xe4cfae, 0xcfd6d6, 0xd9b9a0].map((h) => new THREE.Color(h)), DA = [0x9a4a36, 0x7a7670, 0x8a8a86].map((h) => new THREE.Color(h));
-  D.tlo.forEach((b, n) => {
+  const mat = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide }), kw = new Map(); D.tlo.forEach((b) => { const k = b[3] > -300 ? 0 : 1; if (!kw.has(k)) kw.set(k, []); kw.get(k).push(b); });
+  const C = [0xe8dcc4, 0xd8ccb8, 0xdedad0, 0xe4cfae, 0xcfd6d6, 0xd9b9a0].map((h) => new THREE.Color(h)), DA = [0x9a4a36, 0x7a7670, 0x8a8a86].map((h) => new THREE.Color(h));
+  for (const lista of kw.values()) { const P = [], U = [], K = []; lista.forEach((b, n) => {
     const h = b[0], p = b.slice(2), k = C[n % 6], d = DA[b[1] ? 0 : 1 + n % 2]; let s = 0;
     kawalki(p, (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), u0 = s / 8, u1 = (s + Math.max(1, Math.round(l / 4)) * 4) / 8, v = Math.max(1, Math.round(h / 3.3)) / 2; s = u1 * 8; P.push(x0, 0, z0, x0, h, z0, x1, h, z1, x0, 0, z0, x1, h, z1, x1, 0, z1); U.push(u0, 0, u0, v, u1, v, u0, 0, u1, v, u1, 0); const f = 0.86 + 0.14 * Math.abs((x1 - x0) / (l || 1)); for (let i = 0; i < 6; i++) K.push(k.r * f, k.g * f, k.b * f); });
     const g = plasko(p, h).toNonIndexed().attributes.position; for (let i = 0; i < g.count; i++) { P.push(g.getX(i), h, g.getZ(i)); U.push(0.02, 0.02); K.push(d.r, d.g, d.b); }
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(K, 3)); g.computeVertexNormals();
-  dodaj(g, new THREE.MeshLambertMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide }));
+  dodaj(g, mat).userData.tnij = true; }
 }
 
 // wolne miejsca na rekwizyty: suchy ląd, poza budynkami i jezdniami
 function miejsca(wysokosc) {
-  const x0 = -480, z0 = -300, nx = 960, nz = 600, M = new Uint8Array(nx * nz), zn = (x, z) => { const i = Math.floor(x - x0), j = Math.floor(z - z0); if (i >= 0 && j >= 0 && i < nx && j < nz) M[j * nx + i] = 1; }, o = {};
+  const x0 = -1340, z0 = -1310, nx = 1820, nz = 1610, M = new Uint8Array(nx * nz), zn = (x, z) => { const i = Math.floor(x - x0), j = Math.floor(z - z0); if (i >= 0 && j >= 0 && i < nx && j < nz) M[j * nx + i] = 1; }, o = {};
   for (const [, kat, bx, bz, a, b, , , h] of D.bud) { const k = kat * Math.PI / 180, ca = Math.cos(k), sa = Math.sin(k); for (let j = 0; j < b * 4; j += 0.7) for (let i = 0; i < a * 4; i += 0.7) { if (h.length > 1 && h[(j >> 2) * a + (i >> 2)] === '0') continue; const x = bx + i, z = bz + j; zn(x * ca - z * sa, x * sa + z * ca); } }
   const S = new Siec(D.auta); S.k.forEach((e, i) => { for (let s = 0; s <= e.L; s += 0.8) for (let b = -e.szer / 2 - 0.5; b <= e.szer / 2 + 0.5; b += 0.8) { S.punkt(i, s, b, o); zn(o.x, o.z); } });
   for (const [x, z] of D.drzewa) zn(x, z);
@@ -132,7 +141,7 @@ function miejsca(wysokosc) {
   w.woda = (x, z) => wysokosc(x, z) < -3; return w;
 }
 function pale(G) {
-  const L = [], m = new THREE.Matrix4(); for (const b of D.bud) { if (b[0] !== 'molo') continue; const [, kat, x0, z0, nx, nz, , , h] = b, a = kat * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a); for (let j = 0; j < nz; j += 2) for (let i = 0; i < nx; i++) { if (h.length > 1 && h[j * nx + i] === '0') continue; const lx = x0 + (i + (i % 2 ? 0.9 : 0.1)) * CW, lz = z0 + (j + 0.5) * CW; L.push([lx * ca - lz * sa, lx * sa + lz * ca]); } }
+  const L = [], m = new THREE.Matrix4(); for (const b of D.bud) { if (b[0] !== 'molo' && b[0] !== 'most') continue; const [, kat, x0, z0, nx, nz, , , h] = b, a = kat * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a); for (let j = 0; j < nz; j += 2) for (let i = 0; i < nx; i++) { if (h.length > 1 && h[j * nx + i] === '0') continue; const lx = x0 + (i + (i % 2 ? 0.9 : 0.1)) * CW, lz = z0 + (j + 0.5) * CW; L.push([lx * ca - lz * sa, lx * sa + lz * ca]); } }
   const s = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.42, 13, 6, 1, true), new THREE.MeshLambertMaterial({ color: 0x8a867a }), L.length); L.forEach(([x, z], i) => s.setMatrixAt(i, m.makeTranslation(x, -8.4, z))); s.frustumCulled = false; G.add(s);
 }
 
@@ -151,7 +160,7 @@ function detale(c, b, ix, iy, iz, f, id, p, D) {
     else if (k === 22 || k === 29 || k === 30) sc(f, k === 29 ? 0.9 : 0, 1.05, 0.65, k === 30 ? 4 : 2.6, 0.16, 1.4, 0xd8d4c8);
     return;
   }
-  if (T === 'latarnia') return;
+  if (T === 'latarnia' || T === 'most' || (T === 'gotyk' && b.dach)) return;
   if (T === 'molo') {
     for (let g = 0; g < 4; g++) { if (obok(g) || !(g < 2 ? iz % 5 === 2 : ix % 4 === 1 && b.nx > 4)) continue; sc(g, 0, G + 2.1, -0.35, 0.12, 4.2, 0.12, 0xe8e6de); sc(g, 0, G + 4.25, -0.35, 0.42, 0.34, 0.42, 0xf6eccb); }
     if (b.nz > 40 && ix === 1 && iz % 6 === 5) { na(0, G, 0, 0.5, 0.45, 2, DR); } return;
@@ -183,8 +192,17 @@ function ustawOzdoby(c, G, O, zC) {
     for (let k = 0; k < 4; k++) { const ix = k % 2 ? 3 : 0, iz = k > 1 ? 3 : 0, id = c.idAt(lat, ix, 1, iz); if (id < 0) continue;
       wstaw('fort' + k, id, T((ix ? -1.5 : 1.5) * CW, CH / 2 + 0.05, (iz ? -1.5 : 1.5) * CW), () => { const a = [Math.PI, -Math.PI / 2, Math.PI / 2, 0][k], g = [kolor(new THREE.RingGeometry(3.6, 8.2, 8, 1, 0, Math.PI / 2).rotateX(Math.PI / 2).rotateY(-a).toNonIndexed(), 0xb4aa98), kolor(new THREE.CylinderGeometry(8.2, 8.2, 1.2, 8, 1, true, Math.PI / 2, -Math.PI / 2).rotateY(-a).translate(0, 0.4, 0).toNonIndexed(), 0x74382a)]; return new THREE.Mesh(mergeGeometries(g), M); }); }
   }
+  // dworzec: tablica z nazwą stacji nad wejściem od strony miasta
+  const dw = c.buildings.filter((b) => b.styl === 'dworzec').sort((a, b) => b.n - a.n)[0];
+  if (dw) { const lx = dw.nx >= dw.nz, z = -1, ix = lx ? dw.nx >> 1 : z < 0 ? 0 : dw.nx - 1, iz = lx ? 0 : dw.nz >> 1; let id = -1; for (let k = 0; k < (lx ? dw.nz : dw.nx) && id < 0; k++) id = lx ? c.idAt(dw, ix, dw.ny - 1, iz + k) : c.idAt(dw, ix + k, dw.ny - 1, iz);
+    if (id >= 0) wstaw('stacja', id, (lx ? new THREE.Matrix4().makeRotationY(Math.PI) : new THREE.Matrix4().makeRotationY(-Math.PI / 2)).setPosition(lx ? 0 : -CW / 2 - 0.1, CH / 2 + 1.5, lx ? -CW / 2 - 0.1 : 0), () => { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128; const x = cv.getContext('2d'); x.fillStyle = '#17447e'; x.fillRect(0, 0, 1024, 128); x.fillStyle = '#ffffff'; x.font = 'bold 92px Arial, sans-serif'; x.textAlign = 'center'; x.fillText('KOŁOBRZEG', 512, 97); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return new THREE.Mesh(new THREE.PlaneGeometry(18, 2.25), new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide })); }); }
+  // bazylika: iglica na wieży; ratusz: hełm wieżyczki
+  const baz = c.buildings.find((b) => b.styl === 'bazylika');
+  if (baz) { let L = []; for (let z = 0; z < baz.nz; z++) for (let x = 0; x < baz.nx; x++) { const id = c.idAt(baz, x, baz.ny - 1, z); if (id >= 0) L.push([x, z]); } const sx = L.reduce((s, q) => s + q[0], 0) / L.length, sz = L.reduce((s, q) => s + q[1], 0) / L.length, ix = Math.round(sx), iz = Math.round(sz), id = c.idAt(baz, ix, baz.ny - 1, iz), n = Math.min(baz.nx, baz.nz), k = baz.nx >= baz.nz ? sz : sx, h = Math.min(k + 0.5, n - k - 0.5) * CW * baz.spad;
+    if (id >= 0) wstaw('iglica', id, T((sx - ix) * CW, CH / 2 + h - 0.6, (sz - iz) * CW), () => new THREE.Mesh(mergeGeometries([klocek(3.6, 3.4, 3.6, 0, 1.2, 0, 0x8a4a36), walec(2.3, 0.05, 13, 0, 9.3, 0, 0x4a6a5c, 8), walec(0.08, 0.05, 3, 0, 17, 0, 0xc8a040, 4)].map((x) => { x.deleteAttribute('uv'); return x; })), M)); }
+  for (const b of c.buildings) if (b.styl === 'ratusz' && b.ny > 5) { let id = -1, X = 0, Z = 0; for (let z = 0; z < b.nz; z++) for (let x = 0; x < b.nx; x++) { const q = c.idAt(b, x, b.ny - 1, z); if (q >= 0) { id = q; X = x; Z = z; } } if (id >= 0) wstaw('ratusz' + b.id, id, T(0, CH / 2, 0), () => new THREE.Mesh(mergeGeometries([walec(2.7, 0.05, 5.5, 0, 2.75, 0, 0x7a4030, 4), ...[[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]].map(([x, z]) => klocek(0.5, 1.6, 0.5, x, 0.8, z, 0x9a4a34))].map((x) => { x.deleteAttribute('uv'); return x; })), M)); }
   // Hotel Bałtyk: napis na krawędzi dachu od strony morza
-  const bal = c.buildings.filter((b) => b.type === 'kurort' && b.ny === 9).sort((a, b) => b.n - a.n)[0];
+  const bal = c.buildings.filter((b) => b.type === 'kurort' && b.ny === 9 && b.sx > -440 && b.sz > 0).sort((a, b) => b.n - a.n)[0];
   if (bal) {
     const wz = bal.nx >= bal.nz, ix = wz ? bal.nx >> 1 : bal.nx - 1, iz = wz ? bal.nz - 1 : bal.nz >> 1, id = c.idAt(bal, ix, bal.ny - 1, iz);
     if (id >= 0) wstaw('napis', id, T(0, CH / 2 + 1.9, CW / 2 - 0.4), () => {

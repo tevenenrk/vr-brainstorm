@@ -4,9 +4,9 @@ import { uszum } from '../reaper/szum.js';
 // Nawierzchnia Kołobrzegu: zamiast jednego wielkiego zdjęcia — mapa odległości od krawędzi jezdni, chodników i trawników.
 // Krawędzie są ostre z każdej odległości, a bruk, asfalt, krawężnik i źdźbła rysuje karta graficzna dopiero z bliska.
 const KAT = './assets/godzilla/';
-export function nawierzchnia() {
+export function nawierzchnia(p = 'kol') {
   const L = new THREE.TextureLoader(), wcz = (n, kolor) => { const t = L.load(KAT + n); if (kolor) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-  const mat = new THREE.MeshLambertMaterial({ map: wcz('kol_podloze.jpg', true) }), u = { mMas: { value: wcz('kol_maska.webp') }, mRod: { value: wcz('kol_rodzaj.webp') } };
+  const mat = new THREE.MeshLambertMaterial({ map: wcz(p + '_podloze.jpg', true) }), u = { mMas: { value: wcz(p + '_maska.webp') }, mRod: { value: wcz(p + '_rodzaj.webp') } };
   mat.userData.tekstury = [u.mMas.value, u.mRod.value];
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uszum(u));
@@ -37,19 +37,22 @@ export function nawierzchnia() {
 }
 
 // znaki poziome i tory: jedna siatka tuż nad ziemią; z daleka pasy zanikają (wtedy są w obrazie terenu)
+// podzielone na kwadraty mapy, żeby karta dostawała tylko te widoczne; same pasy znikają z daleka
 export function znakiITory(pasy, tory) {
-  const P = [], U = [], w = 64, cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d'); let r = 5; const L = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
+  let P, U; const siatki = [], POLE = 300, kw = (x, z) => Math.floor(x / POLE) * 1000 + Math.floor(z / POLE), dzielo = (L, gdzie) => { const M = new Map(); for (const l of L) { const k = gdzie(l); if (!M.has(k)) M.set(k, []); M.get(k).push(l); } return M.values(); };
+  const w = 64, cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const c = cv.getContext('2d'); let r = 5; const L = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };
   // obrazek toru: lewa połowa to tłuczeń, podkłady i szyny, prawa — biała farba
   c.fillStyle = '#6f665b'; c.fillRect(0, 0, w, 128); for (let i = 0; i < 1500; i++) { const g = 70 + L() * 80 | 0; c.fillStyle = `rgb(${g + 8},${g},${g - 10})`; c.fillRect(L() * w, L() * 128, 2, 2); }
   for (let k = 0; k < 4; k++) { c.fillStyle = '#40342a'; c.fillRect(6, k * 32 + 9, 52, 13); c.fillStyle = '#57483b'; c.fillRect(6, k * 32 + 9, 52, 4); } for (const x of [16, 46]) { c.fillStyle = '#3a3330'; c.fillRect(x - 3, 0, 7, 128); c.fillStyle = '#b9b7b2'; c.fillRect(x - 1, 0, 3, 128); }
   c.fillStyle = '#e4e2da'; c.fillRect(w, 0, w, 128); for (let i = 0; i < 260; i++) { c.fillStyle = 'rgba(120,118,112,0.35)'; c.fillRect(w + L() * w, L() * 128, 3, 3); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   const czw = (a, b, d, e, u0, v0, u1, v1) => { if ((b[1] - a[1]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[1] - a[1]) < 0) { [a, b, d, e] = [b, a, e, d]; [v0, v1] = [v1, v0]; } P.push(a[0], 0.02, a[1], b[0], 0.02, b[1], d[0], 0.02, d[1], a[0], 0.02, a[1], d[0], 0.02, d[1], e[0], 0.02, e[1]); U.push(u0, v0, u0, v1, u1, v1, u0, v0, u1, v1, u1, v0); };
-  for (const l of tory) { let s = 0; const n = l.length / 2, bok = (i) => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = l[b * 2] - l[a * 2], dz = l[b * 2 + 1] - l[a * 2 + 1], d = Math.hypot(dx, dz) || 1; return [-dz / d * 1.6, dx / d * 1.6]; };
-    for (let i = 1; i < n; i++) { const x0 = l[i * 2 - 2], z0 = l[i * 2 - 1], x1 = l[i * 2], z1 = l[i * 2 + 1], d = Math.hypot(x1 - x0, z1 - z0), a = bok(i - 1), b = bok(i); czw([x0 - a[0], z0 - a[1]], [x1 - b[0], z1 - b[1]], [x1 + b[0], z1 + b[1]], [x0 + a[0], z0 + a[1]], 0.01, s / 2.6, 0.49, (s + d) / 2.6); s = (s + d) % 2.6; } }
-  for (const [x, z, k, l, s] of pasy) { const a = k * Math.PI / 180, ux = Math.cos(a) * l / 2, uz = Math.sin(a) * l / 2, vx = -Math.sin(a) * s / 2, vz = Math.cos(a) * s / 2; czw([x - ux - vx, z - uz - vz], [x + ux - vx, z + uz - vz], [x + ux + vx, z + uz + vz], [x - ux + vx, z - uz + vz], 0.6, 0, 0.9, l / 4); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); { const n = new Float32Array(P.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); }
+  const tor = (l) => { let s = 0; const n = l.length / 2, bok = (i) => { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = l[b * 2] - l[a * 2], dz = l[b * 2 + 1] - l[a * 2 + 1], d = Math.hypot(dx, dz) || 1; return [-dz / d * 1.6, dx / d * 1.6]; };
+    for (let i = 1; i < n; i++) { const x0 = l[i * 2 - 2], z0 = l[i * 2 - 1], x1 = l[i * 2], z1 = l[i * 2 + 1], d = Math.hypot(x1 - x0, z1 - z0), a = bok(i - 1), b = bok(i); czw([x0 - a[0], z0 - a[1]], [x1 - b[0], z1 - b[1]], [x1 + b[0], z1 + b[1]], [x0 + a[0], z0 + a[1]], 0.01, s / 2.6, 0.49, (s + d) / 2.6); s = (s + d) % 2.6; } };
+  const pas = ([x, z, k, l, s]) => { const a = k * Math.PI / 180, ux = Math.cos(a) * l / 2, uz = Math.sin(a) * l / 2, vx = -Math.sin(a) * s / 2, vz = Math.cos(a) * s / 2; czw([x - ux - vx, z - uz - vz], [x + ux - vx, z + uz - vz], [x + ux + vx, z + uz + vz], [x - ux + vx, z - uz + vz], 0.6, 0, 0.9, l / 4); };
   const m = new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const zrob = (maly) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); { const n = new Float32Array(P.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); } g.computeBoundingBox(); g.computeBoundingSphere(); const s = new THREE.Mesh(g, m); s.renderOrder = 1; s.userData.tnij = true; s.userData.maly = maly; s.userData.co = maly ? 'pasy' : 'tory'; siatki.push(s); };
+  for (const L of dzielo(tory, (l) => kw(l[0], l[1]))) { P = []; U = []; L.forEach(tor); zrob(false); } for (const L of dzielo(pasy, (l) => kw(l[0], l[1]))) { P = []; U = []; L.forEach(pas); zrob(true); }
   m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vZp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvZp = position.xz;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vZp;').replace('#include <map_fragment>', '#include <map_fragment>\nif (vMapUv.x > 0.5) { float px = max(fwidth(vZp.x), fwidth(vZp.y)); diffuseColor.a = 0.9 * (1.0 - smoothstep(0.26, 0.6, px)); }'); };
-  m.customProgramCacheKey = () => 'znaki-kolobrzeg'; const s = new THREE.Mesh(g, m); s.renderOrder = 1; return s;
+  m.customProgramCacheKey = () => 'znaki-kolobrzeg'; return { siatki, material: m };
 }

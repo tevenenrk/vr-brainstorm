@@ -74,6 +74,11 @@ function dodatkoweKafle({ RYS, F, noise, crack, ubytek, zacieki, okno, cegly, R,
   const napis = (t, px, kol, X = 128, Y = 47) => { c.save(); c.fillStyle = kol; c.font = `bold ${px}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x() + X, y() + Y, 226); c.restore(); };
   const tynk = (a, b, d) => { F(a, 0, 0, T, T); noise(320, [b, d], 3); }, gzyms = (k = '#c9c5ba') => { F(k, 0, 242, T, 14); F('rgba(0,0,0,0.2)', 0, 238, T, 4); };
   const witryna = (tlo, a, b, rama, drzwiZ, szyld, tekst, kolT, px) => { tynk(tlo, a, b); if (drzwiZ) { okno(76, 84, 166, 150, { rama, r: 6, dz: 3, fir: false }); okno(14, 84, 46, 168, { rama, r: 6, dz: 1, fir: false }); } else { okno(14, 84, 166, 150, { rama, r: 6, dz: 3, fir: false }); okno(196, 84, 46, 168, { rama, r: 6, dz: 1, fir: false }); } F('rgba(0,0,0,0.3)', 6, 68, T - 12, 5); F(szyld, 6, 26, T - 12, 42); napis(tekst, px, kolT); };
+  // 0 gotycka cegła z ostrołukowym oknem, 1 kamieniczka nowej starówki, 2 galeria handlowa, 3 blok z lat sześćdziesiątych
+  RYS[0] = () => { cegly(['#a4523a', '#934831', '#b05e44', '#8a422e'], '#8d6a58', 21.33, 10.67); const X = x() + 128, Y = y(), luk = (r, d, k) => { c.fillStyle = k; c.beginPath(); c.moveTo(X - r, Y + 236 + d); c.lineTo(X - r, Y + 96); c.quadraticCurveTo(X - r, Y + 44, X, Y + 18 - d); c.quadraticCurveTo(X + r, Y + 44, X + r, Y + 96); c.lineTo(X + r, Y + 236 + d); c.fill(); }; luk(56, 6, '#6e3626'); luk(46, 0, '#d8cdb8'); luk(39, -5, dmg() ? '#0c0d10' : '#2b3c4c'); for (const i of [-13, 13]) F('#cfc4ae', 126 + i, 62, 4, 172); for (let j = 78; j < 230; j += 30) F('#cfc4ae', 90, j, 76, 3); F('#7c3c2a', 0, 0, 18, T); F('#8f4a34', 18, 0, 5, T); zacieki(5, 0.12); if (dmg()) { crack(8, 4); noise(140, ['#3a2018', '#5a3428'], 7); } };
+  RYS[1] = () => { tynk('#f4eee0', '#ebe4d4', '#fbf6ea'); for (const i of [30, 148]) { okno(i, 60, 78, 128, { rama: '#ffffff', r: 8, dz: 2 }); F('#d9d0bd', i - 14, 34, 106, 12); F('#ffffff', i - 14, 30, 106, 5); F('#b9ae98', i, 198, 78, 26); for (let k = 0; k < 6; k++) F('#5a5048', i + 4 + k * 13, 200, 4, 22); } F('#ffffff', 122, 0, 12, T); F('#ffffff', 0, 236, T, 9); F('#cdc4b0', 0, 245, T, 11); psuj('#8f5a44'); };
+  RYS[2] = () => { tynk('#e2d8c4', '#d9cebb', '#ebe2d0'); for (let k = 0; k < 4; k++) F('rgba(120,104,82,0.35)', 0, k * 64, T, 2); okno(18, 30, 142, 190, { rama: '#4a4e52', r: 6, dz: 3, fir: false }); F('#a86f4a', 176, 24, 62, 200); for (let j = 24; j < 224; j += 10) F('rgba(60,34,20,0.4)', 176, j, 62, 2); gzyms('#cfc5b0'); psuj('#8f8b82'); };
+  RYS[3] = () => { tynk('#e6dfcd', '#dcd4c1', '#efe9d9'); zacieki(7, 0.09); okno(24, 64, 82, 96, { rama: '#ffffff', r: 6, dz: 2 }); okno(150, 64, 82, 96, { rama: '#ffffff', r: 6, dz: 2 }); F('#b8a888', 18, 172, 94, 44); F('#b8a888', 144, 172, 94, 44); F('rgba(0,0,0,0.13)', 126, 0, 4, T); gzyms('#d0c7b3'); psuj('#8a8880'); };
   RYS[4] = () => { F('#f3f0e8', 0, 0, T, T); noise(260, ['#ebe7dd', '#faf7f0'], 3); zacieki(5, 0.08); F('#6d7a84', 14, 30, T - 28, 200); F('rgba(0,0,0,0.3)', 14, 30, T - 28, 14); okno(24, 50, 98, 172, { rama: '#fbfaf6', dz: 2 }); okno(134, 50, 98, 172, { rama: '#fbfaf6', dz: 2 }); F('#dcd8cd', 0, 236, T, 20); F('rgba(0,0,0,0.16)', 0, 232, T, 4); F('#e2ded3', 124, 0, 8, T); psuj(); };
   RYS[5] = () => { tynk('#f6f2e8', '#eeeadf', '#fcf9f2'); for (let i = 150; i < 206; i += 9) F(['#b07f52', '#9c7048', '#bd8a5c'][(R() * 3) | 0], i, 22, 8, 206); okno(16, 34, 126, 194, { rama: '#4a4e52', r: 6, dz: 3 }); okno(214, 60, 30, 110, { rama: '#4a4e52', r: 4, dz: 1 }); gzyms('#d8d4c9'); psuj('#a08a78'); };
   RYS[8] = () => { witryna('#e9e1d0', '#ded6c4', '#f1eadb', '#3a2c22', false, '#7e2a24', 'RESTAURACJA', '#f6ead0', 27); F('#f3d9a0', 20, 92, 154, 10); psuj('#8f5a44'); };
@@ -98,22 +103,23 @@ function dodatkoweKafle({ RYS, F, noise, crack, ubytek, zacieki, okno, cegly, R,
 }
 
 // wybór kafla z atlasu, brud w skali budynku i odbicie nieba w szybach (szyby poznajemy po niebieskawym kolorze)
-export function szyby(mat, kol = false) {
+// daleko: duża ściana dalekiego budynku — kafel powtarza się co pole, a kolor okien losuje się z numeru pola
+export function szyby(mat, kol = false, daleko = false) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uszum({}));
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 aTile; varying vec3 vSw;${kol ? ' attribute float aLos; varying float vLos;' : ''}`)
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = vMapUv * vec2(${kol ? '0.125' : '0.25'}, 0.125) + aTile;${kol ? ' vLos = aLos;' : ''}`)
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvSw = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform sampler2D szum; varying vec3 vSw; float szk;' + (kol ? ' varying float vLos;' : ''))
-      .replace('#include <map_fragment>', `#include <map_fragment>
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vSw; ${daleko ? 'attribute vec3 aTile; varying vec2 vPl; varying vec3 vKf;' : `attribute vec2 aTile;${kol ? ' attribute float aLos; varying float vLos;' : ''}`}`)
+      .replace('#include <uv_vertex>', daleko ? '#include <uv_vertex>\nvPl = uv; vKf = aTile;' : `#include <uv_vertex>\nvMapUv = vMapUv * vec2(${kol ? '0.125' : '0.25'}, 0.125) + aTile;${kol ? ' vLos = aLos;' : ''}`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSw = (modelMatrix * ' + (daleko ? '' : 'instanceMatrix * ') + 'vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform sampler2D szum; varying vec3 vSw; float szk;' + (daleko ? ' varying vec2 vPl; varying vec3 vKf; float vLos;' : kol ? ' varying float vLos;' : ''))
+      .replace('#include <map_fragment>', `${daleko ? `vec2 kfU = fract(vPl) * 0.125 + vKf.xy; { vec2 po = floor(vPl); vLos = vKf.z < 0.0 ? -1.0 : fract(sin(dot(po + vKf.z * 91.7, vec2(12.9898, 78.233))) * 43758.5453); if (vKf.x >= 0.0) diffuseColor *= textureGrad(map, kfU, dFdx(vPl) * 0.125, dFdy(vPl) * 0.125); }` : '#include <map_fragment>'}
         szk = smoothstep(0.03, 0.09, diffuseColor.b - diffuseColor.r) * step(diffuseColor.r, 0.3)${kol ? ' * step(0.0, vLos)' : ''};
-        diffuseColor.rgb *= 0.86 + 0.28 * texture2D(szum, vSw.xy * vec2(0.021, 0.013) + vSw.z * 0.017).r;${kol ? ' { float w = fract(vLos * 7.31 + step(0.5, fract(vMapUv.x * 8.0)) * 0.37); diffuseColor.rgb = mix(diffuseColor.rgb, w < 0.3 ? vec3(0.42, 0.40, 0.35) : w < 0.42 ? vec3(0.40, 0.27, 0.12) : diffuseColor.rgb * (0.6 + w), szk * 0.62); }' : ''}`)
+        diffuseColor.rgb *= 0.86 + 0.28 * texture2D(szum, vSw.xy * vec2(0.021, 0.013) + vSw.z * 0.017).r;${kol ? ' { float w = fract(vLos * 7.31 + step(0.5, fract(' + (daleko ? 'kfU' : 'vMapUv') + '.x * 8.0)) * 0.37); diffuseColor.rgb = mix(diffuseColor.rgb, w < 0.3 ? vec3(0.42, 0.40, 0.35) : w < 0.42 ? vec3(0.40, 0.27, 0.12) : diffuseColor.rgb * (0.6 + w), szk * 0.62); }' : ''}`)
       .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition), rf = inverseTransformDirection(reflect(-vd, normal), viewMatrix); float fr = pow(1.0 - clamp(dot(vd, normal), 0.0, 1.0), 3.0);
           vec3 nb = mix(vec3(0.5, 0.56, 0.6), vec3(0.2, 0.36, 0.62), clamp(rf.y * 1.6, 0.0, 1.0)); nb = mix(nb, vec3(0.92), smoothstep(0.42, 0.62, texture2D(szum, rf.xz / (abs(rf.y) + 0.35) * 0.09).r) * 0.55);
           outgoingLight = mix(outgoingLight, nb, szk * (0.2 + 0.62 * fr)); }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => (kol ? 'szyby-kolobrzeg' : 'szyby-godzilla'); return mat;
+  mat.customProgramCacheKey = () => (daleko ? 'szyby-daleko' : kol ? 'szyby-kolobrzeg' : 'szyby-godzilla'); return mat;
 }
 
 // kawałek spadzistego dachu nad jednym polem 4 × 4 m; h: wysokość na krawędzi, w środku i na drugiej krawędzi (oś z)

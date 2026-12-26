@@ -53,7 +53,10 @@ export class Traffic {
       if (d.i < 0) break; d.v = d.want; this.list.push(d); k++;
     }
   }
-  updateS(dt, threats) {
+  updateS(dt, threats, oko) {
+    const L0 = this.list;
+    // auta, które zostały daleko od gracza, wracają na ulice w jego okolicy
+    if (oko && L0.length) { const S = this.city.siec.auta, d = L0[this.nr = ((this.nr || 0) + 1) % L0.length]; if (Math.hypot(d.vx - oko.x, d.vz - oko.z) > 620) for (let t = 0; t < 12; t++) { const e = S.losowy(), E = S.k[e], q = this._o || (this._o = {}); if (E.L < 12) continue; const s = rnd(3, E.L - 3), dir = Math.random() < 0.5 ? -1 : 1; S.punkt(e, s, dir * E.szer * 0.24, q); const r = Math.hypot(q.x - oko.x, q.z - oko.z); if (r < 180 || r > 480 || L0.some((p) => Math.hypot(p.vx - q.x, p.vz - q.z) < 14)) continue; d.e = e; d.s = s; d.dir = dir; d.vx = q.x; d.vz = q.z; d.yaw = Math.atan2(-q.tz * dir, q.tx * dir); d.v = d.want; d.blockT = 0; break; } }
     const S = this.city.siec.auta, C = this.cars, L = this.list, o = this._o || (this._o = {}), q = this._o2 || (this._o2 = {});
     for (let k = L.length - 1; k >= 0; k--) { const d = L[k]; if (C.state[d.i] !== 1 || C.squash[d.i] < 0.99) L.splice(k, 1); }
     for (const d of L) {
@@ -74,8 +77,8 @@ export class Traffic {
       const i = d.i; C.p[i * 3] = d.vx; C.p[i * 3 + 1] = 0.8; C.p[i * 3 + 2] = d.vz; _q.setFromAxisAngle(_y, d.yaw); C.q[i * 4] = _q.x; C.q[i * 4 + 1] = _q.y; C.q[i * 4 + 2] = _q.z; C.q[i * 4 + 3] = _q.w;
     }
   }
-  update(dt, threats) {
-    if (this.city.siec) return this.updateS(dt, threats);
+  update(dt, threats, oko) {
+    if (this.city.siec) return this.updateS(dt, threats, oko);
     const C = this.cars, L = this.list;
     // kolejność na pasach: auto przed sobą
     const lanes = new Map();

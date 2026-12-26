@@ -17,6 +17,7 @@ function geoDrzewa(rodz, blisko) {
   const pien = (h, r) => { const g = new THREE.CylinderGeometry(r * 0.45, r, h, blisko ? 6 : 3, 1, true).translate(0, h / 2, 0).toNonIndexed(); g.deleteAttribute('uv'); return kolor(g, rodz ? 0.42 : 0.3, rodz ? 0.26 : 0.24, rodz ? 0.17 : 0.18); };
   const konar = (h, a, l, kat) => { const g = new THREE.CylinderGeometry(0.05, 0.15, l, 3, 1, true).translate(0, l / 2, 0).rotateZ(kat).rotateY(a).translate(0, h, 0).toNonIndexed(); g.deleteAttribute('uv'); return kolor(g, rodz ? 0.38 : 0.27, rodz ? 0.24 : 0.22, 0.17); };
   const L = (g, s) => kolor(g, ...(rodz ? [0.13 * s, 0.24 * s, 0.12 * s] : [0.2 * s, 0.33 * s, 0.1 * s]));
+  if (blisko === 0) return L(new THREE.OctahedronGeometry(1, 0).scale(rodz ? 2.6 : 3.3, rodz ? 2.1 : 3.4, rodz ? 2.6 : 3.3).translate(0, rodz ? 9.6 : 6, 0), 0.92);
   if (blisko === null) return mergeGeometries(rodz ? [pien(10.5, 0.34), L(kula(2.9, 0.1, 10, 0, 0.62, 0, 1), 0.92)] : [pien(5.5, 0.4), L(kula(3.5, 0, 6.6, 0, 0.95, 0, 2), 0.92)]);
   if (!blisko) return mergeGeometries(rodz ? [pien(10.5, 0.34), L(kula(2.7, 0.2, 10.4, 0, 0.62, 0, 1), 0.98), L(kula(2, 0.2, 8.9, -0.2, 0.5, 0, 4), 0.86)] : [pien(5.5, 0.4), L(kula(3.3, -0.2, 7.2, -0.1, 0.95, 0, 2), 0.98), L(kula(2.6, 0.5, 5.5, 0.4, 0.8, 0, 5), 0.86)]);
   return mergeGeometries(rodz
@@ -53,7 +54,7 @@ function geoLisci(rodz) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _o = new THREE.Vector3(), _k = new THREE.Quaternion();
-const PION = new THREE.Vector3(0, 1, 0), HB = 16, GESTE = 36, PROG = 60, DAL = 170;
+const PION = new THREE.Vector3(0, 1, 0), HB = 16, GESTE = 36, PROG = 60, DAL = 170, BDAL = 380;      // BDAL: dalej sama bryłka bez pnia
 export class Drzewa {
   constructor(grupa, dane, naMat = (m) => m) {
     const n = dane.length; this.n = n; this.x = new Float32Array(n); this.z = new Float32Array(n); this.sk = new Float32Array(n); this.sy = new Float32Array(n); this.ob = new Float32Array(n);
@@ -61,7 +62,7 @@ export class Drzewa {
     this.mac = new Float32Array(n * 16); this.kol = new Float32Array(n * 3); this.siatka = new Map(); const ile = [0, 0], M = naMat(mat()), c = new THREE.Color(); this.naPada = null;
     dane.forEach((d) => ile[d[2]]++);
     const zbior = (g, m, ile) => { const s = new THREE.InstancedMesh(g, m, Math.max(1, ile)); s.count = 0; s.instanceMatrix.setUsage(THREE.DynamicDrawUsage); s.setColorAt(0, c); s.instanceColor.setUsage(THREE.DynamicDrawUsage); s.frustumCulled = false; grupa.add(s); return s; };
-    this.msh = [0, 1].map((k) => zbior(geoDrzewa(k, false), M, ile[k])); this.dal = [0, 1].map((k) => zbior(geoDrzewa(k, null), M, ile[k])); this.bli = [0, 1].map((k) => zbior(geoDrzewa(k, true), M, Math.min(GESTE, ile[k])));
+    this.msh = [0, 1].map((k) => zbior(geoDrzewa(k, false), M, ile[k])); this.dal = [0, 1].map((k) => zbior(geoDrzewa(k, null), M, ile[k])); this.bdal = [0, 1].map((k) => { const g = geoDrzewa(k, 0); g.deleteAttribute('uv'); return zbior(g, M, ile[k]); }); this.bli = [0, 1].map((k) => zbior(geoDrzewa(k, true), M, Math.min(GESTE, ile[k])));
     dane.forEach((d, i) => {
       const h = (a) => { const v = Math.sin(d[0] * 12.9898 * a + d[1] * 78.233) * 43758.5453; return v - Math.floor(v); };
       this.x[i] = d[0]; this.z[i] = d[1]; this.r[i] = d[2]; const w = 0.82 + h(1) * 0.58, q = 0.88 + h(6) * 0.3; this.sk[i] = w * q; this.sy[i] = w / Math.sqrt(q); this.ob[i] = h(2) * 6.283;
@@ -76,12 +77,13 @@ export class Drzewa {
   prom(i) { return (this.r[i] ? 2 : 3) * this.sk[i]; }
   // podział na bliskie i dalekie: przeliczany, gdy patrzący się przesunie albo drzewo się przewraca
   podziel(x, z) {
-    this.gx = x; this.gz = z; const n = [0, 0], g = [0, 0], w = [0, 0], { mac, kol } = this;
+    this.gx = x; this.gz = z; const n = [0, 0], g = [0, 0], w = [0, 0], v = [0, 0], { mac, kol } = this, K = this.kier, ky = K ? K.y * (6 - (this.gy || 6)) : 0;
     for (let i = 0; i < this.n; i++) {
-      const t = this.r[i], dx = this.x[i] - x, dz = this.z[i] - z, d2 = dx * dx + dz * dz, b = d2 < PROG * PROG && g[t] < this.bli[t].instanceMatrix.count, da = !b && d2 > DAL * DAL, M = b ? this.bli[t] : da ? this.dal[t] : this.msh[t], k = b ? g[t]++ : da ? w[t]++ : n[t]++, A = M.instanceMatrix.array, C = M.instanceColor.array;
+      const t = this.r[i], dx = this.x[i] - x, dz = this.z[i] - z, d2 = dx * dx + dz * dz; if (K && d2 > 1600) { const l = Math.sqrt(d2 + ((this.gy || 6) - 6) ** 2); if (dx * K.x + dz * K.z + ky < l * 0.12 - 8) continue; }      // za plecami patrzącego
+      const b = d2 < PROG * PROG && g[t] < this.bli[t].instanceMatrix.count, da = !b && d2 > DAL * DAL, bd = da && d2 > BDAL * BDAL, M = b ? this.bli[t] : bd ? this.bdal[t] : da ? this.dal[t] : this.msh[t], k = b ? g[t]++ : bd ? v[t]++ : da ? w[t]++ : n[t]++, A = M.instanceMatrix.array, C = M.instanceColor.array;
       for (let q = 0; q < 16; q++) A[k * 16 + q] = mac[i * 16 + q]; C[k * 3] = kol[i * 3]; C[k * 3 + 1] = kol[i * 3 + 1]; C[k * 3 + 2] = kol[i * 3 + 2];
     }
-    for (const [L, q] of [[this.msh, n], [this.bli, g], [this.dal, w]]) L.forEach((M, t) => { M.count = q[t]; M.visible = q[t] > 0; for (const [a, e] of [[M.instanceMatrix, 16], [M.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, q[t] * e); a.needsUpdate = true; } });
+    for (const [L, q] of [[this.msh, n], [this.bli, g], [this.dal, w], [this.bdal, v]]) L.forEach((M, t) => { M.count = q[t]; M.visible = q[t] > 0; for (const [a, e] of [[M.instanceMatrix, 16], [M.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, q[t] * e); a.needsUpdate = true; } });
   }
   // liście przy najbliższych drzewach (oko: położenie gracza albo null, gdy patrzy z wysoka)
   liscie(oko) {
@@ -109,8 +111,10 @@ export class Drzewa {
     return ile;
   }
   // oko: skąd widać liście (null u potwora), wzrok: skąd patrzy gracz
-  update(dt, oko, wzrok = oko) {
-    const ruch = this.pada.length > 0; if (wzrok && Math.hypot(wzrok.x - this.gx, wzrok.z - this.gz) > 9) { this.gx = wzrok.x; this.gz = wzrok.z; if (!ruch) this.podziel(this.gx, this.gz); }
+  update(dt, oko, wzrok = oko, kier = null) {
+    // przy obrocie głowy o kilkanaście stopni wybór drzew liczony jest od nowa, z zapasem poza polem widzenia
+    let obr = false; if (kier) { if (!this.kier) { this.kier = kier.clone(); obr = true; } else if (this.kier.dot(kier) < 0.97) { this.kier.copy(kier); obr = true; } } else if (this.kier) { this.kier = null; obr = true; } if (wzrok) this.gy = wzrok.y;
+    const ruch = this.pada.length > 0; if (wzrok && (obr || Math.hypot(wzrok.x - this.gx, wzrok.z - this.gz) > 9)) { this.gx = wzrok.x; this.gz = wzrok.z; if (!ruch) this.podziel(this.gx, this.gz); }
     this.lisT -= dt; if (this.lisT <= 0 || (this.pada.length && this.lis[0].visible)) { this.lisT = 0.35; this.liscie(oko); }
     if (!ruch) return;
     for (let k = this.pada.length - 1; k >= 0; k--) {

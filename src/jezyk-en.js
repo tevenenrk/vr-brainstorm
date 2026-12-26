@@ -1707,7 +1707,7 @@ window.JEZYK_EN = {
   "↻ Odbuduj": "↻ Rebuild",
   "Metropolia": "Metropolis",
   "Wymyślone miasto z wieżowcami nad zatoką": "A made-up city with skyscrapers by a bay",
-  "Prawdziwa mapa: port, latarnia, plaża, molo": "A real Polish seaside town: harbour, lighthouse, beach, pier",
+  "Prawdziwa mapa: port, plaża, molo, dworzec, starówka z katedrą": "A real Polish seaside town: harbour, beach, pier, station, old town with cathedral",
   "Mapa Kołobrzegu: © autorzy": "Map of Kołobrzeg: © contributors of",
   "(ODbL), Overture Maps Foundation. Wygląd budynków przybliżony.": "(ODbL), Overture Maps Foundation. The look of the buildings is approximate.",
   "Kołobrzeg": "Kołobrzeg",

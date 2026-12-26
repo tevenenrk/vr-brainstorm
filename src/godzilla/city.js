@@ -1,4 +1,5 @@
 import { grunt, woda, plynie, plamy } from '../szczegol.js';
+import { wybierz } from './kwartaly.js';
 import { atlasFasad, szyby, dachGeo, dachMat, balkonGeo } from './fasady.js';
 import * as THREE from 'three';
 import { wyrzuc } from '../usprawnienia.js';
@@ -14,9 +15,10 @@ export const CW = 4, CH = 3.6, SLAB = 0.45;
 const NB = 6, BLOCK = 64, STREET = 20;
 export const HALF = (NB * BLOCK + (NB + 1) * STREET) / 2;
 export const WATER_Z = HALF + 46;
-export let HALFX = HALF;              // połowa szerokości miasta (zależy od miejscowości)
-const RG = 4, RNZ = Math.ceil((HALF + 50) * 2 / RG), RZ0 = -(RNZ * RG) / 2;
-let RNX = RNZ, RX0 = RZ0;
+export const GR = { x0: -HALF, x1: HALF, z0: -HALF, z1: HALF };      // granice miasta (zależą od miejscowości)
+const RG = 4;                         // pole siatki gruzu
+let RNX = 0, RNZ = 0, RX0 = 0, RZ0 = 0;
+const SEK = 150;                      // bok kwartału rysowania (patrz kwartaly.js)
 const HB = 64;                       // komórka siatki budynków
 
 // row/row0/top: kafle fasady, parteru i dachu w atlasie; balk: balkony od strony morza i ulicy; szyby: pękają od ryku
@@ -32,6 +34,9 @@ export const TYPES = {
   beton: { name: 'budynek', hp: 70, span: 2, panelHp: 20, row: 6, row0: 8, top: 12, color: [0.76, 0.74, 0.7], debris: [0xb8b2a4, 0x9a968c, 0x84807a], density: 1.1 },
   sklep: { name: 'pawilon', hp: 38, span: 2, panelHp: 7, row: 2, row0: 8, top: 12, szyby: true, color: [0.7, 0.7, 0.7], debris: [0xb0b4b8, 0x8a8e92, 0xc0b8a8], density: 0.8 },
   magazyn: { name: 'magazyn portowy', hp: 42, span: 3, panelHp: 10, row: 10, row0: 11, top: 10, color: [0.6, 0.62, 0.62], debris: [0x7a8a92, 0x9aa4a8, 0x8a5a44], density: 0.7 },
+  gotyk: { name: 'gotycka cegła', hp: 85, span: 1, panelHp: 26, row: 0, color: [0.72, 0.42, 0.32], debris: [0x9a4a34, 0x84402c, 0xb0644a, 0x6e3626], density: 1.2 },
+  galeria: { name: 'galeria handlowa', hp: 80, span: 2, panelHp: 10, row: 2, top: 12, szyby: true, color: [0.76, 0.74, 0.7], debris: [0xd8d0c0, 0x9ab0bc, 0xb0a898], density: 1.0 },
+  most: { name: 'most', hp: 90, span: 1, panelHp: 40, row: -1, top: 13, color: [1.05, 1.03, 0.98], debris: [0xa8a498, 0x8a867a, 0xc0bcb0], density: 1.2 },
   parking: { name: 'parking', hp: 95, span: 2, panelHp: 24, row: 14, top: 13, color: [0.72, 0.71, 0.69], debris: [0x9a9a92, 0x84847c, 0xb0aea4], density: 1.2 },
   molo: { name: 'molo', hp: 70, span: 1, panelHp: 40, row: -1, top: 13, color: [1.15, 1.12, 1.05], debris: [0xa8a498, 0x8a867a, 0xc0bcb0], density: 1.1 },
   latarnia: { name: 'latarnia morska', hp: 75, span: 1, panelHp: 30, row: 7, top: 13, color: [0.72, 0.42, 0.32], debris: [0x9a4a34, 0x84402c, 0xb0644a, 0x6e3626], density: 1.1 },
@@ -39,7 +44,7 @@ export const TYPES = {
 const TYPE_LIST = Object.keys(TYPES);
 const FACES = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]];
 const BIEL = [1, 1, 1], BARIERKA = new THREE.Matrix4().makeTranslation(0, CH - 0.15, -0.13).scale(new THREE.Vector3(1, 1, 0.1)), ODWROT = new THREE.Matrix4().makeRotationX(Math.PI), zakres = (z, i) => { if (i < z[0]) z[0] = i; if (i > z[1]) z[1] = i; };
-const W_DOL = new THREE.Vector3(0, -1, 0);
+const W_DOL = new THREE.Vector3(0, -1, 0), DALEKO = new THREE.Vector3(0, 1e6, 0);
 const NB6 = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]];
 
 function mulberry32(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -53,10 +58,11 @@ export class City {
   }
   zaloz() {
     const m = this.miasto;
-    HALFX = m ? m.halfX : HALF; RNX = Math.ceil((HALFX + 50) * 2 / RG); RX0 = -(RNX * RG) / 2;
+    Object.assign(GR, m ? m.granice : { x0: -HALF, x1: HALF, z0: -HALF, z1: HALF });
+    RNX = Math.ceil((GR.x1 - GR.x0 + 100) / RG); RNZ = Math.ceil((GR.z1 - GR.z0 + 100) / RG); RX0 = (GR.x0 + GR.x1 - RNX * RG) / 2; RZ0 = (GR.z0 + GR.z1 - RNZ * RG) / 2;
     this.siec = m ? m.siec : null; this.wlasne = null;
     // atlas ścian i materiały osobne dla każdego miasta; w miejscowości z mapy materiały dostają cienie budynków
-    if (this.atlas) this.atlas.dispose(); this.atlas = atlasFasad(!!m); this.kol = m ? 0.125 : 0.25; this._dm = this._bam = null;
+    if (this.atlas) this.atlas.dispose(); this.atlas = atlasFasad(!!m); this.kol = m ? 0.125 : 0.25; this._dm = this._bam = this._pm0 = this._fm0 = this._dem = this._dal = null;
     this.group = new THREE.Group(); this.scene.add(this.group);
     if (m) this.wlasne = m.teren(this); else this.buildGround();
     this.zC = this.wlasne && this.wlasne.cien ? (x) => this.wlasne.cien.naMat(x) : (x) => x;
@@ -119,9 +125,13 @@ export class City {
     const R = mulberry32(this.seed);
     const g = this.miasto ? this.miasto.generate(R) : this.generate(R);
     this.carSpots = g.cars; this.blocks = g.blocks;
+    if (this.miasto) { for (const b of g.buildings) { const a = b.kat || 0, x = b.x0 + b.nx * CW / 2, z = b.z0 + b.nz * CW / 2; b.kw = Math.floor((x * Math.cos(a) - z * Math.sin(a)) / SEK) * 1000 + Math.floor((x * Math.sin(a) + z * Math.cos(a)) / SEK); } g.buildings.sort((a, b) => a.kw - b.kw); }
     const B = this.buildings = g.buildings.map((b, id) => ({ ...b, id, kat: b.kat || 0, T: TYPES[b.type], broken: 0, dirty: true, needSupport: false, loadDirty: true }));
-    let N = 0, M = 0, nD = 0, nB = 0;
+    let N = 0, M = 0, nD = 0, nB = 0; this.sek = []; let kw = null;
     for (const b of B) {
+      // kwartał: ciągły zakres segmentów, paneli, dachów i balkonów z własnymi siatkami (niewidoczne i dalekie nie obciążają karty)
+      if (!kw || b.kw !== kw.kw) this.sek.push(kw = { kw: b.kw, b: [], c0: N, p0: M, d0: nD, q0: nB, box: new THREE.Box3(), frameSet: new Set(), frameDirty: true, akt: 0, blisko: true, zmiana: true });
+      b.sek = kw; kw.b.push(b);
       // siatka budynku obrócona o kat (radiany, w płaszczyźnie x–z); brakujące pola mają w mapie −1
       b.ca = Math.cos(b.kat); b.sa = Math.sin(b.kat); b.y0 ||= 0;
       b.c0 = N; b.map = new Int32Array(b.nx * b.ny * b.nz).fill(-1);
@@ -132,7 +142,7 @@ export class City {
         if (this.idAt(b, ix, iy, iz) < 0) continue;
         for (let f = 0; f < 5; f++) if (this.panelTu(b, ix, iy, iz, f)) { M++; if (f === 4) { if (b.dach) nD++; } else if (this.balkonTu(b, ix, iy, iz, f)) nB++; }
       }
-      b.p1 = M;
+      b.p1 = M; kw.c1 = N; kw.p1 = M; kw.d1 = nD; kw.q1 = nB;
     }
     this.nD = nD; this.nB = nB;
     this.N = N; this.M = M;
@@ -171,6 +181,7 @@ export class City {
     for (const b of B) {
       const hx = b.nx * CW / 2, hz = b.nz * CW / 2, ex = Math.abs(b.ca) * hx + Math.abs(b.sa) * hz, ez = Math.abs(b.sa) * hx + Math.abs(b.ca) * hz;
       b.box = new THREE.Box3(new THREE.Vector3(b.sx - ex, b.y0, b.sz - ez), new THREE.Vector3(b.sx + ex, b.y0 + b.ny * CH, b.sz + ez));
+      b.sek.box.union(b.box);
       for (let i = Math.floor(b.box.min.x / HB); i <= Math.floor(b.box.max.x / HB); i++) for (let j = Math.floor(b.box.min.z / HB); j <= Math.floor(b.box.max.z / HB); j++) {
         const k = i * 1000 + j; if (!this.hash.has(k)) this.hash.set(k, []); this.hash.get(k).push(b);
       }
@@ -181,10 +192,16 @@ export class City {
     this.rubbleInit();
     for (const b of B) this.refresh(b);
     if (this.wlasne && this.wlasne.poBudowie) this.wlasne.poBudowie(this);
+    if (this.miasto) { for (const s of this.sek) s.blisko = false; this.wsp = null; wybierz(this, DALEKO, 0, 1e9); }
     this.flush();
   }
+  // od razu właściwe wersje kwartałów (po skoku w inne miejsce)
+  dopasuj(oko) { if (!this.miasto) return; wybierz(this, oko, 0, 1e9); this.flush(); }
+  // materiał dalekich budynków: te same okna, ale powtarzane na dużej ścianie
+  matDal() { return this._dal ||= this.wlasne.cien.naMat(szyby(new THREE.MeshLambertMaterial({ map: this.atlas, vertexColors: true }), true, true), { sciana: true }); }
   reset() {
-    for (const m of [this.frameMesh, this.panelMesh, this.rubbleMesh, this.dachMesh, this.balMesh, ...(this.detM || [])]) if (m) { wyrzuc(m); m.geometry.dispose(); }
+    if (this.wsp) { wyrzuc(this.wsp.mesh); this.wsp.g.dispose(); this.wsp = null; }
+    for (const m of [this.rubbleMesh, ...this.sek.flatMap((s) => [...s.msh, s.dal])]) if (m) { wyrzuc(m); m.geometry.dispose(); }
     if (this.wlasne && this.wlasne.reset) this.wlasne.reset();
     this.build();
   }
@@ -194,6 +211,7 @@ export class City {
   }
   // balkony na piętrach: dłuższe boki budynku, co drugie pole bez balkonu na skraju
   balkonTu(b, ix, iy, iz, f) {
+    if (b.type === 'most') return b.nx >= b.nz ? f === 2 || f === 3 : f < 2;      // poręcz wzdłuż mostu
     if (b.type === 'molo') {      // barierka tylko na zewnętrznym brzegu, nie przy schodach ani na styku części mola
       if (b.nz > 40 && f === 3) return false;
       const n = FACES[f], lx = b.x0 + (ix + 0.5 + n[0] * 0.95) * CW, lz = b.z0 + (iz + 0.5 + n[2] * 0.95) * CW, x = lx * b.ca - lz * b.sa, z = lx * b.sa + lz * b.ca;
@@ -228,28 +246,26 @@ export class City {
     const colB = new THREE.BoxGeometry(0.5, CH - SLAB, 0.5).translate(CW / 2 - 0.3, SLAB / 2, CW / 2 - 0.3);
     const wall = new THREE.BoxGeometry(0.18, CH - SLAB - 0.9, CW * 0.45).translate(0.4, SLAB / 2 - 0.45, -0.6);    // ścianka działowa
     const geo = mergeGeometries([slab, colA, colB, wall]);
-    this.frameMesh = new THREE.InstancedMesh(geo, this.zC(new THREE.MeshLambertMaterial({ color: 0xffffff })), this.N);
-    this.frameMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.frameMesh.setColorAt(0, new THREE.Color()); this.frameMesh.count = 0; this.frameMesh.frustumCulled = false;
-    this.group.add(this.frameMesh);
-    this.frameSet = new Set(); this.frameDirty = true;
-    // płyty fasad i dachów
-    const pg = new THREE.PlaneGeometry(CW, CH);
-    this.tile = new THREE.InstancedBufferAttribute(new Float32Array(this.M * 2), 2).setUsage(THREE.DynamicDrawUsage);
-    pg.setAttribute('aTile', this.tile);
-    // los okna (firanki, światło w środku); budynki bez mieszkań (magazyny, molo, latarnia) mają −1, czyli zwykłe szyby
-    if (this.miasto) { const L = new Float32Array(this.M); for (let k = 0; k < this.panelOf.length; k++) { const i = this.panelOf[k]; if (i < 0) continue; const v = Math.sin(i * 12.9898) * 43758.5453; L[i] = this.buildings[this.bld[(k / 5) | 0]].fas ? v - Math.floor(v) : -1; } pg.setAttribute('aLos', new THREE.InstancedBufferAttribute(L, 1)); }
-    const pm = this.zC(szyby(new THREE.MeshLambertMaterial({ map: this.atlas }), !!this.miasto));
-    this.panelMesh = new THREE.InstancedMesh(pg, pm, this.M);
-    this.panelMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.panelMesh.setColorAt(0, new THREE.Color()); this.panelMesh.frustumCulled = false;
-    this.group.add(this.panelMesh);
-    this.panelMesh.renderOrder = -1;
-    // spadziste dachy i balkony (każdy przy swoim panelu)
-    const osobna = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); m.count = n; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color()); m.frustumCulled = false; m.visible = n > 0; this.group.add(m); m.zakres = [Infinity, -1]; return m; };
-    this.dachMesh = osobna(dachGeo(this.dachH), this._dm || (this._dm = this.zC(dachMat())), this.nD);
-    this.balMesh = osobna(this._bg ? this._bg.clone() : (this._bg = balkonGeo()).clone(), this._bam || (this._bam = this.zC(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))), this.nB);
+    const zak = (m) => { m.zakres = [Infinity, -1]; return m; }, wsp = (g) => { const k = new THREE.BufferGeometry(); k.index = g.index; for (const n in g.attributes) k.setAttribute(n, g.attributes[n]); return k; };
+    this._fm0 ||= this.zC(new THREE.MeshLambertMaterial({ color: 0xffffff })); this._pm0 ||= this.zC(szyby(new THREE.MeshLambertMaterial({ map: this.atlas }), !!this.miasto)); this._dm ||= this.zC(dachMat()); this._bam ||= this.zC(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     // attyki, kominy, klimatyzatory, markizy: klocki przyczepione do paneli (tylna ściana klocka, ta przy budynku, jest pominięta)
     // długie listwy (attyki, balustrady) nie mają końców ani spodu — ich nie widać, a jest ich najwięcej
-    this.detM = null; if (this.det.length) { const n = [0, 0], mat = this.zC(new THREE.MeshLambertMaterial()); for (const d of this.det) { d.q = d.q ? 1 : 0; d.i = n[d.q]++; } this.detM = [0, 1].map((_, q) => { const g = new THREE.BoxGeometry(1, 1, 1), I = [...g.index.array]; g.setIndex(q ? [...I.slice(12, 18), ...I.slice(24, 36)] : I.slice(0, 30)); g.deleteAttribute('uv'); return osobna(g, mat, n[q]); }); for (const d of this.det) this.detM[d.q].setColorAt(d.i, d.k); }
+    const gd = !this.det.length ? null : [0, 1].map((q) => { const g = new THREE.BoxGeometry(1, 1, 1), I = [...g.index.array]; g.setIndex(q ? [...I.slice(12, 18), ...I.slice(24, 36)] : I.slice(0, 30)); g.deleteAttribute('uv'); return g; });
+    if (gd) this._dem ||= this.zC(new THREE.MeshLambertMaterial());
+    const plyta = new THREE.PlaneGeometry(CW, CH); this._bg ||= balkonGeo(); let los = null;
+    // los okna (firanki, światło w środku); budynki bez mieszkań (magazyny, molo, latarnia) mają −1, czyli zwykłe szyby
+    if (this.miasto) { los = this.los = new Float32Array(this.M); for (let k = 0; k < this.panelOf.length; k++) { const i = this.panelOf[k]; if (i < 0) continue; const v = Math.sin(i * 12.9898) * 43758.5453; los[i] = this.buildings[this.bld[(k / 5) | 0]].fas ? v - Math.floor(v) : -1; } }
+    for (const s of this.sek) {
+      s.kula = s.box.getBoundingSphere(new THREE.Sphere()); s.kula.radius += 6; s.msh = []; s.dal = null; s.akt = 0; s.blisko = true;
+      const nowa = (g, mat, n, ro) => { const m = zak(new THREE.InstancedMesh(g, mat, Math.max(1, n))); m.count = n; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color()); m.boundingSphere = s.kula; m.frustumCulled = !!this.miasto; m.userData.tnij = !!this.miasto; m.renderOrder = ro; m.matrixAutoUpdate = false; m.visible = n > 0; this.group.add(m); s.msh.push(m); return m; };
+      s.fr = nowa(wsp(geo), this._fm0, s.c1 - s.c0, 0); s.fr.count = 0;
+      // płyty fasad i dachów
+      const g = wsp(plyta), n = s.p1 - s.p0; s.tile = new THREE.InstancedBufferAttribute(new Float32Array(n * 2), 2).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aTile', s.tile); if (los) g.setAttribute('aLos', new THREE.InstancedBufferAttribute(los.slice(s.p0, s.p1), 1));
+      s.pan = nowa(g, this._pm0, n, -1);
+      // spadziste dachy i balkony (każdy przy swoim panelu)
+      s.dach = nowa(dachGeo(this.dachH.slice(s.d0 * 3, s.d1 * 3)), this._dm, s.d1 - s.d0, 0); s.bal = nowa(wsp(this._bg), this._bam, s.q1 - s.q0, 0); s.det = null;
+      if (gd) { const L = []; for (let p = s.p0; p < s.p1; p++) for (let i = this.pD0[p], k = i + this.pDn[p]; i < k; i++) L.push(this.det[i]); const n = [0, 0]; for (const d of L) { d.q = d.q ? 1 : 0; d.i = n[d.q]++; } s.det = [0, 1].map((q) => nowa(wsp(gd[q]), this._dem, n[q], 0)); for (const d of L) s.det[d.q].setColorAt(d.i, d.k); }
+    }
     this.dachLok = [new THREE.Matrix4().makeTranslation(0, CH / 2, 0), new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, CH / 2, 0)];
     this.panelLocal = FACES.map((n, f) => {
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), pos = new THREE.Vector3(n[0] * (CW / 2 + 0.03), n[1] * (CH / 2 + 0.02), n[2] * (CW / 2 + 0.03));
@@ -259,7 +275,20 @@ export class City {
       if (f === 4) { q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2); s.set(1, CW / CH, 1); }
       return m.compose(pos, q, s);
     });
-    this.pRange = [Infinity, -1];
+  }
+  // teren gry: w metropolii prostokąt, w miejscowości z mapy wielokąt; zapas — ile metrów wolno wyjść poza brzeg, morze — ile za linię wody
+  poza(x, z) {
+    const O = this.miasto && this.miasto.obszar, w = this._pz || (this._pz = { d: 0, x: 0, z: 0 }); if (!O) { w.x = Math.max(GR.x0, Math.min(GR.x1, x)); w.z = Math.max(GR.z0, z); w.d = Math.max(Math.abs(x - w.x), Math.abs(z - w.z)); return w; }
+    let we = false, bd = 1e18; for (let i = 0, j = O.length - 2; i < O.length; j = i, i += 2) {
+      const ax = O[j], az = O[j + 1], bx = O[i], bz = O[i + 1]; if ((bz > z) !== (az > z) && x < (ax - bx) * (z - bz) / (az - bz) + bx) we = !we;
+      const ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))), qx = ax + ex * t, qz = az + ez * t, d = (x - qx) ** 2 + (z - qz) ** 2; if (d < bd) { bd = d; w.x = qx; w.z = qz; }
+    }
+    w.d = we ? 0 : Math.sqrt(bd); return w;
+  }
+  wGranicy(x, z, zapas, morze) { return z <= WATER_Z + morze && this.poza(x, z).d <= zapas; }
+  przytnij(p, zapas, morze) {
+    p.z = Math.min(p.z, WATER_Z + morze); if (!(this.miasto && this.miasto.obszar)) { p.x = Math.max(GR.x0 - zapas, Math.min(GR.x1 + zapas, p.x)); p.z = Math.max(GR.z0 - zapas, p.z); return p; }
+    const w = this.poza(p.x, p.z); if (w.d > zapas) { const k = zapas / w.d; p.x = w.x + (p.x - w.x) * k; p.z = w.z + (p.z - w.z) * k; } return p;
   }
   // macierz segmentu (stojący: przesunięcie; w bryle: zapisana przez fizykę)
   chunkMatrix(id, out) {
@@ -270,27 +299,29 @@ export class City {
     m.toArray(this.cmat, id * 16);
     this.cpos[id * 3] = m.elements[12]; this.cpos[id * 3 + 1] = m.elements[13]; this.cpos[id * 3 + 2] = m.elements[14];
     for (let f = 0; f < 5; f++) { const p = this.panelOf[id * 5 + f]; if (p >= 0 && this.pSt[p] < 2) this.writePanel(p); }
-    this.frameDirty = true;
+    // spadająca bryła: jej kwartał rysowany jest dokładnie, a kula do przycinania obejmuje także to, co odleciało
+    const s = this.buildings[this.bld[id]].sek, k = s.kula, x = m.elements[12] - k.center.x, y = m.elements[13] - k.center.y, z = m.elements[14] - k.center.z, d = Math.sqrt(x * x + y * y + z * z) + 5; if (d > k.radius) k.radius = d;
+    s.frameDirty = true; s.akt = 5;
   }
   writePanel(p) {
     const id = this.pChunk[p], m = this._pm || (this._pm = new THREE.Matrix4()), cm = this._cm || (this._cm = new THREE.Matrix4());
-    const b = this.buildings[this.bld[id]], T = b.T, f = this.pFace[p], znikl = this.pSt[p] === 2 || this.st[id] === 2;
+    const b = this.buildings[this.bld[id]], s = b.sek, T = b.T, f = this.pFace[p], znikl = this.pSt[p] === 2 || this.st[id] === 2;
     if (!znikl) this.chunkMatrix(id, cm);
-    const d = this.pDach[p], r = Math.min(1, this.dmg[id] / this.hp[id]), h = this.heat[id], t = f === 4 && d < 0 ? BIEL : b.tint || BIEL;
+    const d = this.pDach[p], r = Math.min(1, this.dmg[id] / this.hp[id]), h = this.heat[id], t = f === 4 && d < 0 ? BIEL : d >= 0 && b.szczyt || b.tint || BIEL;
     const c = this._col || (this._col = new THREE.Color());
     c.setRGB((1 - 0.4 * r) * t[0] + h * 2.2, (1 - 0.42 * r) * t[1] + h * 0.7, (1 - 0.45 * r) * t[2] + h * 0.1);
     if (d >= 0) {
       if (znikl) m.makeScale(0, 0, 0); else m.multiplyMatrices(cm, this.dachLok[b.nx >= b.nz ? 0 : 1]);
-      this.dachMesh.setMatrixAt(d, m); this.dachMesh.setColorAt(d, c); zakres(this.dachMesh.zakres, d); m.makeScale(0, 0, 0);
+      s.dach.setMatrixAt(d - s.d0, m); s.dach.setColorAt(d - s.d0, c); zakres(s.dach.zakres, d - s.d0); m.makeScale(0, 0, 0);
     } else if (znikl) m.makeScale(0, 0, 0);
     else m.multiplyMatrices(cm, this.pLok.size && this.pLok.get(p) || this.panelLocal[f]);
     const q = this.pBal[p];
-    if (q >= 0) { if (T.row < 0 && !znikl) m.multiply(BARIERKA); this.balMesh.setMatrixAt(q, m); this.balMesh.setColorAt(q, c); zakres(this.balMesh.zakres, q); if (T.row < 0) m.makeScale(0, 0, 0); }
-    this.panelMesh.setMatrixAt(p, m); this.panelMesh.setColorAt(p, c);
-    for (let i = this.pD0[p], k = i + this.pDn[p]; i < k; i++) { const d = this.det[i], M = this.detM[d.q]; if (znikl) m.makeScale(0, 0, 0); else m.multiplyMatrices(cm, d.m); M.setMatrixAt(d.i, m); zakres(M.zakres, d.i); }
+    if (q >= 0) { if (T.row < 0 && !znikl) m.multiply(BARIERKA); s.bal.setMatrixAt(q - s.q0, m); s.bal.setColorAt(q - s.q0, c); zakres(s.bal.zakres, q - s.q0); if (T.row < 0) m.makeScale(0, 0, 0); }
+    s.pan.setMatrixAt(p - s.p0, m); s.pan.setColorAt(p - s.p0, c);
+    for (let i = this.pD0[p], k = i + this.pDn[p]; i < k; i++) { const d = this.det[i], M = s.det[d.q]; if (znikl) m.makeScale(0, 0, 0); else m.multiplyMatrices(cm, d.m); M.setMatrixAt(d.i, m); zakres(M.zakres, d.i); }
     const row = b.fas ? this.kafel(b, id, f) : f === 4 ? T.top ?? 3 : this.cy[id] === 0 && T.row0 !== undefined ? T.row0 : Math.max(0, T.row);
-    this.tile.setXY(p, ((row >> 3) * 2 + (this.pSt[p] === 1 || this.dmg[id] > this.hp[id] * 0.55 ? 1 : 0)) * this.kol, 1 - ((row & 7) + 1) * 0.125);
-    zakres(this.pRange, p);
+    s.tile.setXY(p - s.p0, ((row >> 3) * 2 + (this.pSt[p] === 1 || this.dmg[id] > this.hp[id] * 0.55 ? 1 : 0)) * this.kol, 1 - ((row & 7) + 1) * 0.125);
+    zakres(s.pan.zakres, p - s.p0); s.zmiana = true;
   }
   // kafel ściany w miejscowości z mapy: wygląd wybrany dla budynku (p — piętra, d — partery, s — ściana szczytowa, t — dach, tar — taras na niższym stopniu)
   kafel(b, id, f) {
@@ -317,38 +348,30 @@ export class City {
     return false;
   }
   refresh(b) {
-    for (let id = b.c0; id < b.c0 + b.n; id++) { if (this.exposed(id)) this.frameSet.add(id); else this.frameSet.delete(id); }
+    for (let id = b.c0; id < b.c0 + b.n; id++) { if (this.exposed(id)) b.sek.frameSet.add(id); else b.sek.frameSet.delete(id); }
     for (let p = b.p0; p < b.p1; p++) this.writePanel(p);
-    this.frameDirty = true; b.dirty = false; if (this.wlasne && this.wlasne.cien) this.wlasne.cien.zmien(b);
+    b.sek.frameDirty = true; b.dirty = false; if (this.wlasne && this.wlasne.cien) this.wlasne.cien.zmien(b);
   }
   // zapis do GPU: szkielety (zwarta lista) i zakres zmienionych fasad
   flush() {
-    if (this.frameDirty) {
-      const m = this._fm || (this._fm = new THREE.Matrix4()), c = this._fc || (this._fc = new THREE.Color());
-      let n = 0;
-      for (const id of this.frameSet) {
-        if (n >= this.N) break;
-        this.chunkMatrix(id, m); if (this.buildings[this.bld[id]].T.row < 0) m.multiply(ODWROT);      // molo: płyta na wierzchu, słupy pod spodem
-        this.frameMesh.setMatrixAt(n, m);
-        const T = this.buildings[this.bld[id]].T, r = Math.min(1, this.dmg[id] / this.hp[id]), h = this.heat[id];
-        c.setRGB(T.color[0] * 0.62 * (1 - 0.5 * r) + h * 2.4, T.color[1] * 0.62 * (1 - 0.5 * r) + h * 0.8, T.color[2] * 0.62 * (1 - 0.52 * r) + h * 0.15);     // wnętrze ciemniejsze od fasady
-        this.frameMesh.setColorAt(n, c);
-        n++;
+    const m = this._fm || (this._fm = new THREE.Matrix4()), c = this._fc || (this._fc = new THREE.Color());
+    for (const s of this.sek) {
+      if (!s.blisko) continue;      // daleki kwartał: dokładne siatki poczekają, aż będą potrzebne
+      if (s.frameDirty) {
+        let n = 0; s.frameDirty = false;
+        for (const id of s.frameSet) {
+          this.chunkMatrix(id, m); const T = this.buildings[this.bld[id]].T; if (T.row < 0) m.multiply(ODWROT);      // molo: płyta na wierzchu, słupy pod spodem
+          s.fr.setMatrixAt(n, m);
+          const r = Math.min(1, this.dmg[id] / this.hp[id]), h = this.heat[id];
+          c.setRGB(T.color[0] * 0.62 * (1 - 0.5 * r) + h * 2.4, T.color[1] * 0.62 * (1 - 0.5 * r) + h * 0.8, T.color[2] * 0.62 * (1 - 0.52 * r) + h * 0.15);     // wnętrze ciemniejsze od fasady
+          s.fr.setColorAt(n++, c);
+        }
+        s.fr.count = n; s.fr.visible = n > 0; if (n) for (const [a, k] of [[s.fr.instanceMatrix, 16], [s.fr.instanceColor, 3]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * k); a.needsUpdate = true; }
       }
-      this.frameMesh.count = n; this.frameMesh.instanceMatrix.needsUpdate = true; if (this.frameMesh.instanceColor) this.frameMesh.instanceColor.needsUpdate = true;
-      this.frameDirty = false;
-    }
-    if (this.pRange[1] >= 0) {
-      const [a, z] = this.pRange, im = this.panelMesh.instanceMatrix, ic = this.panelMesh.instanceColor;
-      im.clearUpdateRanges(); im.addUpdateRange(a * 16, (z - a + 1) * 16); im.needsUpdate = true;
-      ic.clearUpdateRanges(); ic.addUpdateRange(a * 3, (z - a + 1) * 3); ic.needsUpdate = true;
-      this.tile.clearUpdateRanges(); this.tile.addUpdateRange(a * 2, (z - a + 1) * 2); this.tile.needsUpdate = true;
-      this.pRange = [Infinity, -1];
-    }
-    for (const m of [this.dachMesh, this.balMesh, ...(this.detM || [])]) {
-      const [a, z] = m.zakres; if (z < 0) continue; m.zakres[0] = Infinity; m.zakres[1] = -1;
-      m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(a * 16, (z - a + 1) * 16); m.instanceMatrix.needsUpdate = true;
-      m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(a * 3, (z - a + 1) * 3); m.instanceColor.needsUpdate = true;
+      for (const M of s.msh) {
+        const [a, z] = M.zakres; if (z < 0) continue; M.zakres[0] = Infinity; M.zakres[1] = -1;
+        for (const [q, k] of [[M.instanceMatrix, 16], [M.instanceColor, 3], [M === s.pan ? s.tile : null, 2]]) if (q) { q.clearUpdateRanges(); q.addUpdateRange(a * k, (z - a + 1) * k); q.needsUpdate = true; }
+      }
     }
     if (this.wlasne && this.wlasne.ozdoby) for (const o of this.wlasne.ozdoby) if (o.id >= 0) { const zyje = this.st[o.id] !== 2; o.mesh.visible = zyje; if (zyje && this.st[o.id] !== o.st0 || this.st[o.id] === 1) o.mesh.matrix.multiplyMatrices(this.chunkMatrix(o.id, this._om || (this._om = new THREE.Matrix4())), o.lok); }
   }
@@ -418,7 +441,7 @@ export class City {
   // po czym się chodzi: grunt, gruz albo pokład stojącego mola
   podloga(x, z) {
     let f = this.groundAt(x, z);
-    if (this.miasto) for (const b of this.near(x, z, 0, this._np || (this._np = []))) { if (b.type !== 'molo') continue; const id = this.idAt(b, Math.floor((x * b.ca + z * b.sa - b.x0) / CW), 0, Math.floor((z * b.ca - x * b.sa - b.z0) / CW)); if (id >= 0 && this.st[id] === 0) f = Math.max(f, b.y0 + CH); }
+    if (this.miasto) for (const b of this.near(x, z, 0, this._np || (this._np = []))) { if (b.T.row >= 0) continue; const id = this.idAt(b, Math.floor((x * b.ca + z * b.sa - b.x0) / CW), 0, Math.floor((z * b.ca - x * b.sa - b.z0) / CW)); if (id >= 0 && this.st[id] === 0) f = Math.max(f, b.y0 + CH); }
     return f;
   }
   // przeliczane są tylko narożniki pól, na które coś spadło; do rysowania dochodzą pola, na których leży gruz
@@ -558,7 +581,7 @@ export class City {
     const c = this.pChunk[p], b = this.buildings[this.bld[c]];
     this.writePanel(p);
     if (this.st[c] === 0) { b.dirty = true; }
-    else this.frameDirty = true;
+    else b.sek.frameDirty = true;
     if (this.onPanel && !quiet) {
       const m = this.chunkMatrix(c, this._bm || (this._bm = new THREE.Matrix4())).multiply(this.pLok.get(p) || this.panelLocal[this.pFace[p]]);
       const pos = new THREE.Vector3().setFromMatrixPosition(m), n = new THREE.Vector3(0, 0, 1).transformDirection(m);
@@ -574,7 +597,7 @@ export class City {
     if (s === 0) { b.needSupport = true; b.loadDirty = true; }
     b.dirty = true;
     for (let f = 0; f < 5; f++) { const p = this.panelOf[id * 5 + f]; if (p >= 0 && this.pSt[p] < 2) { this.pSt[p] = 2; this.writePanel(p); } }
-    this.frameSet.delete(id); this.frameDirty = true;
+    b.sek.frameSet.delete(id); b.sek.frameDirty = true; b.sek.akt = 5;
     const pos = new THREE.Vector3(this.cpos[id * 3], this.cpos[id * 3 + 1], this.cpos[id * 3 + 2]);
     if (s === 0) { this.recent.push({ b, x: pos.x, y: pos.y, z: pos.z, t: 0 }); if (this.recent.length > 60) this.recent.shift(); }
     if (cause !== 'hit' && cause !== 'heat' && pos.y < 16) this.addRubble(pos.x + (Math.random() - 0.5) * 5, pos.z + (Math.random() - 0.5) * 5, 7);      // zmiażdżony segment zostawia zwał gruzu
@@ -588,10 +611,10 @@ export class City {
     if (s === 3) this.dropCol(id);
     if (s === 0) { b.needSupport = true; b.loadDirty = true; }
     for (let f = 0; f < 5; f++) { const p = this.panelOf[id * 5 + f]; if (p >= 0 && this.pSt[p] < 2) { this.pSt[p] = 2; this.writePanel(p); } }
-    this.frameSet.delete(id); this.frameDirty = true;
+    b.sek.frameSet.delete(id); b.sek.frameDirty = true; b.sek.akt = 5;
     return true;
   }
-  damageChunk(id, e, dir) { if (this.st[id] === 2) return false; this.dmg[id] += e; if (this.dmg[id] >= this.hp[id]) { this.breakChunk(id, dir || new THREE.Vector3(0, -1, 0), 4, 'crush'); return true; } if (this.st[id] === 0) { const b = this.buildings[this.bld[id]]; b.dirty = true; b.loadDirty = true; } else this.frameDirty = true; return false; }
+  damageChunk(id, e, dir) { if (this.st[id] === 2) return false; this.dmg[id] += e; if (this.dmg[id] >= this.hp[id]) { this.breakChunk(id, dir || new THREE.Vector3(0, -1, 0), 4, 'crush'); return true; } if (this.st[id] === 0) { const b = this.buildings[this.bld[id]]; b.dirty = true; b.loadDirty = true; } else this.buildings[this.bld[id]].sek.frameDirty = true; return false; }
   heatChunk(id, e, dir) {
     if (this.st[id] === 2) return;
     this.heat[id] = Math.min(1, this.heat[id] + e / this.hp[id] * 0.9);
@@ -708,7 +731,8 @@ export class City {
   }
   capacity(id) { const b = this.buildings[this.bld[id]]; return b.cap * Math.max(0, 1 - this.dmg[id] / this.hp[id]) ** 1.4; }
 
-  update(dt, onDetach) {
+  update(dt, onDetach, oko) {
+    if (this.miasto && oko) wybierz(this, oko, dt);
     for (const r of this.recent) r.t += dt;
     while (this.recent.length && this.recent[0].t > 2.5) this.recent.shift();
     let solved = 0;

@@ -34,7 +34,7 @@ export class Rekwizyty {
     if (tryb === 'pada' || tryb === 'gniecie') for (let a = Math.floor((x - r) / HB); a <= Math.floor((x + r) / HB); a++) for (let b = Math.floor((z - r) / HB); b <= Math.floor((z + r) / HB); b++) { const k = a * 4096 + b; let l = this.siatka.get(k); if (!l) this.siatka.set(k, l = []); l.push(o); }
     return o;
   }
-  gotowe(pole = 250) {
+  gotowe(pole = 320) {
     const N = this.L.length, H = Math.ceil(N / 128); this.d = new Float32Array(256 * H * 4); this.tex = new THREE.DataTexture(this.d, 256, H, THREE.RGBAFormat, THREE.FloatType);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), u = { stanT: { value: this.tex } }; mat.userData.tekstury = [this.tex];
     mat.onBeforeCompile = (sh) => {
@@ -45,8 +45,8 @@ export class Rekwizyty {
     };
     mat.customProgramCacheKey = () => 'rekwizyty'; this.naMat(mat);
     // drobiazgi (do 2,6 m, bez własnej barwy) idą do osobnych siatek, które znikają z daleka — tam miałyby po parę punktów obrazu
-    const wlk = new Map(), maly = (o) => { let m = wlk.get(o.w); if (m === undefined) { m = 0; for (let j = 0; j < o.w.p.length; j += 3) m = Math.max(m, Math.hypot(o.w.p[j], o.w.p[j + 1], o.w.p[j + 2])); wlk.set(o.w, m); } return m * o.sk < 2.6 && o.kol === null; };
-    const S = new Map(); for (const o of this.L) { const k = o.tryb === 'plywa' ? 'woda' : `${maly(o) ? 'm' : 'd'}${Math.floor(o.x / pole)},${Math.floor(o.z / pole)}`; if (!S.has(k)) S.set(k, []); S.get(k).push(o); }
+    const wlk = new Map(), rozm = (o) => { let m = wlk.get(o.w); if (m === undefined) { m = 0; for (let j = 0; j < o.w.p.length; j += 3) m = Math.max(m, Math.hypot(o.w.p[j], o.w.p[j + 1], o.w.p[j + 2])); wlk.set(o.w, m); } m *= o.sk; return m < 2.6 && o.kol === null ? 'm' : m < 9 ? 's' : 'd'; };      // m: drobiazgi, s: latarnie, znaki, ławki, d: duże
+    const S = new Map(); for (const o of this.L) { const k = o.tryb === 'plywa' ? 'woda' : `${rozm(o)}${Math.floor(o.x / pole)},${Math.floor(o.z / pole)}`; if (!S.has(k)) S.set(k, []); S.get(k).push(o); }
     this.msh = [...S].map(([kl, l]) => {
       let n = 0; for (const o of l) n += o.w.p.length / 3; const P = new Float32Array(n * 3), A = new Int8Array(n * 3), K = new Uint8Array(n * 3), I = new Float32Array(n), kc = new THREE.Color(); let v = 0; const B = new THREE.Box3();
       for (const o of l) {
@@ -55,7 +55,7 @@ export class Rekwizyty {
         o.mx = mx; B.expandByPoint(_v.set(o.x - mx, o.y - 2, o.z - mx)); B.expandByPoint(_v.set(o.x + mx, o.y + mx, o.z + mx));
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(A, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(K, 3, true)); g.setAttribute('aId', new THREE.BufferAttribute(I, 1)); g.boundingBox = B; g.boundingSphere = B.getBoundingSphere(new THREE.Sphere());
-      const m = new THREE.Mesh(g, mat); m.userData.tnij = true; m.userData.maly = kl[0] === 'm'; this.G.add(m); for (const o of l) o.w = null; return m;
+      const m = new THREE.Mesh(g, mat); m.userData.tnij = true; m.userData.zas = kl[0] === 'm' ? ZNIKA : kl[0] === 's' ? 430 : 0; m.userData.co = 'rekwizyty ' + kl[0]; this.G.add(m); for (const o of l) o.w = null; return m;
     });
     // barwy zapisane pierwiastkiem (więcej odcieni w cieniach) — karta podnosi je do kwadratu
     const st = mat.onBeforeCompile; mat.onBeforeCompile = (sh, r) => { st.call(mat, sh, r); sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor *= vColor;'); };
@@ -77,7 +77,7 @@ export class Rekwizyty {
     return ile;
   }
   update(dt, wzrok) {
-    if (wzrok) for (const m of this.msh) if (m.userData.maly) m.visible = m.geometry.boundingBox.distanceToPoint(wzrok) < ZNIKA;
+    if (wzrok) for (const m of this.msh) if (m.userData.zas) m.visible = m.geometry.boundingBox.distanceToPoint(wzrok) < m.userData.zas;
     for (let k = this.pada.length - 1; k >= 0; k--) {
       const o = this.pada[k], kres = o.tryb === 'gniecie' ? 1 : 1.5; o.pr += (o.tryb === 'gniecie' ? 14 : Math.sin(o.kat + 0.12) * 14 / Math.max(2.5, o.mx) * o.tempo) * dt; o.kat += o.pr * dt;
       if (o.kat >= kres) { o.kat = kres; if (o.tryb !== 'gniecie' && o.pr > 0.8) o.pr *= -0.2; else { this.pada.splice(k, 1); o.st = 2; } } this.zapisz(o);
