@@ -27,7 +27,7 @@ const SERIE = { pistolet: { n: 2, co: 0.36, rozrzut: 0.03 }, pm: { n: 7, co: 0.0
 const LUZ = { L: [0.23, -0.52, 0.03], R: [-0.23, -0.52, 0.04], Le: [0.4, -0.3, -1], Re: [-0.4, -0.3, -1], c: [0.03, -0.05, 0], hr: [0, -0.05, 0], g: [0.02, 0, 0] };
 export class Napastnik extends Zbir {
   constructor(scena, S, na, rz) { super(scena, S, na); this.upadek = new Bezwlad(); this.stC = {}; this.pozaC = newPose(); this.celC = noweCele(); this.bez = {}; this.kuleje = 0; this.krwawi = 0; this.lezyT = 14; this.rz = rz; this.mt = noweCele(); this.bb = V(0.12, 0.9, 0.4); this.bron = null; this.cel01 = 0; this.luz = 0; this.qB = new THREE.Quaternion(); }
-  wejdz(R, p, yaw, mnoz, typ = null, czujny = true) { this.przedWejsciem?.(); super.wejdz(R, p, yaw, mnoz); this.upadek.calosc(); this.pedy = 0; this.pedT = -1; this.bez = {}; this.kuleje = this.krwawi = 0; this.ustap = false; this.odloz(); this.czujny = czujny; this.luz = czujny ? 0 : 1; this.cel01 = 0; this.celT = 0; this.seria = 0; this.cdS = rnd(0.3, 1.2); this.cdP = rnd(0.5, 2); this.oslep = 0; this.trzymany = false; this.pocisk = 0; this.zapasy = (R.zapas || []).slice(); if (typ) this.dajBron(typ); }
+  wejdz(R, p, yaw, mnoz, typ = null, czujny = true) { this.przedWejsciem?.(); super.wejdz(R, p, yaw, mnoz); this.upadek.calosc(); this.pedy = 0; this.pedT = -1; this.bez = {}; this.kuleje = this.krwawi = 0; this.ustap = false; this.odloz(); this.czujny = czujny; this.luz = czujny ? 0 : 1; this.cel01 = 0; this.celT = 0; this.seria = 0; this.cdS = rnd(0.3, 1.2); this.cdP = rnd(0.5, 2); this.oslep = 0; this.trzymany = false; this.pocisk = 0; this.waha = 0; this.idzie = null; this.barwaG = null; this.krzyk = 0; this.zapasy = (R.zapas || []).slice(); if (typ) this.dajBron(typ); else this.cdP = rnd(0.05, 0.6); }
   zejdz() { super.zejdz(); this.odloz(); this.trzymany = false; }
   get stoi() { return this.stan === 'garda' || this.stan === 'ruch' || this.stan === 'chwieje'; }
   // chwilę po mocnym trafieniu: nie obroni się i nie oddaje
@@ -110,25 +110,35 @@ export class Napastnik extends Zbir {
   mysl(dt, G) {
     if (this.trzymany) return; const p = this.grupa.position, C = G.cel, T = this.S.teren; this.luz += ((this.czujny ? 0 : 1) - this.luz) * Math.min(1, dt * 7); this.oslep = Math.max(0, this.oslep - dt);
     if (!this.czujny) { this.odl = Math.hypot(C.p.x - p.x, C.p.z - p.z); this._idz(0, 0, dt, T); return; } if (this.oslep > 0 && this.stan === 'garda') { this.zeton = false; this.cel01 *= 0.9; this.celT = 0; this._idz(Math.sin(this.czas * 2) * 0.5, Math.cos(this.czas * 1.3) * 0.5, dt, T); return; }
+    // zawahał się, bo kolega obok właśnie padł: cofa się, patrząc na gracza
+    if (this.waha > 0) { this.waha -= dt; if (this.stan === 'garda' && C.zyje && !this.celuje) { const dx = C.p.x - p.x, dz = C.p.z - p.z, d = this.odl = Math.hypot(dx, dz) || 0.01, g = this.grupa; this.zeton = false; this.idzie = null; g.rotation.set(0, g.rotation.y + wrap(Math.atan2(dx, dz) - g.rotation.y) * Math.min(1, dt * 7), 0); const s = d < 4.5 ? 1.7 : 0; this._idz(-dx / d * s, -dz / d * s, dt, T); return; } }
+    if (this.idzie && this._poBron(dt, G, C, T, p)) return;
     // bez broni: bierze coś, co leży pod ręką, albo (szef) sięga po następną sztukę
-    this.cdP -= dt; if (!this.bron && !this.bezR && this.stan === 'garda' && this.cdP <= 0 && C.zyje) { this.cdP = 0.7; if (this.zapasy.length) { this.dajBron(this.zapasy.shift()); G.dobyl?.(this); } else { const e = G.podNoge(this); if (e) { this.wezBron(e); this.cdP = 4; G.dobyl?.(this); } } }
+    this.cdP -= dt; if (!this.bron && !this.bezR && this.stan === 'garda' && this.cdP <= 0 && C.zyje) { this.cdP = 0.45; if (this.zapasy.length) { this.dajBron(this.zapasy.shift()); G.dobyl?.(this); } else { const e = G.podNoge(this), r = !e && (!this.zeton || this.odl > 2.3) && Math.random() < 0.6 && G.szukaj?.(this); if (r) this.idzie = { e: r, t: 4.5, p: V(r.p.x, p.y, r.p.z) }; if (e) { this.wezBron(e); this.cdP = 4; G.dobyl?.(this); } } }
     // rzuca tym, co ma, gdy gracz jest dalej
     if (this.bron && !this.strzelec && this.stan === 'garda' && this.cdP <= 0 && C.zyje) { this.cdP = rnd(0.8, 1.6); const d = Math.hypot(C.p.x - p.x, C.p.z - p.z); if (d > 2.4 && d < 7 && !this.R.szef && (this.bron.R.palna || Math.random() < (this.bron.R.kruche ? 0.3 : 0.12)) && this._widzi(C, T)) { this.zagraj('rzut'); this.rzuca = true; } }
     if (this.rzuca) { if (this.stan !== 'ruch' || this.ruch !== 'rzut' || !this.bron) this.rzuca = false; else if (this.t > 0.5) { this.rzuca = false; const e = this.bron; this.odloz(); G.rzut(this, e); } }
     if (this.strzelec) this._strzelec(dt, G, C, T, p); else { this.cel01 = Math.max(0, this.cel01 - dt * 4); super.mysl(dt, G); }
   }
+  // biegnie po broń leżącą kilka kroków dalej; rezygnuje, gdy ktoś ją zabrał, trwa to za długo albo gracz stoi obok
+  _poBron(dt, G, C, T, p) {
+    const o = this.idzie, r = o.e, dx = o.p.x - p.x, dz = o.p.z - p.z, d = Math.hypot(dx, dz) || 0.01, dg = this.odl = Math.hypot(C.p.x - p.x, C.p.z - p.z); o.t -= dt; if (this.bron || this.bezR || !this.stoi || r.stan !== 'spi' || o.t <= 0 || dg < 1.5 || !C.zyje) { this.idzie = null; this.cdP = rnd(1, 2.5); return false; } if (this.stan !== 'garda') return false;
+    this.zeton = false; if (d < 0.95) { this.idzie = null; this.wezBron(r); this.cdP = 3; this.cd = rnd(0.3, 0.8); G.dobyl?.(this); return false; } const [x, z] = this._kier(dx, dz, d, dt, T, o), g = this.grupa; g.rotation.set(0, g.rotation.y + wrap(Math.atan2(x, z) - g.rotation.y) * Math.min(1, dt * 9), 0); this._idz(x * 3.7, z * 3.7, dt, T); return true;
+  }
+  // kolega na linii strzału
+  _zasloniety(G, C) { const a = this.staw('RightHand', _a), kx = C.oko.x - a.x, kz = C.oko.z - a.z, l = Math.hypot(kx, kz) || 1; for (const o of G.zbiry) { if (o === this || !o.zyje || o.trzymany) continue; const x = o.grupa.position.x - a.x, z = o.grupa.position.z - a.z, t = (x * kx + z * kz) / l; if (t > 0.2 && t < l - 0.3 && Math.abs(x * kz - z * kx) / l < 0.34 && Math.abs(o.grupa.position.y - this.grupa.position.y) < 1.2) return true; } return false; }
   _widzi(C, T) { const p = this.grupa.position; return T.widac(_a.set(p.x, p.y + 1.4, p.z), _b.set(C.oko.x, C.oko.y - 0.15, C.oko.z)); }
   _strzelec(dt, G, C, T, p) {
-    const e = this.bron, D = SERIE[e.typ], g = this.grupa, dx = C.p.x - p.x, dz = C.p.z - p.z, d = Math.hypot(dx, dz) || 0.01; this.odl = d; this.cd -= dt; this.cdS -= dt; this.nW = (this.nW || 0) - dt; if (this.nW <= 0) { this.nW = 0.18; this.widze = this._widzi(C, T); }
+    const e = this.bron, D = SERIE[e.typ], g = this.grupa, dx = C.p.x - p.x, dz = C.p.z - p.z, d = Math.hypot(dx, dz) || 0.01; this.odl = d; this.cd -= dt; this.cdS -= dt; this.nW = (this.nW || 0) - dt; if (this.nW <= 0) { this.nW = 0.18; this.widze = this._widzi(C, T); this.zasl = this.widze && !!this.st.RightHand && this._zasloniety(G, C); }
     if (!this.stoi) { this.celT = 0; this.seria = 0; this.cel01 = 0; this.celuje = false; this._idz(0, 0, dt, T); return; }
     // blisko: uderza ręką, w której trzyma broń, albo kopie
     if (d < 1.35 && this.cd <= 0 && this.stan === 'garda' && C.zyje && this.widze) { this.zagrajSerie(Math.random() < 0.5 ? ['kop_przod'] : ['sierpowy']); this.cd = rnd(1.1, 2) / G.trud.tempo; this.celT = 0; }
     if (this.stan === 'garda' || !/zatocz|traf/.test(this.ruch || '')) { const kat = this.chod > 0.3 && this.biegK > 0.4 && !this.celuje ? Math.atan2(this.v.x, this.v.z) : Math.atan2(dx, dz) + (e.typ === 'pistolet' ? 0 : 0.1); g.rotation.setFromQuaternion(g.quaternion, 'YXZ'); g.rotation.x = g.rotation.z = 0; g.rotation.y += wrap(kat - g.rotation.y) * Math.min(1, dt * 8); }
     let wx = 0, wz = 0, sz = 0; const moze = this.stan === 'garda' && this.widze && C.zyje && d < 12;
     if (this.celuje) { // celuje: błysk na lufie ostrzega, potem seria
-      if (!moze) { this.celuje = false; this.celT = 0; } else { this.celT += dt; if (this.celT > G.trud.celuj) { this.seria -= dt; if (this.seria <= 0) { if (this.strz-- > 0 && e.am > 0) { e.am--; this.seria = D.co; G.strzal(this, D); } else { this.celuje = false; this.celT = 0; this.cdS = rnd(1.1, 2.3) / G.trud.tempo; this.bok = Math.random() < 0.5 ? -1 : 1; } } } }
-    } else if (moze && this.cdS <= 0 && G.zetonS(this)) { this.celuje = true; this.celT = 0; this.strz = D.n; this.seria = 0; }
-    if (!this.celuje && this.stan === 'garda') { if (!this.widze || d > 8.5) { [wx, wz] = this._kier(dx, dz, d, dt, T, C); sz = 3.2; } else if (d < 2.6) { wx = -dx / d; wz = -dz / d; sz = 1.9; } else { const b = this.bok || 1; wx = -dz / d * b; wz = dx / d * b; sz = 0.9; if (Math.random() < dt * 0.4) this.bok = -b; } }
+      if (!moze) { this.celuje = false; this.celT = 0; } else { if (!this.zasl || this.celT < G.trud.celuj * 0.8) this.celT += dt; if (this.celT > G.trud.celuj && !(this.zasl && this.strz === D.n)) { this.seria -= dt; if (this.seria <= 0) { if (this.strz-- > 0 && e.am > 0) { e.am--; this.seria = D.co; G.strzal(this, D); } else { this.celuje = false; this.celT = 0; this.cdS = rnd(1.1, 2.3) / G.trud.tempo; this.bok = Math.random() < 0.5 ? -1 : 1; } } } }
+    } else if (moze && !this.zasl && this.cdS <= 0 && G.zetonS(this)) { this.celuje = true; this.celT = 0; this.strz = D.n; this.seria = 0; }
+    if (!this.celuje && this.stan === 'garda') { if (!this.widze || d > 8.5) { [wx, wz] = this._kier(dx, dz, d, dt, T, C); sz = 3.2; } else if (d < 2.6) { wx = -dx / d; wz = -dz / d; sz = 1.9; } else { const b = this.bok || 1; wx = -dz / d * b; wz = dx / d * b; sz = this.zasl ? 2 : 0.9; if (Math.random() < dt * 0.4 && !this.zasl) this.bok = -b; } }
     this.cel01 += ((this.celuje || moze && d < 6 ? 1 : 0) - this.cel01) * Math.min(1, dt * 9); for (const o of G.zbiry) { if (o === this || !o.czynny || !o.stoi) continue; const ex = p.x - o.grupa.position.x, ez = p.z - o.grupa.position.z, l = Math.hypot(ex, ez) || 0.01; if (l < 0.95) { p.x += ex / l * (0.95 - l) * Math.min(1, dt * 5); p.z += ez / l * (0.95 - l) * Math.min(1, dt * 5); } }
     this._idz(wx * sz, wz * sz, dt, T);
   }
@@ -142,6 +152,6 @@ export class Napastnik extends Zbir {
     if (this.stoi) { const n = this.poza.rot.RightHand; n.copy(_q.copy(this.st.RightForeArm.q).invert()).multiply(_q2).multiply(CHWYT.R); }
   }
   // ciało, które już znieruchomiało, zostaje takie, jakie było — nie trzeba go liczyć od nowa
-  rysuj(dt, G) { if (!this.czynny) return; if (this.hp <= 0 && this.stan === 'lezy' && !this.ruszal && this.jas <= 0) return; this.ruszal = false; this._trzymaj(dt, G); super.rysuj(dt); }
+  rysuj(dt, G) { this.sztywny = false; if (!this.czynny) return; if (this.hp <= 0 && this.stan === 'lezy' && !this.ruszal && this.jas <= 0) { this.sztywny = this.pada < this.lezyT; return; } this.ruszal = false; this._trzymaj(dt, G); super.rysuj(dt); }
 }
 
