@@ -14,6 +14,8 @@ const p1 = V(), q1 = V(), d1 = V(), d2 = V(), r0 = V();
 function odcinki(a, b, c, d) { d1.subVectors(b, a); d2.subVectors(d, c); r0.subVectors(a, c); const A = d1.dot(d1), E = d2.dot(d2), F = d2.dot(r0), C = d1.dot(r0), B = d1.dot(d2), N = A * E - B * B; let s = N > 1e-9 ? klam((B * F - C * E) / N, 0, 1) : 0, t = E > 1e-9 ? (B * s + F) / E : 0; if (t < 0) { t = 0; s = A > 1e-9 ? klam(-C / A, 0, 1) : 0; } else if (t > 1) { t = 1; s = A > 1e-9 ? klam((B - C) / A, 0, 1) : 0; } odcinki.s = s; return p1.copy(a).addScaledVector(d1, s).distanceTo(q1.copy(c).addScaledVector(d2, t)); }
 // część ciała najbliższa odcinkowi a→b: { staw, d (ujemne = trafiona), u (położenie na odcinku) }; f(staw) — które brać pod uwagę
 export function trafiona(z, a, b, f = null) { let w = null, wd = 1e9; for (const [n, m, r] of KAPSULY) { if (f && !f(n)) continue; const d = odcinki(a, b, z.staw(n, _a), z.staw(m, _b)) - r * z.skala; if (d < wd) { wd = d; w = { staw: n, d, u: odcinki.s }; } } return w; }
+// jak głęboko punkt p siedzi w ciele (ujemne = w środku); out: kierunek najkrótszej drogi na zewnątrz
+export function glebokosc(z, p, out) { let wd = 1e9; for (const [n, m, r] of KAPSULY) { z.staw(n, _a); z.staw(m, _b).sub(_a); const t = klam(_c.copy(p).sub(_a).dot(_b) / (_b.lengthSq() || 1), 0, 1), l = _c.copy(p).sub(_a.addScaledVector(_b, t)).length(), d = l - r * z.skala; if (d < wd) { wd = d; out.copy(_c).divideScalar(l || 1); } } return wd; }
 export const czescStawu = (n) => (/Head|Neck/.test(n) ? 'glowa' : /ForeArm|Hand/.test(n) ? 'przed' + n[0] : /Arm/.test(n) ? 'ram' + n[0] : /UpLeg/.test(n) ? 'udo' + n[0] : /Leg|Foot|Toe/.test(n) ? 'gol' + n[0] : null);
 
 const NAGL = 'attribute vec4 rana; varying vec4 vRana; varying vec3 vBP;';

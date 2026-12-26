@@ -63,7 +63,7 @@ export class Zbir extends Zawodnik {
         this.kat += dt * 0.35 * (this.nrK % 2 ? 1 : -1); const R = 2.7 + (this.nrK || 0) * 0.35, kx = C.p.x + Math.sin(this.kat) * R - p.x, kz = C.p.z + Math.cos(this.kat) * R - p.z, l = Math.hypot(kx, kz); if (l > 0.35) { cel = d > 5 ? 3.6 : 1.25; if (d > 5) [wx, wz] = this._kier(dx, dz, d, dt, T, C); else { wx = kx / l; wz = kz / l; } } }
     } else if (wCios && this.t < r.cios[0] && !r.dz) { const zas = r.grupa === 'kop' ? 1.2 : r.grupa === 'bron' && this.zasieg ? this.zasieg - 0.15 : 0.92; if (d > zas) { cel = 2.4; wx = dx / d; wz = dz / d; } }
     if (this.oddaj && this.stan === 'garda' && !this.kolejka.length) { this.oddaj = false; if (Math.random() < 0.6) this.zeton = false; } if (!this.stoi) this.zeton = false;
-    if (this.stoi) for (const o of G.zbiry) { if (o === this || !o.czynny || !o.stoi) continue; const ex = p.x - o.grupa.position.x, ez = p.z - o.grupa.position.z, l = Math.hypot(ex, ez) || 0.01; if (l < 1.05) { p.x += ex / l * (1.05 - l) * Math.min(1, dt * 5); p.z += ez / l * (1.05 - l) * Math.min(1, dt * 5); } }
+    if (this.stoi) for (const o of G.zbiry) { if (o === this || !o.czynny || !o.stoi) continue; const ex = p.x - o.grupa.position.x, ez = p.z - o.grupa.position.z, l = Math.hypot(ex, ez) || 0.01; const od = this.odst || 1.05; if (l < od) { p.x += ex / l * (od - l) * Math.min(1, dt * 5); p.z += ez / l * (od - l) * Math.min(1, dt * 5); } }
     if (this.stoi && d < 0.62) { p.x -= dx / d * (0.62 - d) * 0.5; p.z -= dz / d * (0.62 - d) * 0.5; } this._idz(wx * cel, wz * cel, dt, T);
   }
   // kierunek do gracza: prosto albo drogą omijającą przeszkody
