@@ -57,19 +57,21 @@ function daleka(c, s) {
     // dachy: cały dwuspadowy naraz, dopóki jest nienaruszony; w ruinie pole po polu
     const lx = nx >= nz, n = lx ? nz : nx, dl = lx ? nx : nz, sp = CW * (b.spad || 0.8), cal = b.dach && b.broken === 0 && !b.h, sz = b.szczyt || wall, lu = Math.max(0.45, Math.min(1, 0.4 * (sz[0] + sz[1] + sz[2]))), DA = [0.5 * lu, 0.135 * lu, 0.07 * lu];
     const Q = (l, t, h) => { const r = lx ? W(l, ny, t) : W(t, ny, l); r[1] += h + 0.03; return r; };
-    const skos = (l0, l1, t0, t1, h0, h1) => { const g = Math.hypot(t1 - t0, (h1 - h0) / CW), ns = -(h1 - h0) / CW / g, nu = (t1 - t0) / g, ax = lx ? -ns * sa : ns * ca, az = lx ? ns * ca : ns * sa, P = [Q(l0, t0, h0), Q(l1, t0, h0), Q(l1, t1, h1), Q(l0, t1, h1)]; if (lx) P.reverse(); S.czw(...P, ax, nu, az, ...DA, -1, 0, 0); };
+    const skos = (l0, l1, t0, t1, h0, h1, dy = 0) => { const g = Math.hypot(t1 - t0, (h1 - h0) / CW), ns = -(h1 - h0) / CW / g, nu = (t1 - t0) / g, ax = lx ? -ns * sa : ns * ca, az = lx ? ns * ca : ns * sa, P = [Q(l0, t0, h0), Q(l1, t0, h0), Q(l1, t1, h1), Q(l0, t1, h1)]; for (const q of P) q[1] += dy; if (lx) P.reverse(); S.czw(...P, ax, nu, az, ...DA, -1, 0, 0); };
     if (cal) {
       const h = n / 2 * sp; skos(0, dl, 0, n / 2, 0, h); skos(0, dl, n / 2, n, h, 0);
       for (const [l, z] of [[0.005, -1], [dl - 0.005, 1]]) { const P = [Q(l, 0, 0), Q(l, n, 0), Q(l, n / 2, h), Q(l, n / 2, h)]; if ((z > 0) === lx) P.reverse(); S.czw(...P, lx ? z * ca : -z * sa, 0, lx ? z * sa : z * ca, sz[0] * 0.92, sz[1] * 0.92, sz[2] * 0.92, -1, 0, 0); }
     }
     // ściana szczytowa tam, gdzie połać się kończy
-    const dachTu = (x, y, z) => { const id = x < 0 || z < 0 || x >= nx || z >= nz ? -1 : c.idAt(b, x, y, z); if (id < 0 || c.st[id] !== 0) return false; const p = c.panelOf[id * 5 + 4]; return p >= 0 && c.pDach[p] >= 0 && c.pSt[p] < 2; };
-    const szczyt = (b, x, y, z, l, t, H, d) => { const h = [H[d * 3], H[d * 3 + 1], H[d * 3 + 2]]; for (const k of [-1, 1]) { if (dachTu(lx ? x + k : x, y, lx ? z : z + k)) continue; const L = l + (k > 0 ? 0.995 : 0.005), w = (tt, hh) => { const r = Q(L, tt, hh); r[1] += (y + 1 - ny) * CH; return r; };
-      for (const i of [0, 1]) { const P = [w(t + i / 2, 0), w(t + i / 2 + 0.5, 0), w(t + i / 2 + 0.5, h[i + 1]), w(t + i / 2, h[i])]; if ((k > 0) === lx) P.reverse(); S.czw(...P, lx ? k * ca : -k * sa, 0, lx ? k * sa : k * ca, sz[0] * 0.92, sz[1] * 0.92, sz[2] * 0.92, -1, 0, 0); } } };
+    const dachTu = (x, y, z, h) => { const id = x < 0 || z < 0 || x >= nx || z >= nz ? -1 : c.idAt(b, x, y, z); if (id < 0 || c.st[id] !== 0) return false; const p = c.panelOf[id * 5 + 4], e = p < 0 ? -1 : c.pDach[p]; if (e < 0 || c.pSt[p] === 2) return false; for (let i = 0; i < 3; i++) if (c.dachH[e * 3 + i] < h[i] - 0.05) return false; return true; };
+    const szczyt = (b, x, y, z, l, t, H, d) => { const h = [H[d * 3], H[d * 3 + 1], H[d * 3 + 2]]; for (const k of [-1, 1]) { if (dachTu(lx ? x + k : x, y, lx ? z : z + k, h)) continue; const L = l + (k > 0 ? 0.995 : 0.005), w = (tt, hh) => { const r = Q(L, tt, hh); r[1] += (y + 1 - ny) * CH; return r; };
+      for (const i of [0, 1]) { const P = [w(t + i / 2, 0), w(t + i / 2 + 0.5, 0), w(t + i / 2 + 0.5, h[i + 1]), w(t + i / 2, h[i])]; if ((k > 0) === lx) P.reverse(); S.czw(...P, lx ? k * ca : -k * sa, 0, lx ? k * sa : k * ca, sz[0] * 0.92, sz[1] * 0.92, sz[2] * 0.92, -1, 0, 0); } }
+      // ścianka pod okapem, gdy dach nie schodzi do samego brzegu bryły
+      for (const k of [-1, 1]) { const H0 = k < 0 ? h[0] : h[2]; if (H0 < 0.05 || dachTu(lx ? x : x + k, y, lx ? z + k : z, NIC)) continue; const T0 = k > 0 ? t + 0.995 : t + 0.005, w = (ll, hh) => { const r = Q(ll, T0, hh); r[1] += (y + 1 - ny) * CH; return r; }, P = [w(l, 0), w(l + 1, 0), w(l + 1, H0), w(l, H0)]; if ((k < 0) === lx) P.reverse(); S.czw(...P, lx ? -k * sa : k * ca, 0, lx ? k * ca : k * sa, sz[0] * 0.92, sz[1] * 0.92, sz[2] * 0.92, -1, 0, 0); } };
     if (G.length < nx * nz) G = c._gd = new Int32Array(nx * nz * 2);
     for (let y = 0; y < ny; y++) {
       let co = false; for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
-        const id = c.idAt(b, x, y, z); let k = 0; if (id >= 0 && c.st[id] === 0 && !stoi(x, y + 1, z)) { const p = c.panelOf[id * 5 + 4], d = p < 0 ? -1 : c.pDach[p]; if (d < 0 || c.pSt[p] === 2) k = kl(id, 4, y); else if (!cal) { const l = lx ? x : z, t = lx ? z : x, H = c.dachH; skos(l, l + 1, t, t + 0.5, H[d * 3], H[d * 3 + 1]); skos(l, l + 1, t + 0.5, t + 1, H[d * 3 + 1], H[d * 3 + 2]); szczyt(b, x, y, z, l, t, H, d); } }
+        const id = c.idAt(b, x, y, z); let k = 0; if (id >= 0 && c.st[id] === 0 && !stoi(x, y + 1, z)) { const p = c.panelOf[id * 5 + 4], d = p < 0 ? -1 : c.pDach[p]; if (d < 0 || c.pSt[p] === 2) k = kl(id, 4, y); else if (!cal) { const l = lx ? x : z, t = lx ? z : x, H = c.dachH; const dy = (y + 1 - ny) * CH; skos(l, l + 1, t, t + 0.5, H[d * 3], H[d * 3 + 1], dy); skos(l, l + 1, t + 0.5, t + 1, H[d * 3 + 1], H[d * 3 + 2], dy); szczyt(b, x, y, z, l, t, H, d); } }
         G[z * nx + x] = k; if (k) co = true;
       }
       if (co) scal(G, nx, nz, (x, z, w, h, k) => { const [o, tu, tv] = barwa(k, BIEL), Y = y + 1.006; S.czw(W(x, Y, z + h), W(x + w, Y, z + h), W(x + w, Y, z), W(x, Y, z), 0, 1, 0, ...o, tu, tv, -1, w, h); });
@@ -77,7 +79,7 @@ function daleka(c, s) {
   }
   return S;
 }
-const BIEL = [1, 1, 1];
+const BIEL = [1, 1, 1], NIC = [0, 0, 0];
 // z daleka jeden rodzaj parteru i ściany szczytowej na cały bok — inaczej nie dałoby się połączyć pól
 function kafelD(c, b, id, f) {
   const F = b.fas, T = b.T, y = c.cy[id]; if (!F) return f === 4 ? T.top ?? 3 : y === 0 && T.row0 !== undefined ? T.row0 : Math.max(0, T.row);
