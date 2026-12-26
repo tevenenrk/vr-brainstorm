@@ -7,13 +7,28 @@ float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); 
 float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
 float fb(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * ns(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }`;
 
-export function wypieczTeren(renderer, dane, { MW, MD, POLA, POND }) {
+// Cienie drzew i budowli: ich sylwetki rzucone na ziemię od strony słońca, narysowane raz przy starcie do osobnego obrazka.
+// slonce: przesunięcie cienia w poziomie na metr wysokości; siatki: zwykłe i powielane (InstancedMesh)
+export function wypieczCienie(renderer, dane, { MW, MD, slonce, siatki }) {
+  const rt = new THREE.WebGLRenderTarget(2048, 2048, { depthBuffer: false, minFilter: THREE.LinearFilter }), sc = new THREE.Scene(); sc.background = new THREE.Color(1, 1, 1);
+  const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { D: { value: dane }, M: { value: new THREE.Vector2(MW, MD) }, L: { value: slonce } },
+    vertexShader: `uniform sampler2D D; uniform vec2 M, L; void main(){ vec4 q = vec4(position, 1.0);
+      #ifdef USE_INSTANCING
+        q = instanceMatrix * q;
+      #endif
+      vec2 p = q.xz; for (int i = 0; i < 3; i++) p = q.xz - L * max(0.0, q.y - texture2D(D, p / M + 0.5).r); gl_Position = vec4(p / M * 2.0, 0.0, 1.0); }`,
+    fragmentShader: 'void main(){ gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); }' });
+  for (const s of siatki) { const m = s.isInstancedMesh ? new THREE.InstancedMesh(s.geometry, mat, 1) : new THREE.Mesh(s.geometry, mat); if (s.isInstancedMesh) { m.instanceMatrix = s.instanceMatrix; m.count = s.count; } m.frustumCulled = false; sc.add(m); }
+  const st = renderer.getRenderTarget(), xr = renderer.xr.enabled; renderer.xr.enabled = false; renderer.setRenderTarget(rt); renderer.render(sc, new THREE.Camera()); renderer.setRenderTarget(st); renderer.xr.enabled = xr; mat.dispose(); return rt;
+}
+
+export function wypieczTeren(renderer, dane, { MW, MD, POLA, POND }, cienie) {
   const W = 2048, rt = new THREE.WebGLRenderTarget(W, W, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
   rt.texture.anisotropy = 4;
   const pola = POLA.map((p) => new THREE.Vector4(p[0], p[1], p[2], p[3])), pola2 = POLA.map((p) => new THREE.Vector2(p[4], p[5]));
-  const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { D: { value: dane }, M: { value: new THREE.Vector2(MW, MD) }, P: { value: pola }, Q: { value: pola2 }, S: { value: new THREE.Vector3(POND.x, POND.z, POND.r) } },
+  const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { D: { value: dane }, Z: { value: cienie.texture }, M: { value: new THREE.Vector2(MW, MD) }, P: { value: pola }, Q: { value: pola2 }, S: { value: new THREE.Vector3(POND.x, POND.z, POND.r) } },
     vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `precision highp float; varying vec2 u; uniform sampler2D D; uniform vec2 M; uniform vec4 P[${POLA.length}]; uniform vec2 Q[${POLA.length}]; uniform vec3 S;${SZUM}
+    fragmentShader: `precision highp float; varying vec2 u; uniform sampler2D D, Z; uniform vec2 M; uniform vec4 P[${POLA.length}]; uniform vec2 Q[${POLA.length}]; uniform vec3 S;${SZUM}
     float wys(vec2 q){ return texture2D(D, q).r; }
     void main(){
       vec2 p = (u - 0.5) * M; vec4 d = texture2D(D, u); float h = d.r; vec2 e = vec2(2.6 / M.x, 2.6 / M.y);
@@ -48,6 +63,8 @@ export function wypieczTeren(renderer, dane, { MW, MD, POLA, POND }) {
       k = mix(k, k * vec3(0.82, 0.95, 1.3), smoothstep(M.y * 0.5 - 116.0, M.y * 0.5 - 104.0, p.y) * 0.45); k = mix(k, k * vec3(1.28, 0.9, 0.82), smoothstep(M.y * 0.5 - 116.0, M.y * 0.5 - 104.0, -p.y) * 0.45);
       // cienie w zagłębieniach i drobna rzeźba oświetlona z boku
       k *= clamp(1.0 - wkl * 0.55, 0.72, 1.16); float q1 = fb((p + vec2(0.35, 0.3)) / 1.6), q2 = fb((p - vec2(0.35, 0.3)) / 1.6); k *= 1.0 + (q2 - q1) * 0.9;
+      // cienie drzew i budowli o miękkim brzegu
+      float cz = 0.0; for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) cz += texture2D(Z, u + vec2(float(i), float(j)) * 0.28 / M).r; k *= mix(vec3(0.42, 0.45, 0.52), vec3(1.0), cz / 25.0);
       gl_FragColor = vec4(sqrt(clamp(k, 0.0, 1.0)), 1.0); }` });
   const sc = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; sc.add(q); const st = renderer.getRenderTarget(), xr = renderer.xr.enabled; renderer.xr.enabled = false; renderer.setRenderTarget(rt); renderer.render(sc, new THREE.Camera()); renderer.setRenderTarget(st); renderer.xr.enabled = xr; q.geometry.dispose(); mat.dispose();
   return rt.texture;
@@ -92,11 +109,19 @@ varying vec2 vP; varying vec3 vO; uniform sampler2D D; uniform vec2 M; uniform f
 }
 
 // niebo nad polem bitwy (widok żołnierza): gradient, słońce i chmury zapisane w wierzchołkach kopuły
+// Chmury i gradient są malowane raz do obrazka (rzut całej kopuły na koło), potem każdy piksel nieba to jeden odczyt.
 export function niebo() {
-  const g = new THREE.SphereGeometry(1000, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.56), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 v;${SZUM} void main(){ vec3 d = normalize(v); float y = max(0.0, d.y); vec3 k = mix(vec3(0.56, 0.69, 0.8), vec3(0.13, 0.29, 0.56), pow(y, 0.55)); vec2 q = d.xz / (y + 0.16) * 1.1; float n = ns(q) * 0.5 + ns(q * 2.1 + 3.0) * 0.27 + ns(q * 4.6) * 0.15 + ns(q * 10.0) * 0.08; float c = smoothstep(0.5, 0.74, n) * smoothstep(0.0, 0.14, y); k = mix(k, mix(vec3(0.62, 0.66, 0.72), vec3(0.98, 0.97, 0.94), smoothstep(0.5, 0.85, n)), c * 0.85);
+  const g = new THREE.SphereGeometry(1000, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.56), rt = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter });
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { t: { value: rt.texture } }, vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 v; uniform sampler2D t; void main(){ vec3 d = normalize(v), k = texture2D(t, d.xz / (1.0 + d.y) / 2.6 + 0.5).rgb; k *= k;
       float s = max(0.0, dot(d, normalize(vec3(0.45, 1.0, 0.35)))); k += vec3(1.0, 0.9, 0.7) * (pow(s, 900.0) * 2.0 + pow(s, 24.0) * 0.16); gl_FragColor = vec4(k, 1.0);
       #include <colorspace_fragment>
     }` });
-  const n = new THREE.Mesh(g, m); n.frustumCulled = false; n.renderOrder = -5; return n;
+  const n = new THREE.Mesh(g, m); n.frustumCulled = false; n.renderOrder = -5;
+  n.wypiecz = (renderer) => {
+    const mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: 'varying vec2 u; void main(){ u = position.xy * 1.3; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `varying vec2 u;${SZUM} void main(){ float r = dot(u, u); vec3 d = vec3(2.0 * u.x, 1.0 - r, 2.0 * u.y) / (1.0 + r); float y = max(0.0, d.y); vec3 k = mix(vec3(0.56, 0.69, 0.8), vec3(0.13, 0.29, 0.56), pow(y, 0.55)); vec2 q = d.xz / (y + 0.16) * 1.1; float n = ns(q) * 0.5 + ns(q * 2.1 + 3.0) * 0.27 + ns(q * 4.6) * 0.15 + ns(q * 10.0) * 0.08; float c = smoothstep(0.5, 0.74, n) * smoothstep(0.0, 0.14, y); k = mix(k, mix(vec3(0.62, 0.66, 0.72), vec3(0.98, 0.97, 0.94), smoothstep(0.5, 0.85, n)), c * 0.85); gl_FragColor = vec4(sqrt(k), 1.0); }` });
+    const sc = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; sc.add(q); const st = renderer.getRenderTarget(), xr = renderer.xr.enabled; renderer.xr.enabled = false; renderer.setRenderTarget(rt); renderer.render(sc, new THREE.Camera()); renderer.setRenderTarget(st); renderer.xr.enabled = xr; mat.dispose(); q.geometry.dispose();
+  };
+  return n;
 }

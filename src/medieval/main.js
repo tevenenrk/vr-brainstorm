@@ -12,9 +12,9 @@ import { Army, SIDES, TYPES, ARROW_V, RIDER_EYE } from './army.js';
 import { bakeKnight } from './knight.js';
 import { nowyLod, przyciskModeli, modeleSredniowiecze } from '../modele.js';
 import { rozgrzej } from '../usprawnienia.js';
+import { Plynnosc } from '../plynnosc.js';
 
 const params = new URLSearchParams(location.search);
-const SHADOWS = params.get('shadows') !== '0';
 const SPEEDS = [0.25, 0.5, 1, 2, 3];
 const TYPE_KEYS = ['sword', 'bow', 'spear', 'cav', 'cat'];
 
@@ -118,8 +118,6 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
 renderer.xr.setFoveation(1);
-renderer.shadowMap.enabled = SHADOWS;
-renderer.shadowMap.type = THREE.PCFShadowMap;
 document.getElementById('app').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const SKY = new THREE.Color(0x28303a);
@@ -131,7 +129,6 @@ scene.add(env);
 scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x4a3c28, 1.6));
 const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
 const SUN_DIR = new THREE.Vector3(0.45, 1, 0.35).normalize();
-sun.castShadow = SHADOWS; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004;
 scene.add(sun, sun.target);
 const tableRoot = new THREE.Group();
 scene.add(tableRoot);
@@ -455,7 +452,6 @@ function enterAvatar(kto = null) {
   if (!renderer.xr.isPresenting) { camera.position.set(0, 1.7, 0); camera.rotation.set(0, 0, 0, 'YXZ'); look.yaw = 0; look.pitch = 0; tableRoot.position.x -= head.x; tableRoot.position.z -= head.z; }
   camera.near = 0.05; camera.far = 700; camera.updateProjectionMatrix();
   env.visible = false; scene.background = new THREE.Color(0x9fc0dc); scene.fog = new THREE.Fog(0x9fc0dc, 120, 420);
-  sun.castShadow = false;
   const w = weapons[player.type];
   if (renderer.xr.isPresenting) {
     const right = ctrls.find((o) => o.hand === 'right') || ctrls[0], left = ctrls.find((o) => o.hand === 'left') || ctrls[1];
@@ -475,7 +471,6 @@ function exitAvatar(reason) {
   if (!renderer.xr.isPresenting) { camera.position.copy(saved.cam); controls.target.copy(saved.target); controls.update(); }
   camera.near = 0.01; camera.far = 200; camera.updateProjectionMatrix();
   env.visible = !arMode; scene.background = arMode ? null : SKY; scene.fog = arMode ? null : new THREE.Fog(SKY, 10, 45);
-  sun.castShadow = SHADOWS;
   hurtFx.material.opacity = 0;
   if (reason) msg(reason, '#ff8a7a');
 }
@@ -787,6 +782,8 @@ async function startXR(mode) {
     sound.resume();
     if (state.avatar) exitAvatar(); if (state.wybor) koniecWyboru(false);
     const session = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
+    // 72 klatki na sekundę zamiast 90: na każdą jest o jedną czwartą więcej czasu, a gogle mniej się grzeją
+    if (session.supportedFrameRates?.includes?.(72)) session.updateTargetFrameRate(72).catch(() => {});
     arMode = mode === 'immersive-ar';
     env.visible = !arMode; scene.background = arMode ? null : SKY; scene.fog = arMode ? null : new THREE.Fog(SKY, 10, 45);
     session.addEventListener('end', () => { if (state.avatar) exitAvatar(); if (state.wybor) koniecWyboru(false); arMode = false; env.visible = true; scene.background = SKY; scene.fog = new THREE.Fog(SKY, 10, 45); document.body.classList.remove('in-xr'); hud.mesh.visible = true; resetView(); });
@@ -808,16 +805,9 @@ async function startXR(mode) {
 // ---------- pętla ----------
 const clock = new THREE.Clock();
 const tmpV = new THREE.Vector3();
-function updateSun() {
-  const c = tableRoot.getWorldPosition(tmpV), s = tableRoot.scale.x;
-  sun.position.copy(c).addScaledVector(SUN_DIR, 3 * s); sun.target.position.copy(c); sun.target.updateMatrixWorld();
-  const cam = sun.shadow.camera, r = 1.1 * s;
-  cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = 0.3 * s; cam.far = 6 * s;
-  cam.updateProjectionMatrix(); sun.shadow.normalBias = 0.0015 * s;
-}
 function simStep(dt) { army.update(dt, state.started && !state.paused); effects.update(dt); effects.obloki.update(dt); }
 const _oko = new THREE.Vector3();
-function rysujTeren(dt) { camera.getWorldPosition(_oko).applyMatrix4(_inv.copy(mapGroup.matrixWorld).invert()); field.update(_oko, state.avatar || tableRoot.scale.x > 12, dt); effects.obloki.rysuj(_oko, { niebo: 1, slonce: 1 }); }
+function rysujTeren(dt) { camera.getWorldPosition(_oko).applyMatrix4(_inv.copy(mapGroup.matrixWorld).invert()); { const sk = tableRoot.scale.x, gesto = state.avatar || sk > 4; army.wznies = gesto ? 0.12 : 0.5; field.update(_oko, state.avatar || sk > 12, dt, gesto); } effects.obloki.rysuj(_oko, { niebo: 1, slonce: 1 }); }
 function orderText(sq) {
   const o = sq?.order;
   if (sq?.routed) return 'UCIEKA!';
@@ -925,23 +915,29 @@ renderer.setAnimationLoop(() => {
   // łuk: naciąganie widać po strzale cofanej do twarzy
   if (state.avatar && player?.type === 'bow' && weapons.arrow.visible) weapons.arrow.position.z = drawStart !== null ? Math.min(0.5, (clockT - drawStart) * 0.6) : 0;
   for (const o of ctrls) if (o.source) o.ray.scale.z = menuHit && o === aimCtrl ? menuHit.distance : state.avatar ? (o.hand === 'left' && aimDist ? aimDist : 0.5) : 2;
-  if (!state.avatar) updateSun();
+  sun.position.copy(SUN_DIR).applyQuaternion(tableRoot.quaternion);      // słońce obraca się z makietą, bo cienie drzew są namalowane na ziemi
   field.glowMaterial.color.setHex(table.active ? 0xffe8b0 : 0xffc860);
-  // tablica w dłoni: przerysowanie i wysłanie obrazka do karty kosztuje, więc zwykłe liczby odświeżają się 3 razy na sekundę
+  // tablica w dłoni: przerysowanie i wysłanie obrazka do karty kosztuje, więc zwykłe liczby odświeżają się rzadko (w goglach co 1,5 s)
   const hk = `${state.avatar}${state.wybor?.krok}${flash.until > clockT ? flash.text : ''}${sel.size}${state.paused}${state.speed}${wskazany?.type}${wskazany?.side}`;
-  if (hk !== hudK || clockT - hudT > 0.33) { hudK = hk; hudT = clockT; rysujHud(); }
+  if (hk !== hudK || clockT - hudT > (xr ? 1.5 : 0.33)) { hudK = hk; hudT = clockT; rysujHud(); }
   if (menu.mesh.visible || !menu.last) menu.draw({ started: state.started, paused: state.paused, avatar: state.avatar, speed: state.speed, modele: przyciskModeli(lod) });
   if (!xr && !state.avatar) controls.update();
+  plynnosc.klatka(xr, state.avatar);
   lod.update(renderer, camera);
   if (!ciepla && lod.ciepla && army.knight) rozgrzejPostac();
   renderer.render(scene, camera);
 });
+// Gdy gogle przez dłuższą chwilę nie nadążają, gra sama ujmuje szczegółów, stopień po stopniu — zamiast zostać wolna na stałe.
+const plynnosc = new Plynnosc(renderer, (n) => {
+  lod.budzet = [110000, 75000, 48000, 30000][n]; effects.obloki.gestosc = [1, 0.6, 0.35, 0.2][n]; army.dzielnik = [2, 2, 3, 4][n];
+  field.przyroda.zasieg = [30, 24, 18, 13][n]; field.przyroda.promien = [1, 0.75, 0.5, 0.3][n]; field.przyroda.pT = field.przyroda.pD = null;
+});
 let hudK = '', hudT = -9, ciepla = false;
-// Widok żołnierza nie ma cieni z makiety, a to dla karty graficznej osobne wersje wszystkich materiałów.
-// Uczy się ich zawczasu, zaraz po wczytaniu gry — inaczej wejście w postać zatrzymywało obraz na chwilę.
+// Broń w dłoniach i rzeczy widoczne tylko oczami żołnierza: karta graficzna uczy się ich zawczasu, zaraz po wczytaniu gry —
+// inaczej wejście w postać zatrzymywało obraz na chwilę.
 function rozgrzejPostac() {
   ciepla = true; const L = Object.values(weapons).filter((w) => !w.parent); for (const w of L) scene.add(w);
-  sun.castShadow = false; rozgrzej(renderer, scene, camera); sun.castShadow = SHADOWS && !state.avatar; for (const w of L) scene.remove(w);
+  rozgrzej(renderer, scene, camera); for (const w of L) scene.remove(w);
 }
 // nieruchome rzeczy na makiecie nie muszą co klatkę przeliczać swojego położenia
 field.group.traverse((o) => { if (o !== field.group && !o.userData.rusza) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
@@ -961,4 +957,4 @@ function rysujHud() {
   });
 }
 preset();
-window.__med = { rysujTeren, effects, sound, lod, renderer, tableRoot, mapGroup, simStep, zacznijWybor, koniecWyboru, wybierz, podPromieniem, get wskazany() { return wskazany; }, ctrls, mouse, army, state, camera, controls, menuAction, enterAvatar, exitAvatar, THREE, field, get selected() { return primary(); }, set selected(v) { sel = new Set(v ? [v] : []); }, get sel() { return sel; }, set sel(v) { sel = v; }, groupFormation, issueGroup, pointerDown, pointerUp, aimFacing, meleeContact, mapGroup, scene, updateAvatar, get player() { return player; } };
+window.__med = { plynnosc, rysujTeren, effects, sound, lod, renderer, tableRoot, mapGroup, simStep, zacznijWybor, koniecWyboru, wybierz, podPromieniem, get wskazany() { return wskazany; }, ctrls, mouse, army, state, camera, controls, menuAction, enterAvatar, exitAvatar, THREE, field, get selected() { return primary(); }, set selected(v) { sel = new Set(v ? [v] : []); }, get sel() { return sel; }, set sel(v) { sel = v; }, groupFormation, issueGroup, pointerDown, pointerUp, aimFacing, meleeContact, mapGroup, scene, updateAvatar, get player() { return player; } };

@@ -36,7 +36,8 @@ function brzoza(det, rng) {
   for (const [x, y, z, r] of det ? [[0, 6.4, 0, 1.05], [0.6, 5.3, 0.3, 1.0], [-0.55, 5.0, -0.2, 1.05], [0.15, 4.2, -0.6, 0.85], [0.1, 4.0, 0.7, 0.8], [0, 7.3, 0.1, 0.65]] : [[0, 6.3, 0, 1.2], [0.4, 5, 0.2, 1.25], [-0.3, 4.4, -0.2, 1.05]]) P.push(klab(x, y, z, r, det ? 1 : 0, [0.2, 0.27, 0.065], rng));
   return mergeGeometries(P).scale(K, K, K);
 }
-const krzak = (det, rng) => mergeGeometries([[0, 0.5, 0, 0.75], [0.65, 0.4, 0.2, 0.55], [-0.5, 0.38, 0.35, 0.55]].slice(0, det ? 3 : 2).map(([x, y, z, r]) => klab(x, y, z, r, det ? 1 : 0, [0.105, 0.17, 0.05], rng))).scale(K, K, K);
+const krzakMaly = () => klab(0, 0.42, 0, 0.92, 0, [0.105, 0.17, 0.05], mulberry32(5)).scale(K * 1.15, K, K);
+const krzak = (det, rng) => (!det ? krzakMaly() : mergeGeometries([[0, 0.5, 0, 0.75], [0.65, 0.4, 0.2, 0.55], [-0.5, 0.38, 0.35, 0.55]].map(([x, y, z, r]) => klab(x, y, z, r, 1, [0.105, 0.17, 0.05], rng))).scale(K, K, K));
 function glaz(det, rng) { const g = new THREE.IcosahedronGeometry(0.8, det ? 1 : 0), p = g.attributes.position, m = new Map(); for (let i = 0; i < p.count; i++) { const k = `${p.getX(i).toFixed(2)},${p.getY(i).toFixed(2)},${p.getZ(i).toFixed(2)}`; if (!m.has(k)) m.set(k, 0.72 + rng() * 0.5); const s = m.get(k); p.setXYZ(i, p.getX(i) * s * 1.2, Math.max(-0.35, p.getY(i) * s * 0.75), p.getZ(i) * s); } g.computeVertexNormals(); return maluj(g, (x, y) => (y > 0.32 ? [0.26, 0.28, 0.2] : [0.29, 0.28, 0.26]).map((c) => c * (0.75 + 0.3 * (y + 0.4))), rng).scale(K, K, K); }
 export function zdzbla(n, h, rozrzut, dol, gora, rng, klos) {      // kępka źdźbeł: każde to jeden smukły trójkąt
   const p = [], c = [], N = []; for (let i = 0; i < n; i++) { const a = rng() * 6.283, r = Math.sqrt(rng()) * rozrzut, x = Math.cos(a) * r, z = Math.sin(a) * r, k = rng() * 6.283, w = 0.018 + rng() * 0.016, hh = h * (0.6 + rng() * 0.6), le = (0.12 + rng() * 0.3) * hh, l = rng() * 6.283; p.push(x - Math.cos(k) * w, 0, z - Math.sin(k) * w, x + Math.cos(k) * w, 0, z + Math.sin(k) * w, x + Math.cos(l) * le, hh, z + Math.sin(l) * le); const s = 0.8 + rng() * 0.4; for (const q of [dol, dol, gora]) c.push(q[0] * s, q[1] * s, q[2] * s); for (let q = 0; q < 3; q++) N.push(0, 1, 0);
@@ -56,7 +57,7 @@ function kafLisci() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
 }
 const wyslij = (s) => { if (s.count) for (const a of [s.instanceMatrix, s.instanceColor]) { a.clearUpdateRanges(); a.addUpdateRange(0, s.count * a.itemSize); a.needsUpdate = true; } };
-const ZASIEG = 34, KROK_T = 1.05;      // trawa: promień wokół oka i gęstość (m mapy)
+const ZASIEG = 30, KROK_T = 1.05;      // trawa: promień wokół oka i gęstość (m mapy)
 export class Przyroda {
   constructor(field, o) {
     this.f = field; this.o = o; this.czas = { value: 0 }; this.stan = ''; this.tT = 0; const rng = mulberry32(9), r2 = mulberry32(21), G = field.group;
@@ -73,24 +74,34 @@ export class Przyroda {
     const B = { swierk: [swierk, 1], dab: [dab, 1], brzoza: [brzoza, 1], krzak: [krzak, 1], glaz: [glaz, 0] }, mat = new THREE.MeshLambertMaterial({ vertexColors: true }), matL = wiatr(new THREE.MeshLambertMaterial({ vertexColors: true }), 0.0011, this.czas, kafLisci()), c = new THREE.Color(); this.R = [];
     for (const [k, [bud, lisc]] of Object.entries(B)) {
       const l = L[k], n = l.length, M = new Float32Array(n * 16), C = new Float32Array(n * 3), m = new THREE.Matrix4(), q = new THREE.Quaternion(); l.forEach((t, i) => { m.compose(V(t[0], t[1], t[2]), q.setFromEuler(new THREE.Euler((t[6] - 0.5) * 0.1, t[4], (t[6] * 7 % 1 - 0.5) * 0.1)), V(t[3], t[3] * t[5], t[3])).toArray(M, i * 16); c.setRGB(1, 1, 1).offsetHSL(0, 0, 0); const j = 0.8 + t[6] * 0.42, cie = (t[6] * 13) % 1; c.setRGB(j * (0.92 + cie * 0.22), j, j * (1.04 - cie * 0.16)).toArray(C, i * 3); });
-      const mk = (det, cap) => { const g = bud(det, mulberry32(5)), s = new THREE.InstancedMesh(g, det && lisc ? matL : mat, cap); s.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); s.castShadow = k !== 'krzak'; s.receiveShadow = k !== 'krzak'; s.frustumCulled = false; s.count = 0; s.name = k + det; G.add(s); return s; }; this.R.push({ k, l, n, M, C, lo: mk(0, n), hi: mk(1, Math.min(n, 150)), R: k === 'glaz' || k === 'krzak' ? 38 : 58 });
+      const mk = (det, cap) => { const g = bud(det, mulberry32(5)), s = new THREE.InstancedMesh(g, det && lisc ? matL : mat, cap); s.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); s.frustumCulled = false; s.count = 0; s.name = k + det; G.add(s); return s; }; this.R.push({ k, l, n, M, C, lo: mk(0, n), hi: mk(1, Math.min(n, 150)), R: k === 'glaz' || k === 'krzak' ? 38 : 58 });
     }
     // trawa, zboże, trzciny
-    const mt = wiatr(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.09, this.czas), mk = (g, cap) => { const s = new THREE.InstancedMesh(g, mt, cap); s.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); s.instanceMatrix.setUsage(THREE.DynamicDrawUsage); s.frustumCulled = false; s.receiveShadow = true; s.count = 0; G.add(s); return s; };
+    const mt = wiatr(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.09, this.czas), mk = (g, cap) => { const s = new THREE.InstancedMesh(g, mt, cap); s.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); s.instanceMatrix.setUsage(THREE.DynamicDrawUsage); s.frustumCulled = false; s.count = 0; G.add(s); return s; };
     this.trawa = mk(zdzbla(13, 0.34, 0.4, [0.1, 0.15, 0.035], [0.27, 0.33, 0.1], r2), 3400); this.zboze = mk(zdzbla(9, 0.95, 0.36, [0.3, 0.24, 0.07], [0.62, 0.47, 0.16], r2, [0.66, 0.5, 0.18]), 2000);
     const tr = []; for (let i = 0; i < 1500 && tr.length < 420; i++) { const naP = i % 3 === 0, a = r2() * 6.283, x = naP ? o.POND.x + r2() * 98 : o.POND.x + Math.cos(a) * o.POND.r * (0.75 + r2() * 0.5), z = naP ? o.potokZ(x) + (r2() < 0.5 ? -1 : 1) * (2.2 + r2() * 4) : o.POND.z + Math.sin(a) * o.POND.r * (0.75 + r2() * 0.5), h = pol.heightAt(x, z); if (h > -0.55 && h < 0.45 && pol.n3(x / 9, z / 9) > -0.15) tr.push([x, h, z]); }
     const mTr = wiatr(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0.02, this.czas), t = new THREE.InstancedMesh(zdzbla(10, 1.7, 0.42, [0.11, 0.15, 0.04], [0.32, 0.33, 0.13], r2, [0.2, 0.11, 0.05]), mTr, tr.length); const m = new THREE.Matrix4(), q = new THREE.Quaternion(); tr.forEach(([x, y, z], i) => t.setMatrixAt(i, m.compose(V(x, y - 0.1, z), q.setFromAxisAngle(V(0, 1, 0), i), V(1, 0.7 + (i * 0.37) % 0.7, 1)))); t.computeBoundingSphere(); G.add(t);
-    this.rozdziel(null);
+    this.rozdziel(null); this.stol = new THREE.Mesh(this.sklejona(), mat); this.stol.name = 'przyrodaStol'; G.add(this.stol); this.zasieg = ZASIEG;
   }
+  // Na stół: wszystkie drzewa, krzewy i głazy w jednej nieruchomej siatce (jedno polecenie rysowania, kolory i normalne w bajtach)
+  sklejona() {
+    let ile = 0; const L = this.R.map((r) => { const g = r.lo.geometry, co = r.k === 'krzak' ? 2 : 1; ile += Math.ceil(r.n / co) * g.attributes.position.count; return { r, g, co }; });
+    const P = new Float32Array(ile * 3), N = new Int8Array(ile * 4), C = new Uint8Array(ile * 4), m = new THREE.Matrix4(), v = V(0, 0, 0); let o = 0; const b = (x) => Math.min(255, Math.round(Math.max(0, x) * 255));
+    for (const { r, g, co } of L) { const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color; for (let i = 0; i < r.n; i += co) { m.fromArray(r.M, i * 16); for (let k = 0; k < p.count; k++, o++) { v.fromBufferAttribute(p, k).applyMatrix4(m).toArray(P, o * 3); v.fromBufferAttribute(n, k).transformDirection(m); N[o * 4] = v.x * 127; N[o * 4 + 1] = v.y * 127; N[o * 4 + 2] = v.z * 127; C[o * 4] = b(c.getX(k) * r.C[i * 3]); C[o * 4 + 1] = b(c.getY(k) * r.C[i * 3 + 1]); C[o * 4 + 2] = b(c.getZ(k) * r.C[i * 3 + 2]); C[o * 4 + 3] = 255; } } }
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); q.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); return q;
+  }
+  // pojedyncze drzewa były potrzebne do namalowania cieni; na stole zastępuje je sklejona siatka
+  gotowaMapa() { this.pokaz(true); }
+  pokaz(stol) { this.stol.visible = stol; for (const r of this.R) { r.lo.visible = !stol && r.lo.count > 0; r.hi.visible = !stol && r.hi.count > 0; } this.trawa.visible = !stol; this.zboze.visible = !stol; }
   // które drzewa rysować dokładnie, które prosto
   rozdziel(oko, tylko = -1) {
-    for (const r of tylko < 0 ? this.R : [this.R[tylko]]) { let a = 0, b = 0; const R2 = r.R * r.R; for (let i = 0; i < r.n; i++) { const o = i * 16, dx = oko ? r.M[o + 12] - oko.x : 1e9, dz = oko ? r.M[o + 14] - oko.z : 0, hi = dx * dx + dz * dz < R2 && b < r.hi.instanceMatrix.count, s = hi ? r.hi : r.lo, n = hi ? b++ : a++, T = s.instanceMatrix.array, C = s.instanceColor.array; for (let k = 0; k < 16; k++) T[n * 16 + k] = r.M[o + k]; for (let k = 0; k < 3; k++) C[n * 3 + k] = r.C[i * 3 + k]; }
-      r.lo.count = a; r.hi.count = b; wyslij(r.lo); wyslij(r.hi); }
+    for (const r of tylko < 0 ? this.R : [this.R[tylko]]) { let a = 0, b = 0; const R2 = (r.R * (this.promien ?? 1)) ** 2; for (let i = 0; i < r.n; i++) { const o = i * 16, dx = oko ? r.M[o + 12] - oko.x : 1e9, dz = oko ? r.M[o + 14] - oko.z : 0, hi = dx * dx + dz * dz < R2 && b < r.hi.instanceMatrix.count, s = hi ? r.hi : r.lo, n = hi ? b++ : a++, T = s.instanceMatrix.array, C = s.instanceColor.array; for (let k = 0; k < 16; k++) T[n * 16 + k] = r.M[o + k]; for (let k = 0; k < 3; k++) C[n * 3 + k] = r.C[i * 3 + k]; }
+      r.lo.count = a; r.hi.count = b; r.lo.visible = a > 0; r.hi.visible = b > 0; wyslij(r.lo); wyslij(r.hi); }
   }
   // trawa dookoła oka powstaje po kawałku przez kilkanaście klatek (całość naraz przycinała obraz co parę kroków);
   // do karty graficznej trafia dopiero gotowa, więc nic nie miga. Zwraca true, gdy skończone.
   siejTrawe(st, wiersze) {
-    const oko = st.oko, f = this.f, o = this.o, T = this.trawa, Z = this.zboze, A = T.instanceMatrix.array, B = Z.instanceMatrix.array, CA = T.instanceColor.array, CB = Z.instanceColor.array; let n = st.n, z2 = st.z2; const k = KROK_T, i0 = Math.floor((oko.x - ZASIEG) / k), i1 = Math.ceil((oko.x + ZASIEG) / k), j0 = Math.floor((oko.z - ZASIEG) / k), j1 = Math.ceil((oko.z + ZASIEG) / k);
+    const oko = st.oko, ZASIEG = st.z, f = this.f, o = this.o, T = this.trawa, Z = this.zboze, A = T.instanceMatrix.array, B = Z.instanceMatrix.array, CA = T.instanceColor.array, CB = Z.instanceColor.array; let n = st.n, z2 = st.z2; const k = KROK_T, i0 = Math.floor((oko.x - ZASIEG) / k), i1 = Math.ceil((oko.x + ZASIEG) / k), j0 = Math.floor((oko.z - ZASIEG) / k), j1 = Math.ceil((oko.z + ZASIEG) / k);
     const od = j0 + st.w, doJ = Math.min(j1, od + wiersze - 1);
     for (let j = od; j <= doJ; j++) for (let i = i0; i <= i1; i++) {
       let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); const r1 = ((h ^ (h >>> 16)) >>> 0) / 4294967296; h = Math.imul(h ^ 0x5bd1e995, 1540483477); const r2 = ((h ^ (h >>> 15)) >>> 0) / 4294967296, r3 = (r1 * 57.31) % 1, x = (i + r1) * k, z = (j + r2) * k, d = Math.hypot(x - oko.x, z - oko.z); if (d > ZASIEG || !f.inside(x, z)) continue; const zan = Math.min(1, (ZASIEG - d) / 9); if (r3 > 0.35 + zan * 0.65) continue;
@@ -102,11 +113,11 @@ export class Przyroda {
     T.count = n; Z.count = z2; wyslij(T); wyslij(Z); return true;
   }
   update(oko, blisko, dt, czas) {
-    this.czas.value = czas; if (!blisko) { if (this.stan !== 'stol') { this.stan = 'stol'; this.rozdziel(null); this.trawa.count = this.zboze.count = 0; } return; }
-    if (this.stan !== 'bok') { this.stan = 'bok'; this.pT = null; this.pD = null; this.sieje = null; this.dzieli = -1; }
+    this.czas.value = czas; if (!blisko) { if (this.stan !== 'stol') { this.stan = 'stol'; this.trawa.count = this.zboze.count = 0; this.pokaz(true); } return; }
+    if (this.stan !== 'bok') { this.stan = 'bok'; this.pokaz(false); this.pT = null; this.pD = null; this.sieje = null; this.dzieli = -1; }
     if (this.sieje) { if (this.siejTrawe(this.sieje, 5)) this.sieje = null; }
     else if (this.dzieli >= 0) { this.rozdziel(this.pD, this.dzieli); if (++this.dzieli >= this.R.length) this.dzieli = -1; }
-    else if (!this.pT || Math.hypot(oko.x - this.pT.x, oko.z - this.pT.z) > 3.2) { this.pT = oko.clone(); this.sieje = { oko: this.pT, w: 0, n: 0, z2: 0 }; }
+    else if (!this.pT || Math.hypot(oko.x - this.pT.x, oko.z - this.pT.z) > 3.2) { this.pT = oko.clone(); this.sieje = { oko: this.pT, w: 0, n: 0, z2: 0, z: this.zasieg }; }
     else if (!this.pD || Math.hypot(oko.x - this.pD.x, oko.z - this.pD.z) > 9) { this.pD = oko.clone(); this.dzieli = 0; }
   }
 }
@@ -133,10 +144,10 @@ export function budowle(f, { ZAGRODY, WIEZA, MLYN, POLA, roadX }) {
   for (const [cx, cz, a, b, k, t] of POLA) { if (t === 2) continue; const c = Math.cos(k), s = Math.sin(k), W = (u, v) => [Math.max(-236, Math.min(236, cx + u * c + v * s)), Math.max(-316, Math.min(316, cz - u * s + v * c))], w = cx > 0 ? -1 : 1; plot(...W(w * (a + 3), -b), ...W(w * (a + 3), b)); }
   plot(94, 128, 96, 156); plot(96, 156, 122, 160); plot(-196, -94, -160, -100); plot(-160, -100, -158, -76);
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), G = new THREE.Group(), kaw = new Map(); let troj = 0;
-  // w kawałkach po 120 m: to, co za plecami, nie jest rysowane
-  for (const g of P) { const p = g.attributes.position, k = Math.floor(p.getX(0) / 120) * 100 + Math.floor(p.getZ(0) / 120); if (!kaw.has(k)) kaw.set(k, []); kaw.get(k).push(g); troj += p.count / 3; }
-  for (const L of kaw.values()) { const m = new THREE.Mesh(mergeGeometries(L), mat); m.castShadow = m.receiveShadow = true; G.add(m); }
+  // w dwóch połówkach mapy: tam, gdzie nikt nie patrzy, nic się nie rysuje
+  for (const g of P) { const p = g.attributes.position, k = p.getX(0) < 0 ? 0 : 1; if (!kaw.has(k)) kaw.set(k, []); kaw.get(k).push(g); troj += p.count / 3; }
+  for (const L of kaw.values()) { G.add(new THREE.Mesh(mergeGeometries(L), mat)); }
   const S = []; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, D = (q, k) => S.push(maluj(q, () => k, rng).rotateZ(a).scale(K, K, K)); D(box(0.16, 5, 0.12, 0, 0, 0), DR); D(box(0.85, 3.7, 0.03, 0.5, 1.15, 0), [0.5, 0.46, 0.38]); for (let k = 0; k < 8; k++) D(box(0.95, 0.05, 0.07, 0.5, 1.15 + k * 0.52, 0), DR); }
-  const sm = new THREE.Mesh(mergeGeometries(S), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), os = new THREE.Group(); sm.castShadow = true; sm.userData.rusza = true; os.add(sm); os.position.set(mx + Math.sin(mo) * 2.05 * K, my + 5.4 * K, mz + Math.cos(mo) * 2.05 * K); os.rotation.y = mo; G.add(os);
+  const sm = new THREE.Mesh(mergeGeometries(S), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), os = new THREE.Group(); sm.userData.rusza = true; os.add(sm); os.position.set(mx + Math.sin(mo) * 2.05 * K, my + 5.4 * K, mz + Math.cos(mo) * 2.05 * K); os.rotation.y = mo; G.add(os);
   return { grupa: G, trojkaty: troj, update(dt) { sm.rotation.z -= dt * 0.55; } };
 }

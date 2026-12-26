@@ -98,7 +98,7 @@ export class DisasterMenu extends CanvasPanel {
     y += 80;
     if (z) {
       y += 14; c.fillStyle = '#ffd08a'; c.font = 'bold 27px system-ui, sans-serif'; c.fillText('Siła: powódź, wstrząsy, tsunami, bomba', 34, y + 20, 652); y += 38; MOCE.forEach(([n, v], i) => btn(34 + i * 222, y, 208, 62, n, 'moc:' + v, z.moc === v ? '#1f6a48' : '#33403a')); y += 84;
-      btn(34, y, 652, 66, z.wieczny ? 'Nieśmiertelność: TAK' : 'Nieśmiertelność: NIE', 'cz:wieczny', z.wieczny ? '#1f6a48' : '#33403a'); y += 82; btn(34, y, 652, 66, 'Wstecz', 'close'); y += 106;
+      btn(34, y, 652, 66, z.wieczny ? 'Nieśmiertelność: TAK' : 'Nieśmiertelność: NIE', 'cz:wieczny', z.wieczny ? '#1f6a48' : '#33403a'); y += 82; btn(34, y, 316, 66, '☰ Menu główne', 'menu', '#5a2a4a'); btn(370, y, 316, 66, 'Wstecz', 'close'); y += 106;
       c.font = '24px system-ui, sans-serif'; c.fillStyle = '#9fb0a4'; ['Najpierw siła, potem katastrofa — nic się jeszcze nie zacznie.', 'Potem wskażesz, gdzie uderzy i gdzie chcesz stać.', 'Uruchomisz ją dopiero, stojąc tam jako człowiek.'].forEach((l, i) => c.fillText(l, 34, y + i * 34, 652)); this.tex.needsUpdate = true; return;
     }
     btn(34, y, 652, 70, '🧍 Zostań mieszkańcem', 'czlowiek', '#1f6a48'); y += 84;

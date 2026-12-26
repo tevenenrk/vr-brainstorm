@@ -1440,6 +1440,7 @@ function updateMenuHover() {
   for (const h of hands) h.ray.visible = menu.mesh.visible && h === r;
   if (!menu.mesh.visible || !r) { menu.hover = -1; return; }
   const rc = new THREE.Raycaster(r.c.getWorldPosition(V()), V().set(0, 0, -1).applyQuaternion(r.c.getWorldQuaternion(new THREE.Quaternion())));
+  menu.mesh.updateWorldMatrix(true, false);
   const hit = rc.intersectObject(menu.mesh, false)[0];
   menu.hover = hit ? menu.hit(hit.uv.x * menu.canvas.width, (1 - hit.uv.y) * menu.canvas.height) : -1;
 }

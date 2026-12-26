@@ -71,7 +71,7 @@ function odrodzGracza(p = miejsce(P)) { P.zyje = true; P.hp = 100; P.granaty = 2
 function sklad() { boty.czysc(); fx.czysc(); boty.tr = U.tr; const pokaz = gra.faza === 'pokaz'; for (let d = 0; d < 2; d++) for (let i = 0; i < U.ile + (d || pokaz ? 1 : 0); i++) boty.nowy(d, IMIONA[d][i], i); const zaj = [0, 0]; for (const b of boty.L) { const L = S.swiat.B.start[b.dr], p = L[(zaj[b.dr]++ + (b.dr || pokaz ? 0 : 1)) % L.length]; boty.odrodz(b, [p[0] + rnd(-0.4, 0.4), p[1], p[2] + rnd(-0.4, 0.4)], doSrodka(p)); } znakiPrzygotuj(); }
 function start() { if (!S.swiat) return; gra.faza = 'start'; gra.t = 3; gra.wynik = [0, 0]; gra.czas = CZAS; gra.feed = []; gra.tab = false; P.zab = P.smierci = P.seria = 0; sklad(); odrodzGracza(S.swiat.B.start[0][0]); boty.aktywne = false; cialo.widoczne = true; S.pokazDom(false); S.pauza = false; S.menu.mesh.visible = false; S.komunikat('3', '#ffffff', 1, true); S.audio.wczytajGlosy(); }
 function koniec() { gra.faza = 'koniec'; gra.t = 0; boty.aktywne = false; gra.tab = true; const w = gra.wynik; S.komunikat(w[0] > w[1] ? 'ZWYCIĘSTWO' : w[0] < w[1] ? 'PORAŻKA' : 'REMIS', w[0] > w[1] ? '#ffd860' : w[0] < w[1] ? '#ff8060' : '#e0e0e0', 6, true); S.audio.ui('whistle', 0.5); }
-async function ustawMape(id) { U.mapa = id; zapisz(); odswiez(); const f = gra.faza; gra.faza = 'wczyt'; pLad.style.display = 'block'; try { const s = await S.mapa(id); if (!s) return; fx.teren = S.teren; mapkaTlo(); gra.faza = 'pokaz'; P.zyje = false; cialo.widoczne = false; sklad(); boty.aktywne = true; } catch (e) { console.error(e); gra.faza = f; } pLad.style.display = 'none'; }
+async function ustawMape(id) { U.mapa = id; zapisz(); odswiez(); const f = gra.faza; gra.faza = 'wczyt'; pLad.style.display = 'block'; try { const s = await S.mapa(id); if (!s) return; fx.teren = S.teren; mapkaTlo(); gra.faza = 'pokaz'; P.zyje = false; cialo.widoczne = false; sklad(); boty.aktywne = true; } catch (e) { console.error(e); gra.faza = f; if (!S.swiat) S.bladMapy(); } pLad.style.display = 'none'; }
 S.graTrwa = () => gra.faza === 'gra' || gra.faza === 'start'; S.bezMyszy = () => gra.faza === 'pokaz' || gra.faza === 'wczyt' || gra.faza === 'koniec'; S.mozeRuszac = () => P.zyje && gra.faza !== 'start' && gra.faza !== 'koniec'; S.czernCel = () => (!P.zyje && gra.faza === 'gra' ? (P.odr < 0.35 ? 1 : S.xr ? 0.8 : 0.45) : 0);
 const pLad = document.getElementById('laduje');
 
@@ -158,7 +158,7 @@ function znakiRysuj() { for (const { s, b } of znaki) { s.visible = b.zyje && P.
 // ---------- pętla ----------
 const krz = document.getElementById('cross'), lun = document.getElementById('scope');
 function klatka(dt) {
-  if (!S.swiat) { S.renderer.render(S.scena, kam); return; } const wal = !S.pauza; gra.t += gra.faza === 'start' ? -dt : dt;
+  if (!S.swiat) { S.rysujCzekanie(); return; } const wal = !S.pauza; gra.t += gra.faza === 'start' ? -dt : dt;
   if (gra.faza === 'pokaz' && !S.renderer.xr.isPresenting) { const a = gra.t * 0.05 + 0.6; P.oko.set(Math.cos(a) * 19, 9.5 + Math.sin(gra.t * 0.11) * 2, Math.sin(a) * 17); P.p.set(P.oko.x, 0, P.oko.z); S.rig.position.set(0, 0, 0); S.rig.rotation.y = 0; kam.position.copy(P.oko); kam.lookAt(0, 1.5, 0); kam.getWorldDirection(P.patrz); if (kam.fov !== 62) { kam.fov = 62; kam.updateProjectionMatrix(); } S.rig.updateMatrixWorld(true); } else S.ruch(dt);
   if (gra.faza === 'start') { const n = Math.ceil(gra.t); if (n !== gra.n && n > 0) { gra.n = n; S.komunikat(String(n), '#ffffff', 1, true); S.audio.ui('click', 0.7, 0.8); } if (gra.t <= 0) { gra.faza = 'gra'; gra.t = 0; gra.n = 0; boty.aktywne = true; S.komunikat('Do boju!', '#ffd860', 1.4, true); S.audio.ui('whistle', 0.35, 1.2); } }
   if (wal) {
@@ -175,4 +175,4 @@ function klatka(dt) {
   boty.rysuj(dt); znakiRysuj(); ekran(); mapka(dt); fx.obloki.rysuj(P.oko, S.dym()); celowniki(); S.audio.loop('wind', 'wind', null, 0.12); S.rysuj(dt);
 }
 const _rz = rzut; S.on.klawisz = ((f) => (k) => { if (k === 'KeyG' && P.granaty > 0) granatA = 1; f(k); })(S.on.klawisz); void _rz;
-odswiez(); S.uruchom(klatka); ustawMape(U.mapa); window.__gra = { S, P, U, gra, boty, fx, cialo, zbr, start, klatka, ustawMape, strzel, przeladuj, uderz, rzut, wybierz, zranGracza, trafBota, koniec, odrodzGracza, cialoG, celuj: (v) => { celuje = v; }, get bron() { return B(); }, get ads() { return ads; }, OKO, wrap };
+S.wczytuje = () => !S.swiat || gra.faza === 'wczyt'; odswiez(); S.uruchom(klatka); ustawMape(U.mapa); window.__gra = { S, P, U, gra, boty, fx, cialo, zbr, start, klatka, ustawMape, strzel, przeladuj, uderz, rzut, wybierz, zranGracza, trafBota, koniec, odrodzGracza, cialoG, celuj: (v) => { celuje = v; }, get bron() { return B(); }, get ads() { return ads; }, OKO, wrap };

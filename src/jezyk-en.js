@@ -1858,4 +1858,10 @@ window.JEZYK_EN = {
   "Gotowe, zapisz": "Done, save",
   "Pokój wczytany. Kliknij „Twój pokój”: na miejscu nałoży się na prawdziwe ściany, gdzie indziej stanie wokół Ciebie.": "Room loaded. Click “Your room”: at home it lines up with the real walls, elsewhere it is placed around you.",
   "— zamiast obrazu z kamer widzisz wierny model swojego pokoju. Zasłania on prawdziwe rzeczy i ludzi, więc zrób miejsce i nie chodź, jeśli model nie pokrywa się ze ścianami.": "— instead of the camera view you see a faithful model of your room. It hides real objects and people, so clear some space and do not walk if the model is not lined up with the walls.",
+  "Wracam do menu głównego…": "Returning to the main menu…",
+  "To potrwa kilka sekund": "This takes a few seconds",
+  "Gdyby gogle wyszły z VR, menu czeka w oknie przeglądarki": "If the headset leaves VR, the menu is waiting in the browser window",
+  "Jeszcze chwilę…": "Just a moment…",
+  "Nie udało się wczytać. Wracam do menu…": "Loading failed. Returning to the menu…",
+  "dotknij albo wskaż i naciśnij spust": "touch, or point and pull the trigger",
 };

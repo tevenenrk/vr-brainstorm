@@ -1,6 +1,6 @@
 # Stół Artyleryjski VR + Makieta Katastrof (Meta Quest 3 / 3S)
 
-Strona startowa (`index.html`) to **menu główne** ze wszystkimi 13 trybami — na stronie i w VR:
+Strona startowa (`index.html`) to **menu główne** ze wszystkimi 16 trybami — na stronie i w VR:
 - **Artyleria** (`artyleria.html`): bronisz wioski przed piechotą i czołgami.
 - **Makieta katastrof** (`disasters.html`): kwadratowy miniaturowy świat, na którym wywołujesz katastrofy.
 - **Stół pinów** (`pins.html`): matryca wysuwanych pinów (shape display), z której rzeźbisz powierzchnie i która manipuluje przedmiotami.
@@ -16,6 +16,7 @@ Strona startowa (`index.html`) to **menu główne** ze wszystkimi 13 trybami —
 - **Plastelina** (`clay.html`): bryła plasteliny na obrotowym talerzu, którą formujesz dłońmi (śledzenie dłoni) albo kontrolerami — wgniatasz, wyciągasz, wygładzasz, dokładasz i malujesz.
 - **Postać** (`character.html`): manekin ze stawami w naturalnej wielkości — stoi, chodzi i odtwarza wczytane pliki ruchu (BVH, JSON, CSV). Można na niego nałożyć jedną z 9 postaci z takielunkiem (ASSETY_VR) albo własny plik GLB, a postać wykonuje te same ruchy oraz ruchy z paczki (taniec, siadanie, gesty…). Umie też walczyć: ciosy, kopnięcia, uniki, akrobacje, upadki liczone fizyką i sparing dwóch postaci.
 
+Przed powrotem do menu w każdym trybie pojawia się napis „Wracam do menu głównego…” (`src/powrot.js`), więc wiadomo, że to wczytywanie, a nie zacięcie.
 Tryb zmieniasz zawsze przez menu główne: „☰ Menu główne” na stronie albo w menu VR trybu. Każdy tryb to osobna strona, więc przy
 wyjściu przeglądarka zwalnia całą jego pamięć (`src/powrot.js` dodatkowo od razu oddaje pamięć karty graficznej i dźwięku).
 W goglach, które to potrafią, następna strona otwiera się od razu w VR; w pozostałych trzeba kliknąć „Wejdź w VR”.
@@ -384,6 +385,11 @@ po wcieleniu. Broń i tarcza (w barwach strony) trzymają się dłoni.
 **Teren:** łąki z kwiatami, zaorane i zbożowe pola, skarpy, droga z koleinami, chaty, wiatrak, ruina wieży, płoty, świerki,
 dęby, brzozy, krzaki i głazy. Ziemia jest malowana raz przy starcie, a trawa, zboże i dokładne drzewa pojawiają się tylko
 wokół Ciebie w widoku żołnierza. Za krawędzią mapy widać wtedy dalsze wzgórza i niebo z chmurami. Wojsko obchodzi budynki.
+
+**Płynność:** cienie terenu, drzew i chat są policzone raz przy starcie i wtopione w obraz ziemi, a wojsko ma lekkie, miękkie
+plamy cienia. Na stole cała makieta to jedna siatka terenu i jedna siatka drzew; dokładne wersje włączają się dopiero z bliska.
+Tryb prosi gogle o 72 klatki na sekundę i sam mierzy płynność: gdy klatki się spóźniają, po kolei zmniejsza liczbę szczegółów,
+dymu i trawy, a po dłuższym spokoju je przywraca (`src/plynnosc.js`).
 
 **Umieranie:** sposób upadku zależy od ciosu: na plecy, na twarz, na bok, na kolana i na twarz albo powolne osunięcie się.
 Broń wypada z ręki, jeździec spada z konia, a koń wali się na ziemię albo ucieka sam.
@@ -873,6 +879,7 @@ cel na środku ekranu, `F` — flary, `X` — lądowanie/wysiadanie, `B` — try
 
 ## Tryb: Plastelina
 Strona `clay.html`. Na stole stoi obrotowy talerz z kulą plasteliny (ok. 15 cm). Najlepiej działa ze **śledzeniem dłoni**: odłóż kontrolery.
+- **Menu**: dotknij przycisku palcem lub końcówką kontrolera albo wskaż go z daleka i naciśnij spust (dłonią: szczypnięcie).
 - **Dotyk**: każdy staw palców i wnętrze dłoni wgniatają plastelinę. Wypchnięty materiał tworzy wałek wokół wgniecenia, więc masa się nie gubi.
 - **Szczypta** (kciuk + wskazujący) chwyta kawałek, który możesz wyciągnąć. Między miejscem chwytu a palcami rozciąga się szyjka. Im dalej ciągniesz, tym jest cieńsza, a w końcu pęka (z wibracją i kikutem przy bryle). Mały, osobny kawałek (np. jedna z kulek) podnosisz w całości. **Pięść** chwyta większą grudkę albo całą małą bryłę. Szczypta przy krawędzi talerza obraca talerz.
 - **Narzędzia** (menu obok stołu, przyciski wciskasz palcem): Formuj, Wygładź, Dokładaj (wybranym kolorem), Maluj; 10 kolorów, rozmiar narzędzia, Cofnij (12 kroków), nowe bryły: kula, wałek, kostka, placek, kolorowe kulki; „Przysuń do mnie” ustawia talerz przed Tobą (także na siedząco i w Mixed Reality).
@@ -957,7 +964,7 @@ Kostucha po angielsku mówi „It is time” (`assets/reaper/its_time.mp3`, synt
 
 ## Parametry URL
 - `?seed=42`: inny losowy teren (las, kolory, ukształtowanie).
-- `?shadows=0`: wyłącza cienie, jeśli brakuje płynności.
+- `?shadows=0`: wyłącza cienie, jeśli brakuje płynności (artyleria, bitwa, flak, bomba, katastrofy, piny).
 
 ## Struktura
 - `src/menu/tryby.js` (lista trybów — nowy tryb dopisuje się tutaj), `src/menu/main.js` (strona menu), `src/menu/sala.js` (menu w VR), `src/powrot.js` (powrót do menu i zwalnianie pamięci; wczytuje go każda strona), `assets/menu/` (obrazki).

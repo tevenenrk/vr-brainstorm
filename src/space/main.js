@@ -201,7 +201,7 @@ const wrist = new Wrist(), banner = new Banner(), menu = new Menu(), cmd = new C
 camera.add(footHud.mesh); footHud.mesh.position.set(0, -0.3, -0.85); footHud.mesh.rotation.x = -0.35;
 camera.add(banner.mesh); banner.mesh.position.set(0, 0.24, -1.4);
 camera.add(cmd.mesh); cmd.mesh.position.set(0, -0.04, -0.6);
-scene.add(menu.mesh);
+rig.add(menu.mesh); // leci razem z graczem — w przestrzeni sceny statek odlatywałby od menu
 document.getElementById('hud').appendChild(wrist.canvas);
 
 // ---------- pistolet laserowy ----------
@@ -801,8 +801,7 @@ function restart(silent) { setObserver(); battle.reset(battle.nCruisers); state.
 function toggleMenu() {
   menu.mesh.visible = !menu.mesh.visible;
   if (menu.mesh.visible) {
-    const h = camW(), f = V().set(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(Q()));
-    menu.mesh.position.copy(h).addScaledVector(f, 0.85); menu.mesh.quaternion.copy(camera.getWorldQuaternion(Q()));
+    menu.mesh.position.copy(camera.position).addScaledVector(V().set(0, 0, -1).applyQuaternion(camera.quaternion), 0.85); menu.mesh.quaternion.copy(camera.quaternion);
   }
 }
 // X: flary / lądowanie i wysiadanie / wsiadanie
@@ -1209,6 +1208,7 @@ function updateMenuHover() {
   for (const h of hands) h.ray.visible = (menu.mesh.visible && h === r) || (state.mode === 'foot' && h === r && !!foot.c && foot.c.side !== state.side && troops.player && inCommand(troops.player.pos.z));
   if (!menu.mesh.visible || !r) { menu.hover = -1; return; }
   const rc = new THREE.Raycaster(r.c.getWorldPosition(V()), V().set(0, 0, -1).applyQuaternion(r.c.getWorldQuaternion(Q())));
+  menu.mesh.updateWorldMatrix(true, false); // statek przesunął się w tej klatce — bez tego promień mierzyłby w miejsce z poprzedniej
   const hit = rc.intersectObject(menu.mesh, false)[0];
   menu.hover = hit ? menu.hit(hit.uv.x * menu.canvas.width, (1 - hit.uv.y) * menu.canvas.height) : -1;
 }

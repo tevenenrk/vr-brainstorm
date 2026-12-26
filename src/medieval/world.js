@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../terrain.js';
-import { wypieczTeren, materialTerenu, materialWody, niebo } from './grunt.js';
+import { wypieczTeren, wypieczCienie, materialTerenu, materialWody, niebo } from './grunt.js';
+import { Cienie } from './cienie.js';
 import { Przyroda, budowle } from './przyroda.js';
 
 // Pole bitwy 480 × 640 m (skala 1:400 -> 1,2 × 1,6 m na stole)
@@ -23,6 +24,7 @@ function noise(seed) {
 const fbm = (n, x, y, o) => { let a = 1, f = 1, s = 0, t = 0; for (let k = 0; k < o; k++) { s += a * n(x * f, y * f); t += a; a *= 0.5; f *= 2.1; } return s / t; };
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const POND = { x: 140, z: -60, r: 38 };
+export const SLONCE = new THREE.Vector2(0.45, 0.35);      // o ile metrów w poziomie przesuwa się cień na metr wysokości (słońce stoi po stronie +x, +z)
 const roadX = (z) => -60 + 45 * Math.sin(z / 110);
 
 // potok: ze stawu na wschód, za krawędź mapy
@@ -45,6 +47,7 @@ export class Field {
     this.group = new THREE.Group();
     this.build();
     this.przyroda = new Przyroda(this, { roadX, wPolu, potokZ, POND, POLA });
+    this.cienie = new Cienie(this.tDane, MW, MD, SLONCE); this.group.add(this.cienie.siatka);
     this.budowle = budowle(this, { ZAGRODY, WIEZA, MLYN, POLA, roadX }); this.group.add(this.budowle.grupa);
   }
 
@@ -109,13 +112,21 @@ export class Field {
     const NX = this.NX, NZ = this.NZ, H = this.h;
     // normalne liczone z całej siatki, a sama siatka pocięta na kawałki (poza widokiem nie są rysowane)
     const nor = (i, j) => { const l = H[j * NX + Math.max(0, i - 1)], r = H[j * NX + Math.min(NX - 1, i + 1)], u = H[Math.max(0, j - 1) * NX + i], d = H[Math.min(NZ - 1, j + 1) * NX + i], x = l - r, y = 2 * DX, z = u - d, q = 1 / Math.hypot(x, y, z); return [x * q, y * q, z * q]; };
-    this.grunt = materialTerenu(); this.kawalki = []; const KX = 3, KZ = 4, sx = RX / KX, sz = RZ / KZ;
+    // Na stole: cała ziemia jednym poleceniem, co drugi punkt siatki (4 razy mniej trójkątów; rzeźbę i cienie niesie malowany obrazek).
+    // Widok żołnierza i mocne powiększenie: kawałki, blisko pełna siatka, dalej ta sama uproszczona. Fartuch na brzegach kawałków zakrywa szpary.
+    this.grunt = materialTerenu(); this.kawalki = []; const KX = 3, KZ = 4, sx = RX / KX, sz = RZ / KZ, FARTUCH = 2.5;
+    const nx2 = RX / 2 + 1, nz2 = RZ / 2 + 1, siatka = (nx, nz, krok, i0, j0, fart) => {
+      const bok = fart ? 2 * (nx + nz) : 0, n = nx * nz + bok, pos = new Float32Array(n * 3), no = new Float32Array(n * 3), uv = new Float32Array(n * 2); let o = 0;
+      const pkt = (i, j, nizej) => { const I = i0 + i * krok, J = j0 + j * krok; pos.set([-MW / 2 + I * DX, H[J * NX + I] - nizej, -MD / 2 + J * DX], o * 3); no.set(nor(I, J), o * 3); uv[o * 2] = I / RX; uv[o * 2 + 1] = J / RZ; return o++; };
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) pkt(i, j, 0);
+      const brzeg = []; if (fart) { const L = (m, f) => { const l = []; for (let q = 0; q < m; q++) { const [i, j] = f(q); l.push([j * nx + i, pkt(i, j, FARTUCH)]); } brzeg.push(l); }; L(nx, (q) => [q, nz - 1]); L(nx, (q) => [nx - 1 - q, 0]); L(nz, (q) => [nx - 1, nz - 1 - q]); L(nz, (q) => [0, q]); }
+      const spis = (skok) => { const q = []; for (let j = 0; j + skok < nz; j += skok) for (let i = 0; i + skok < nx; i += skok) { const p = j * nx + i, r = p + skok, s = p + skok * nx, t = s + skok; q.push(p, s, r, r, s, t); } for (const l of brzeg) for (let k = 0; k + skok < l.length; k += skok) { const [p, p2] = l[k], [r, r2] = l[k + skok]; q.push(p, p2, r, r, p2, r2); } return new THREE.BufferAttribute(new Uint16Array(q), 1); };
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(no, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return { g, spis };
+    };
+    { const { g, spis } = siatka(nx2, nz2, 2, 0, 0, false); g.setIndex(spis(1)); this.ziemia = new THREE.Mesh(g, this.grunt); this.group.add(this.ziemia); }
     for (let kz = 0; kz < KZ; kz++) for (let kx = 0; kx < KX; kx++) {
-      const n = (sx + 1) * (sz + 1), pos = new Float32Array(n * 3), no = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx = new Uint16Array(sx * sz * 6); let o = 0, q = 0;
-      for (let j = 0; j <= sz; j++) for (let i = 0; i <= sx; i++, o++) { const I = kx * sx + i, J = kz * sz + j; pos.set([-MW / 2 + I * DX, H[J * NX + I], -MD / 2 + J * DX], o * 3); no.set(nor(I, J), o * 3); uv[o * 2] = I / RX; uv[o * 2 + 1] = J / RZ; }
-      for (let j = 0; j < sz; j++) for (let i = 0; i < sx; i++) { const a = j * (sx + 1) + i, b = a + 1, c = a + sx + 1, d = c + 1; idx.set([a, c, b, b, c, d], q); q += 6; }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(no, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx, 1));
-      const m = new THREE.Mesh(g, this.grunt); m.receiveShadow = true; this.group.add(m); this.kawalki.push(m);
+      const { g, spis } = siatka(sx + 1, sz + 1, 1, kx * sx, kz * sz, true), gd = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) gd.setAttribute(k, g.attributes[k]); g.setIndex(spis(1)); gd.setIndex(spis(2));
+      const m = new THREE.Mesh(g, this.grunt); m.visible = false; this.group.add(m); this.kawalki.push({ m, g, gd, x: -MW / 2 + (kx + 0.5) * sx * DX, z: -MD / 2 + (kz + 0.5) * sz * DX, a: sx * DX / 2, b: sz * DX / 2 });
     }
     // mapa pomocnicza dla karty graficznej: wysokość, las, pole, odległość od drogi
     const D = new Uint16Array(NX * NZ * 4), hf = THREE.DataUtils.toHalfFloat;
@@ -157,8 +168,16 @@ export class Field {
     const G = new THREE.Group(), m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.frustumCulled = false; G.add(m); this.kopula = niebo(); this.kopula.userData.rusza = true; G.add(this.kopula); return G;
   }
   // malowanie ziemi na karcie graficznej (raz, przy starcie) — bez obciążania procesora gogli
-  wypiecz(renderer) { this.grunt.map = wypieczTeren(renderer, this.tDane, { MW, MD, POLA, POND }); this.grunt.needsUpdate = true; }
+  wypiecz(renderer) {
+    const cienie = wypieczCienie(renderer, this.tDane, { MW, MD, slonce: SLONCE, siatki: [...this.przyroda.R.filter((r) => r.k !== 'krzak').map((r) => r.lo), ...this.budowle.grupa.children.filter((m) => m.isMesh)] });
+    this.grunt.map = wypieczTeren(renderer, this.tDane, { MW, MD, POLA, POND }, cienie); cienie.dispose(); this.grunt.needsUpdate = true; this.kopula.wypiecz(renderer); this.przyroda.gotowaMapa();
+  }
   // co klatkę; oko: położenie kamery na mapie, blisko: widok 1:1 (trawa pod nogami, dokładne drzewa)
-  update(oko, blisko, dt) { this.czas = (this.czas || 0) + dt; this.woda.uniforms.t.value = this.czas; this.okolica.visible = blisko; if (blisko) this.kopula.position.copy(oko); this.przyroda.update(oko, blisko, dt, this.czas); this.budowle.update(dt); }
+  // gesto: makieta mocno powiększona — ziemia w kawałkach, dokładna w pobliżu oka
+  update(oko, blisko, dt, gesto = blisko) {
+    this.ziemia.visible = !gesto;
+    for (const k of this.kawalki) { k.m.visible = gesto; if (!gesto) continue; const dx = Math.max(0, Math.abs(oko.x - k.x) - k.a), dz = Math.max(0, Math.abs(oko.z - k.z) - k.b), g = dx * dx + dz * dz < (k.m.geometry === k.g ? 4900 : 3600) ? k.g : k.gd; if (k.m.geometry !== g) k.m.geometry = g; }
+    this.czas = (this.czas || 0) + dt; this.woda.uniforms.t.value = this.czas; this.okolica.visible = blisko; if (blisko) this.kopula.position.copy(oko); this.przyroda.update(oko, blisko, dt, this.czas); this.budowle.update(dt);
+  }
   odepchnij(s) { const P = this.przeszkody; for (let i = 0; i < P.length; i++) { const x = P[i][0], z = P[i][1], r = P[i][2]; const dx = s.x - x, dz = s.z - z; if (Math.abs(dx) > r || Math.abs(dz) > r) continue; const d = Math.hypot(dx, dz) || 1; if (d < r) { s.x = x + (dx / d) * r; s.z = z + (dz / d) * r; } } }
 }

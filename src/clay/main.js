@@ -66,7 +66,7 @@ const audio = (() => {
   };
 })();
 
-// ---------- menu (dotykane palcem / końcówką kontrolera; na komputerze klikane) ----------
+// ---------- menu (dotykane palcem / końcówką kontrolera albo wskazane promieniem i spustem / szczypnięciem; na komputerze klikane) ----------
 const TOOLS = [['push', 'Formuj'], ['smooth', 'Wygładź'], ['add', 'Dokładaj'], ['paint', 'Maluj']];
 const SHAPES = [['ball', 'Kula'], ['sausage', 'Wałek'], ['cube', 'Kostka'], ['slab', 'Placek'], ['balls', 'Kulki']];
 class Menu extends CanvasPanel {
@@ -76,7 +76,7 @@ class Menu extends CanvasPanel {
     const c = this.ctx; this.background('rgba(240,200,140,0.8)'); this.buttons = [];
     const btn = (x, y, w, h, label, act, on, fill) => { const i = this.buttons.length; this.buttons.push({ x, y, w, h, act }); c.fillStyle = fill || (this.hover === i ? '#f0dcb8' : on ? '#d8a050' : '#3a3228'); this.roundRect(x, y, w, h, 14); c.fill(); if (fill && on) { c.lineWidth = 6; c.strokeStyle = '#fff'; c.stroke(); } if (label) { c.fillStyle = on || this.hover === i ? '#1a1208' : '#f4ead8'; c.font = 'bold 28px system-ui'; c.textAlign = 'center'; c.fillText(label, x + w / 2, y + h / 2 + 10, w - 10); c.textAlign = 'left'; } };
     c.fillStyle = '#f4ead8'; c.font = 'bold 38px system-ui'; c.fillText('PLASTELINA', 30, 58);
-    c.font = '24px system-ui'; c.fillStyle = '#d8c8a8'; c.fillText(cur.msgT > 0 ? cur.msg : 'dotknij przycisku palcem', 300, 56);
+    c.font = '24px system-ui'; c.fillStyle = '#d8c8a8'; c.fillText(cur.msgT > 0 ? cur.msg : 'dotknij albo wskaż i naciśnij spust', 300, 56, 430);
     TOOLS.forEach(([t, l], i) => btn(30 + i * 177, 84, 167, 64, l, 'tool:' + t, cur.tool === t));
     PALETTE.forEach((col, i) => btn(30 + i * 70, 166, 62, 62, '', 'color:' + i, cur.color === i, '#' + col.toString(16).padStart(6, '0')));
     btn(30, 246, 160, 64, 'Mniejsze', 'size:-'); c.fillStyle = '#f4ead8'; c.font = 'bold 28px system-ui'; c.textAlign = 'center'; c.fillText(`narzędzie ×${cur.size.toFixed(1)}`, 290, 288); c.textAlign = 'left';
@@ -142,9 +142,10 @@ const hands = [0, 1].map((i) => {
   h.ball = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshStandardMaterial({ color: 0xf0e0c8, roughness: 0.5, transparent: true, opacity: 0.85 }));
   h.ball.position.set(0, -0.01, -0.08); tool.add(h.ball); h.tool = tool;
   tool.traverse((o) => { o.frustumCulled = false; });
+  h.linia = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(), V(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0.7 })); h.linia.visible = false; h.linia.frustumCulled = false; h.ctrl.add(h.linia);
   h.ctrl.addEventListener('connected', (e) => { h.source = e.data; h.side = e.data.handedness; });
   h.ctrl.addEventListener('disconnected', () => { h.source = null; endGrab(h); });
-  h.ctrl.addEventListener('selectstart', () => { audio.resume(); h.trigger = true; });
+  h.ctrl.addEventListener('selectstart', () => { audio.resume(); const b = celMenu(h); if (b) { action(menu.buttons[b.b].act); pulse(h, 0.5, 30); return; } h.trigger = true; });
   h.ctrl.addEventListener('selectend', () => { h.trigger = false; });
   h.ctrl.addEventListener('squeezestart', () => { audio.resume(); h.squeeze = true; });
   h.ctrl.addEventListener('squeezeend', () => { h.squeeze = false; });
@@ -271,11 +272,19 @@ function renderHands() {
   jointMesh.count = nj; boneMesh.count = nb; jointMesh.instanceMatrix.needsUpdate = true; boneMesh.instanceMatrix.needsUpdate = true;
 }
 // dotyk menu palcem / końcówką
-const pokeArm = new Map();
+const pokeArm = new Map(), _rc = new THREE.Raycaster();
+// wskazywanie z odległości: przycisk trafiony promieniem dłoni, o ile dłoń nie jest akurat przy plastelinie ani przy samym menu
+function celMenu(h) {
+  if (!h.source || h.grab || h.tip.distanceTo(turn.getWorldPosition(_s)) < 0.24) return null;
+  _rc.ray.origin.setFromMatrixPosition(h.ctrl.matrixWorld); _rc.ray.direction.set(0, 0, -1).transformDirection(h.ctrl.matrixWorld);
+  const t = _rc.intersectObject(menu.mesh, false)[0]; if (!t || t.distance > 3) return null; const p = menu.mesh.worldToLocal(_s.copy(h.tip)); if (Math.abs(p.z) < 0.05 && Math.abs(p.x) < 0.25 && Math.abs(p.y) < 0.25) return null;
+  const b = menu.hit(t.uv.x * menu.canvas.width, (1 - t.uv.y) * menu.canvas.height); return b < 0 ? null : { b, d: t.distance };
+}
 function pokeMenu() {
   let hov = -1;
   for (const h of hands) {
-    if (!h.source) continue;
+    h.linia.visible = false; if (!h.source) continue;
+    const cel = celMenu(h); if (cel) { hov = cel.b; h.linia.visible = true; h.linia.scale.z = cel.d; }
     const p = menu.mesh.worldToLocal(h.tip.clone()), W = menu.mesh.geometry.parameters.width, Hh = menu.mesh.geometry.parameters.height;
     if (Math.abs(p.x) > W / 2 || Math.abs(p.y) > Hh / 2 || p.z > 0.05 || p.z < -0.04) { pokeArm.set(h, true); continue; }
     const px = (p.x / W + 0.5) * menu.canvas.width, py = (0.5 - p.y / Hh) * menu.canvas.height, b = menu.hit(px, py);

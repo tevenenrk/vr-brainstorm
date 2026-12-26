@@ -129,6 +129,16 @@ export class Silnik {
     for (const p of this.P_) { p.mesh.visible = this.xr && p.wid && p.klucz !== '' && p.klucz !== null; p.canvas.style.display = !this.xr && p.wid ? 'block' : 'none'; } if (this.xr) this._wskaznik(); else for (const h of this.rece) h.l.visible = false;
     this.lod.update(this.renderer, this.kamera); this.renderer.render(this.scena, this.kamera);
   }
+  // mapa się jeszcze wczytuje: w goglach tablica z napisem zamiast czarnego obrazu
+  rysujCzekanie() {
+    if (!this.renderer.xr.isPresenting) { this.scena.visible = false; this.renderer.render(this.scena, this.kamera); this.scena.visible = true; return; }
+    const napis = this.bladWczytania ? 'Nie udało się wczytać. Wracam do menu…' : 'Wczytuję…'; let C = this._czeka;
+    if (!C) { const p = new CanvasPanel(900, 220, 1.1), sc = new THREE.Scene(), kam = new THREE.PerspectiveCamera(70, 1, 0.05, 50); sc.background = new THREE.Color(0x0b0f14); p.mesh.visible = false; sc.add(p.mesh); C = this._czeka = { p, sc, kam, n: 0, napis: '' }; }
+    if (C.napis !== napis) { C.napis = napis; const c = C.p.ctx; C.p.background('rgba(255,220,150,.6)'); c.fillStyle = '#ffd27a'; c.font = 'bold 54px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(napis, 450, 110, 840); C.p.tex.needsUpdate = true; }
+    if (++C.n > 2 && !C.p.mesh.visible) { const v = C.kam.getWorldPosition(new THREE.Vector3()), f = new THREE.Vector3(0, 0, -1).applyQuaternion(C.kam.getWorldQuaternion(new THREE.Quaternion())).setY(0).normalize(); C.p.mesh.position.copy(v).addScaledVector(f, 1.5); C.p.mesh.lookAt(v); C.p.mesh.visible = true; }
+    this.renderer.render(C.sc, C.kam);
+  }
+  bladMapy() { this.bladWczytania = true; if (this.renderer.xr.isPresenting) setTimeout(() => window.doMenu?.(), 3000); }
   // ---------- strona ----------
   uruchom(klatka) {
     const zeg = new THREE.Clock(); this.renderer.setAnimationLoop(() => { const dt = Math.min(0.05, zeg.getDelta()); klatka(dt); });
@@ -137,7 +147,8 @@ export class Silnik {
       try {
         this.audio.resume(); const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor'] }); s.addEventListener('end', () => { document.body.classList.remove('in-xr'); this.menu.mesh.visible = false; this.pauza = false; this.wzrok.yaw = this.P.yaw; this.rig.rotation.y = 0; this.podniesienie = 0; this.on.koniecVR?.(); });
         await this.renderer.xr.setSession(s); document.body.classList.add('in-xr'); this.pokazDom(false);
-        setTimeout(() => { const y = this.kamera.position.y; this.podniesienie = y < 1.4 && y > 0.2 ? OKO - y : 0; this.postaw(this.P.p.clone(), this.wzrok.yaw); this.on.wVR?.(); }, 900);
+        // wejście w VR w trakcie wczytywania (np. prosto z menu głównego): ustawienie gracza i menu czekają, aż mapa będzie gotowa
+        const gotow = () => { if (!this.renderer.xr.isPresenting) return; if (this.wczytuje?.()) { setTimeout(gotow, 120); return; } const y = this.kamera.position.y; this.podniesienie = y < 1.4 && y > 0.2 ? OKO - y : 0; this.postaw(this.P.p.clone(), this.wzrok.yaw); this.on.wVR?.(); }; setTimeout(gotow, 900);
       } catch (e) { console.error(e); alert('Nie udało się uruchomić VR: ' + e.message); }
     };
     if (!navigator.xr) { u.textContent = window.isSecureContext ? 'Ta przeglądarka nie obsługuje WebXR — gra na komputerze.' : 'WebXR wymaga HTTPS.'; b.disabled = true; return; }

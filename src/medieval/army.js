@@ -114,24 +114,25 @@ export class Army {
     for (const t of Object.keys(TYPES)) {
       const body = new THREE.InstancedMesh(bodyGeo(t), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 600);
       const weap = new THREE.InstancedMesh(weaponGeo(t), new THREE.MeshLambertMaterial({ vertexColors: true }), 600);
-      for (const m of [body, weap]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color()); m.castShadow = true; m.frustumCulled = false; m.count = 0; parent.add(m); }
+      for (const m of [body, weap]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color()); m.frustumCulled = false; m.count = 0; parent.add(m); }
       this.meshes[t] = { body, weap };
     }
     this.arrowMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.02, 0.8, 4).rotateX(Math.PI / 2).scale(K, K, K), new THREE.MeshBasicMaterial({ color: 0x3a2a1a }), 1500);
     this.arrowMesh.frustumCulled = false; this.arrowMesh.count = 0;
     parent.add(this.arrowMesh);
     this.stoneMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.33 * K, 0), new THREE.MeshLambertMaterial({ color: 0x8a8378, flatShading: true }), 200);
-    this.stoneMesh.frustumCulled = false; this.stoneMesh.count = 0; this.stoneMesh.castShadow = true;
+    this.stoneMesh.frustumCulled = false; this.stoneMesh.count = 0;
     parent.add(this.stoneMesh);
     // siatka 8 m: stała liczba komórek i te same tablice co klatkę (bez śmieci w pamięci)
     this.gw = Math.ceil(MW / 8) + 4; this.gh = Math.ceil(MD / 8) + 4; this.grid = Array.from({ length: this.gw * this.gh }, () => []); this.zajete = []; this.krok = 0; this.wersja = 0;
+    this.zrobChoragwie(); this.dzielnik = 2;      // co ile kroków żołnierz „myśli” (między nimi idzie dalej w tę samą stronę)
     this.onPlayerHit = null; this.onDeath = null; this.onImpact = null; this.onLaunch = null;
     this.knight = null; this.lod = 'lo';
     this.time = 0;
     this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._q2 = new THREE.Quaternion(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3(1, 1, 1); this._c = new THREE.Color(); this._up = new THREE.Vector3(0, 1, 0); this._x = new THREE.Vector3(1, 0, 0); this._v = new THREE.Vector3();
   }
 
-  clear() { for (const s of this.squads) this.parent.remove(s.banner); this.squads = []; this.soldiers = []; this.arrows = []; this.time = 0; }
+  clear() { this.squads = []; this.soldiers = []; this.arrows = []; this.time = 0; }
 
   // ---------- oddziały ----------
   addSquad(side, type, x, z) {
@@ -149,30 +150,20 @@ export class Army {
       s.x = p[0]; s.z = p[1];
       sq.soldiers.push(s); this.soldiers.push(s);
     }
-    sq.banner = this.makeBanner(sq);
-    this.parent.add(sq.banner);
     this.squads.push(sq);
     return sq;
   }
 
-  obrazChoragwi(sq) {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
-    const c = cv.getContext('2d');
-    c.fillStyle = SIDES[sq.side].css; c.fillRect(0, 0, 64, 64);
-    c.fillStyle = '#fff'; c.font = 'bold 44px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(window.Jezyk?.jezyk === 'en' ? { sword: 'S', spear: 'P', bow: 'A', cav: 'C', cat: 'T' }[sq.type] : TYPES[sq.type].letter, 32, 48);
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false });
-  }
-
-  makeBanner(sq) {
-    const g = new THREE.Group();
-    // kształty wspólne, obrazek jeden na stronę i rodzaj wojska — nowa bitwa nie dokłada niczego do pamięci
-    const W = (this._chor ??= { pg: new THREE.CylinderGeometry(0.06 * K, 0.06 * K, 4.2 * K, 5).translate(0, 2.1 * K, 0), pm: new THREE.MeshLambertMaterial({ color: 0x4a3a28 }), fg: new THREE.PlaneGeometry(1.4 * K, 1.1 * K).translate(0.7 * K, 3.6 * K, 0), m: {} });
-    const mat = (W.m[sq.side + sq.type] ??= this.obrazChoragwi(sq)), pole = new THREE.Mesh(W.pg, W.pm), flag = new THREE.Mesh(W.fg, mat);
-    g.add(pole, flag);
-    g.userData.flag = flag; g.userData.squad = sq;
-    flag.userData.squad = sq; pole.userData.squad = sq;
-    return g;
+  // chorągwie: wszystkie drzewca jednym poleceniem, wszystkie płótna drugim; znaki są w jednym obrazku (5 rodzajów wojska × 2 strony)
+  zrobChoragwie() {
+    const T = Object.keys(TYPES), cv = document.createElement('canvas'); cv.width = 64 * T.length; cv.height = 128; const c = cv.getContext('2d'), en = window.Jezyk?.jezyk === 'en'; c.textAlign = 'center';
+    SIDES.forEach((S, k) => T.forEach((t, i) => { c.fillStyle = S.css; c.fillRect(i * 64, k * 64, 64, 64); c.fillStyle = '#fff'; c.font = 'bold 44px system-ui, sans-serif'; c.fillText(en ? { sword: 'S', spear: 'P', bow: 'A', cav: 'C', cat: 'T' }[t] : TYPES[t].letter, i * 64 + 32, k * 64 + 48); }));
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; const ILE = 64, mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false });
+    mat.onBeforeCompile = (sh) => { sh.vertexShader = 'attribute vec2 znak;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = (vMapUv + znak) * vec2(${(1 / T.length).toFixed(4)}, 0.5);`); };
+    const fg = new THREE.PlaneGeometry(1.4 * K, 1.1 * K).translate(0.7 * K, 3.6 * K, 0), zn = new THREE.InstancedBufferAttribute(new Float32Array(ILE * 2), 2); fg.setAttribute('znak', zn);
+    const drzewce = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06 * K, 0.06 * K, 4.2 * K, 5).translate(0, 2.1 * K, 0), new THREE.MeshLambertMaterial({ color: 0x4a3a28 }), ILE), plotno = new THREE.InstancedMesh(fg, mat, ILE);
+    for (const m of [drzewce, plotno]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; this.parent.add(m); }
+    this.chor = { drzewce, plotno, zn, T, ILE };
   }
 
   slotPos(sq, s) {
@@ -337,7 +328,8 @@ export class Army {
           const d = t ? Math.hypot(t.x - s.x, t.z - s.z) : Infinity;
           if (!t) s.cd = 0.5;
           else if (d < T.range) {
-            if (this.shootArrow(s, t)) { s.cd = rnd(...T.reload); s.anim = 1; }
+            if (this.szukaTor <= 0) s.cd = 0.01;      // najwyżej jedno szukanie toru na krok: salwa rozkłada się na kilka klatek zamiast zatrzymać obraz
+            else if (this.szukaTor--, this.shootArrow(s, t)) { s.cd = rnd(...T.reload); s.anim = 1; }
             else { s.cd = 0.6; if (!s.dodge) { s.dodge = (Math.random() < 0.5 ? -1 : 1) * rnd(1.2, 2.6) * K; s.dodgeT = rnd(3, 6); } }
           }
         }
@@ -366,8 +358,7 @@ export class Army {
       if (!s.target) s.yaw += wrap(Math.atan2(dx, dz) - s.yaw) * Math.min(1, dt * (T.siege ? 1.5 : 6));
     } else if (!s.target) s.yaw += wrap((s.aimYaw ?? sq.facing) - s.yaw) * Math.min(1, dt * (T.siege ? 1 : 3));
     // rozpychanie
-    // (co drugi krok dla połowy wojska; między nimi działa ostatnio policzone odepchnięcie)
-    if (((this.krok + s.nr) & 1) === 0 || s.px === undefined) {
+    {
       let px = 0, pz = 0; const rs = PROMIEN[s.type], sx = s.x, sz = s.z, R = 2.2 * K, i0 = this.kom(sx - R, MW, this.gw), i1 = this.kom(sx + R, MW, this.gw), j0 = this.kom(sz - R, MD, this.gh), j1 = this.kom(sz + R, MD, this.gh);
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const a = this.grid[j * this.gw + i]; for (let k = 0; k < a.length; k++) {
         const o2 = a[k], ox = sx - o2.x, oz = sz - o2.z, q = ox * ox + oz * oz, r2 = PROMIEN[o2.type], r = r2 > rs ? r2 : rs; if (q >= r * r || q < 1e-8 || o2 === s) continue;
@@ -377,6 +368,10 @@ export class Army {
     }
     vx += s.px; vz += s.pz;
     s.vx = vx; s.vz = vz;
+  }
+  // ruch w każdym kroku, także gdy żołnierz akurat nie „myśli”
+  idzie(s, dt) {
+    const T = TYPES[s.type], vx = s.vx, vz = s.vz;
     if (T.charge) s.momentum = Math.hypot(vx, vz) > T.run * 0.6 ? 1 : Math.max(0, s.momentum - dt * 1.2);
     s.x += vx * dt; s.z += vz * dt;
     s.x = Math.max(-MW / 2 + 1, Math.min(MW / 2 - 1, s.x)); s.z = Math.max(-MD / 2 + 1, Math.min(MD / 2 - 1, s.z));
@@ -596,7 +591,8 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
     if (running) {
       this.time += dt;
       for (const sq of this.squads) this.squadAI(sq, dt, sq.auto || sq.side === 1);
-      for (const s of this.soldiers) { if (s.state === 'alive' && !s.isPlayer) this.soldierAI(s, dt); else if (s.state === 'dead') { s.t += dt; this.umiera(s, dt); } else s.t += dt; }
+      this.szukaTor = 1; const dz = this.dzielnik; let nr = 0;
+      for (const s of this.soldiers) { if (s.state === 'alive' && !s.isPlayer) { s.dtA = (s.dtA || 0) + dt; if ((this.krok + nr++) % dz === 0) { this.soldierAI(s, s.dtA); s.dtA = 0; } this.idzie(s, dt); } else if (s.state === 'dead') { s.t += dt; this.umiera(s, dt); } else s.t += dt; }
       this.updateArrows(dt);
     }
     // znikanie ciał: sprawdzane raz na sekundę, listy budowane tylko gdy jest co usunąć
@@ -611,11 +607,11 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
     const CAP = 1200, mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const mk = (data) => data.frames.map((g) => {
       const m = new THREE.InstancedMesh(g, mat, CAP);
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color()); m.castShadow = true; m.frustumCulled = false; m.count = 0;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, new THREE.Color()); m.frustumCulled = false; m.count = 0;
       this.parent.add(m); return m;
     });
     const shield = new THREE.InstancedMesh(tarcza(K), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), CAP);
-    shield.instanceMatrix.setUsage(THREE.DynamicDrawUsage); shield.setColorAt(0, new THREE.Color()); shield.castShadow = true; shield.frustumCulled = false; shield.count = 0;
+    shield.instanceMatrix.setUsage(THREE.DynamicDrawUsage); shield.setColorAt(0, new THREE.Color()); shield.frustumCulled = false; shield.count = 0;
     this.parent.add(shield);
     this.knight = { sets: { hi: mk(hi), lo: mk(lo) }, hands: hi.hands, shield, buckets: new Array(hi.frames.length).fill(0), ns: 0 };
   }
@@ -709,7 +705,14 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
   // umieranie wojska z paczki: nagrane upadki (assety-vr/lod/*.ruch), płynnie z pozy, w której postać dostała
   drawSmierc(s, i, ns, c) {
     const mo = this.modele, M = this.meshes[s.type], F = this.field, m = s.smierc || (s.smierc = { klip: 'zgon_tyl', dl: 1, dyaw: 0, y: 0, z: [] }), kon = TYPES[s.type].mount, wm = (this._wm ??= new THREE.Matrix4()), h = (this._h ??= new THREE.Matrix4());
-    const u = Math.min(1, s.t / m.dl), po = Math.max(0, s.t - m.dl), a = u * u * (3 - 2 * u), ciemno = 1 - 0.72 * Math.min(1, Math.max(0, s.t - 0.6) / 2.5); c.multiplyScalar(ciemno);
+    const Z = s._zast; if (Z) {      // ciało już się nie rusza: gotowe macierze zamiast liczenia od nowa w każdej klatce
+      if (Z.kon) mo.kon.dodaj(Z.kon.m, 0, Z.kon.r, Z.kon.g, Z.kon.b, Z.kon.k, 1);
+      Z.w.dodaj(Z.m, 0, Z.r, Z.g, Z.b, Z.k, Z.t); M.weap.instanceMatrix.array.set(Z.bron, i * 16); M.weap.setColorAt(i, this._c2 ??= new THREE.Color(1, 1, 1));
+      if (Z.tar && this.knight && ns < 1200) { this.knight.shield.instanceMatrix.array.set(Z.tar, ns * 16); this.knight.shield.setColorAt(ns, SIDES[s.side].color); ns++; }
+      return ns;
+    }
+    let konZ = null;
+    const u = Math.min(1, s.t / m.dl), po = Math.max(0, s.t - m.dl), a = u * u * (3 - 2 * u), ciemno = 1 - 0.72 * Math.min(1, Math.max(0, s.t - 0.6) / 2.5); const { r: kolR, g: kolG, b: kolB } = SIDES[s.side].color; c.multiplyScalar(ciemno);
     let tk = u; if (m.rusza && po > 0 && po < 9) tk = 1 - 0.035 * (0.5 - 0.5 * Math.cos(po * 2.6)) * (1 - po / 9);      // ranny jeszcze się porusza
     this._q.setFromAxisAngle(this._up, s.yaw + m.dyaw * Math.min(1, s.t / 0.45)); this.stok(s.x, s.z, a, this._q);
     this._p.set(s.x, F.heightAt(s.x, s.z) + (kon ? 0 : m.y), s.z); const lk = s.type === 'bow', w = kon ? mo.jezdziec : lk ? mo.luk : s.type === 'spear' ? mo.wlocz : mo.miecz;
@@ -717,7 +720,7 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
       const z = Math.min(1, s.t / 0.5); this._v.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw)).multiplyScalar(m.strona * 1.25 * K * z); this._p.add(this._v); this._p.y += m.y;
       const H = m.h; if (H && !(m.konZyje && !H.dalej)) {
         const q = (this._q5 ??= new THREE.Quaternion()).setFromAxisAngle(this._up, H.yaw), kt = Math.min(1, s.t / m.konDl); if (!m.konZyje) this.stok(H.x, H.z, kt, q); wm.compose(this._v.set(H.x, F.heightAt(H.x, H.z), H.z), q, this._s);
-        const e = m.konZyje ? 1 : ciemno, B = SIDES[s.side].color; if (m.konZyje) mo.kon.dodaj(wm.elements, 0, B.r, B.g, B.b, 'biegnij', H.faza / 0.9 / K / 4.6); else mo.kon.dodaj(wm.elements, 0, B.r * e, B.g * e, B.b * e, m.kon, kt, m.z[0], m.z[1], Math.min(1, s.t / 0.25));
+        const e = m.konZyje ? 1 : ciemno, B = SIDES[s.side].color; if (m.konZyje) mo.kon.dodaj(wm.elements, 0, B.r, B.g, B.b, 'biegnij', H.faza / 0.9 / K / 4.6); else { mo.kon.dodaj(wm.elements, 0, B.r * e, B.g * e, B.b * e, m.kon, kt, m.z[0], m.z[1], Math.min(1, s.t / 0.25)); if (s.t > 3.3) konZ = { m: wm.elements.slice(), r: B.r * e, g: B.g * e, b: B.b * e, k: m.kon }; }
       }
     }
     const mat = this._m.compose(this._p, this._q, this._s); w.dodaj(mat.elements, 0, c.r, c.g, c.b, m.klip, tk, kon ? 'jazda' : m.z[0], m.z[1] || 0, Math.min(1, s.t / (kon ? 0.35 : 0.2)));
@@ -725,10 +728,12 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
     if (s.type === 'spear' || kon) { const g = Math.min(1, s.t / 0.7), k2 = (s.slot[0] * 7.3 + s.slot[1] * 3.1) % 1.2; this._v.set(s.x + Math.cos(s.yaw + k2) * 0.7 * K, 0, s.z - Math.sin(s.yaw + k2) * 0.7 * K); this._v.y = F.heightAt(this._v.x, this._v.z) + 0.05 * K + (1 - g * g) * 1.1 * K; const q = this._q2.setFromAxisAngle(this._up, s.yaw + k2); this.stok(this._v.x, this._v.z, g, q); if (g < 1) q.multiply(this._q3.setFromAxisAngle(this._x, -1.3 * (1 - g))); M.weap.setMatrixAt(i, wm.compose(this._v, q, this._s)); }
     else M.weap.setMatrixAt(i, wm.makeScale(0, 0, 0));
     M.weap.setColorAt(i, this._c2 ??= new THREE.Color(1, 1, 1));
+    let tar = null;
     if (s.type === 'sword' && this.knight && ns < 1200) {
       const g = Math.min(1, s.t / 0.6), k2 = (s.slot[0] * 5.1 + s.slot[1] * 2.3) % 1.5; this._v.set(s.x - Math.cos(s.yaw + k2) * 0.75 * K, 0, s.z + Math.sin(s.yaw + k2) * 0.75 * K); this._v.y = F.heightAt(this._v.x, this._v.z) + 0.06 * K + (1 - g * g) * 1.0 * K;
-      const q = this._q2.setFromAxisAngle(this._up, s.yaw + k2 * 2); this.stok(this._v.x, this._v.z, g, q); q.multiply(this._q3.setFromAxisAngle(this._q4z ??= new THREE.Vector3(0, 0, 1), g * 1.5)); this.knight.shield.setMatrixAt(ns, wm.compose(this._v, q, this._s)); this.knight.shield.setColorAt(ns, SIDES[s.side].color); ns++;
+      const q = this._q2.setFromAxisAngle(this._up, s.yaw + k2 * 2); this.stok(this._v.x, this._v.z, g, q); q.multiply(this._q3.setFromAxisAngle(this._q4z ??= new THREE.Vector3(0, 0, 1), g * 1.5)); this.knight.shield.setMatrixAt(ns, wm.compose(this._v, q, this._s)); tar = wm.elements; this.knight.shield.setColorAt(ns, SIDES[s.side].color); ns++;
     }
+    const H = m.h; if (s.t > 3.3 && s.t > m.dl + (m.rusza ? 9.1 : 0.1) && m.y <= 0 && !(H && H.dalej)) s._zast = { w, m: mat.elements.slice(), r: ciemno * kolR, g: ciemno * kolG, b: ciemno * kolB, k: m.klip, t: tk, bron: M.weap.instanceMatrix.array.slice(i * 16, i * 16 + 16), tar: tar && tar.slice(), kon: konZ };
     return ns;
   }
 
@@ -740,7 +745,14 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
     if (kn) { kn.buckets.fill(0); kn.ns = 0; }
     const mod = this.modeleWl(); let nt = 0;
     if (this.modele) for (const k of ['miecz', 'wlocz', 'luk', 'kon', 'jezdziec']) this.modele[k].zacznij();
+    const Q = F.cienie; Q.zacznij();
     for (const s of this.soldiers) {
+      const ty = TYPES[s.type], sl = Q.sl;
+      if (s.state === 'dead') {
+        const m = s.smierc, a = Math.min(1, s.t / 0.8); Q.plama(s.x, s.z, 0.75 * K, 0.75 * K, 0, 0.42 * a); if (m?.h && (m.h.dalej || !m.konZyje)) Q.plama(m.h.x - sl.x * K, m.h.z - sl.y * K, 0.7 * K, 1.35 * K, m.h.yaw, 0.55);
+      } else if (ty.mount) Q.plama(s.x - sl.x * 1.1 * K, s.z - sl.y * 1.1 * K, 0.75 * K, 1.35 * K, s.yaw, 0.62);
+      else if (ty.siege) Q.plama(s.x - sl.x * 0.7 * K, s.z - sl.y * 0.7 * K, 1.5 * K, 2.6 * K, s.yaw, 0.6);
+      else Q.stoi(s.x, s.z, 1.85 * K, 0.42 * K);
       if (hidePlayer && s.isPlayer) continue;
       const M = this.meshes[s.type], i = counts[s.type]++;
       if (i >= 600) continue;
@@ -785,6 +797,7 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
       if (mod) kn.ns = nt;
       kn.shield.count = kn.ns; kn.shield.visible = kn.ns > 0; wyslij(kn.shield, kn.ns);
     }
+    Q.koniec(this.wznies ?? 0.35);
     let n = 0, ns = 0;
     for (const a of this.arrows) {
       if (a.stone) {
@@ -801,14 +814,13 @@ for (let k = 0; k < 7; k++) this.fx.smoke.spawn({ p: new THREE.Vector3(t.x + rnd
     }
     this.arrowMesh.count = n; this.arrowMesh.visible = n > 0; wyslij(this.arrowMesh, n);
     this.stoneMesh.count = ns; this.stoneMesh.visible = ns > 0; wyslij(this.stoneMesh, ns);
+    const H = this.chor; let nc = 0;
     for (const sq of this.squads) {
-      const alive = this.alive(sq);
-      sq.banner.visible = alive.length > 0;
-      if (!alive.length) continue;
-      const [cx, cz] = this.center(sq);
-      sq.banner.position.set(cx, F.heightAt(cx, cz), cz);
-      sq.banner.rotation.y = sq.facing + Math.PI / 2;
-      sq.banner.userData.flag.scale.setScalar(sel.has(sq) ? 1.5 : 1);
+      if (!this.alive(sq).length || nc >= H.ILE) continue;
+      const [cx, cz] = this.center(sq), k = sel.has(sq) ? 1.5 : 1;
+      this._m.compose(this._p.set(cx, F.heightAt(cx, cz), cz), this._q.setFromAxisAngle(this._up, sq.facing + Math.PI / 2), this._s); H.drzewce.setMatrixAt(nc, this._m);
+      this._m.scale(this._v.set(k, k, k)); H.plotno.setMatrixAt(nc, this._m); H.zn.setXY(nc, H.T.indexOf(sq.type), sq.side ? 0 : 1); nc++;
     }
+    for (const m of [H.drzewce, H.plotno]) { m.count = nc; m.visible = nc > 0; wyslij(m, nc); } H.zn.needsUpdate = true;
   }
 }

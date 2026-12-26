@@ -422,6 +422,7 @@ function updateMenuHover() {
   const o = new THREE.Vector3(), q = new THREE.Quaternion();
   aimCtrl.c.getWorldPosition(o); aimCtrl.c.getWorldQuaternion(q);
   raycaster.set(o, new THREE.Vector3(0, 0, -1).applyQuaternion(q));
+  menu.mesh.updateWorldMatrix(true, false);
   const hit = raycaster.intersectObject(menu.mesh, false)[0];
   if (!hit) { menu.hover = -1; return null; }
   menuHover = true;
