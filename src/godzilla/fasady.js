@@ -8,9 +8,9 @@ import { uszum } from '../reaper/szum.js';
 const T = 256;
 function mulberry32(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
-// kol: atlas Kołobrzegu, 8 × 8 kafli (32 rodzaje): więcej fasad, parterów i dachów (kafle 16–31 opisane niżej)
+// kol: atlas Kołobrzegu, 10 × 8 kafli (40 rodzajów): więcej fasad, parterów i dachów (kafle 16–39 opisane niżej)
 export function atlasFasad(kol = false) {
-  const cv = document.createElement('canvas'); cv.width = T * (kol ? 8 : 4); cv.height = T * 8;
+  const cv = document.createElement('canvas'); cv.width = T * (kol ? 10 : 4); cv.height = T * 8;
   const c = cv.getContext('2d'), R = mulberry32(3);
   let x0 = 0, y0 = 0, dmg = false;
   const F = (kol, x, y, w, h) => { c.fillStyle = kol; c.fillRect(x0 + x, y0 + y, w, h); };
@@ -69,6 +69,7 @@ export function atlasFasad(kol = false) {
 
 // Kołobrzeg. Piętra: 16 apartamenty grafitowe, 17 klinkier, 18 loggie z drewnianymi żaluzjami, 24 kamienica z łukami, 25 mur pruski, 28 blok po ociepleniu, 19 ściana szczytowa.
 // Partery: 8 restauracja z czerwoną markizą, 20 smażalnia, 21 pamiątki, 22 wejście do apartamentów, 23 mieszkalny, 29 wejście do bloku, 30 recepcja, 31 kawiarnia. Dachy: 12 żwir, 26 papa, 27 taras z desek.
+// Katedra: 32 gładki mur, 33–35 wysokie okno (dół, środek, ostrołukowa góra), 36–38 para blend (dół, środek, góra), 39 mur z małymi otworami i gzymsem.
 function dodatkoweKafle({ RYS, F, noise, crack, ubytek, zacieki, okno, cegly, R, c, x, y, dmg }) {
   const psuj = (pod = '#8f8b82') => { if (dmg()) { ubytek(4, pod); crack(6); noise(80, ['#5a5852', '#4a443c'], 6); } };
   const napis = (t, px, kol, X = 128, Y = 47) => { c.save(); c.fillStyle = kol; c.font = `bold ${px}px Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x() + X, y() + Y, 226); c.restore(); };
@@ -100,6 +101,26 @@ function dodatkoweKafle({ RYS, F, noise, crack, ubytek, zacieki, okno, cegly, R,
   RYS[29] = () => { tynk('#d9d5ca', '#cfcbbf', '#e2ded4'); okno(26, 84, 74, 80, { rama: '#ffffff', r: 6 }); okno(150, 66, 72, 184, { rama: '#7a3a2a', r: 8, dz: 2, fir: false }); F('#8b8880', 134, 40, 106, 14); F('rgba(0,0,0,0.3)', 134, 54, 106, 6); F('#a39f94', 0, 214, 128, 42); psuj('#7a766c'); };
   RYS[30] = () => { tynk('#ece8de', '#e4e0d5', '#f4f0e7'); okno(12, 66, 232, 184, { rama: '#f2f0ea', r: 6, dz: 5, fir: false }); F('rgba(255,226,160,0.28)', 14, 70, 228, 60); F('#7a2f3a', 0, 18, T, 36); napis('RECEPCJA', 26, '#ffffff', 128, 37); psuj('#5a5852'); };
   RYS[31] = () => { witryna('#d9c6a6', '#cfbb99', '#e2d1b4', '#5a3a26', true, '#4a2f20', 'KAWIARNIA · LODY', '#f7e6c4', 24); F('rgba(255,214,140,0.25)', 80, 88, 160, 60); psuj('#8f5a44'); };
+  // ---------- katedra: okna i blendy ciągną się przez kilka pięter ----------
+  const mur = () => { cegly(['#9e4f3b', '#944734', '#a65843', '#8b4231', '#aa5f49', '#994b39'], '#97705f', 21.33, 10.67); noise(26, ['#6a3026', '#5c2a22', '#b0705a'], 9); zacieki(4, 0.1); };
+  const rana = () => { if (dmg()) { crack(8, 4); noise(150, ['#3a2018', '#5a3428'], 7); } };
+  const X0 = (v) => x() + v, Y0 = (v) => y() + v;
+  // ostrołuk: środek mx, połowa szerokości w, od dołu d do szczytu g
+  const luk = (mx, w, g, d, kol) => { const s = g + w * 1.65; c.fillStyle = kol; c.beginPath(); c.moveTo(X0(mx - w), Y0(d)); c.lineTo(X0(mx - w), Y0(s)); c.quadraticCurveTo(X0(mx - w), Y0(g + w * 0.62), X0(mx), Y0(g)); c.quadraticCurveTo(X0(mx + w), Y0(g + w * 0.62), X0(mx + w), Y0(s)); c.lineTo(X0(mx + w), Y0(d)); c.fill(); };
+  const okoW = (g, d) => { luk(128, 98, g - 12, d + (d < T ? 8 : 0), '#6b3126'); luk(128, 90, g - 4, d + (d < T ? 4 : 0), '#a9604c'); luk(128, 80, g + 6, d, '#5a2a20'); luk(128, 74, g + 13, d, dmg() ? '#0c0d10' : '#33424f'); };
+  // szybki w ołowiu i kamienne laski
+  const szybki = (a, b) => { if (dmg()) { for (let k = 0; k < 7; k++) F('#3c5264', 60 + R() * 120, a + R() * (b - a - 20), 8 + R() * 18, 8 + R() * 16); } else for (let j = a; j < b; j += 16) for (let i = 56; i < 200; i += 16) if (R() < 0.6) F(['#3b4d5c', '#2c3945', '#465a68', '#4c4a44'][(R() * 4) | 0], i, j, 14, 14); };
+  const laski = (a, b) => { for (const i of [100, 152]) { F('#8a4a3a', i, a, 8, b - a); F('#c08470', i, a, 2, b - a); } for (let j = a + 40; j < b; j += 64) F('#4a5258', 56, j, 144, 3); };
+  RYS[32] = () => { mur(); rana(); };
+  RYS[33] = () => { mur(); okoW(-400, 196); szybki(0, 190); laski(0, 196); F('#b8a896', 34, 192, 188, 8); F('#6b3126', 34, 200, 188, 5); rana(); };
+  RYS[34] = () => { mur(); okoW(-400, T); szybki(0, T); laski(0, T); rana(); };
+  RYS[35] = () => { mur(); okoW(26, T); c.save(); c.beginPath(); c.moveTo(X0(54), Y0(T)); c.lineTo(X0(54), Y0(160)); c.quadraticCurveTo(X0(56), Y0(84), X0(128), Y0(42)); c.quadraticCurveTo(X0(200), Y0(84), X0(202), Y0(160)); c.lineTo(X0(202), Y0(T)); c.clip(); szybki(44, T); laski(150, T);
+    c.strokeStyle = '#a05e4c'; c.lineWidth = 7; for (const i of [78, 130, 178]) { c.beginPath(); c.moveTo(X0(i - 26), Y0(176)); c.quadraticCurveTo(X0(i - 22), Y0(142), X0(i), Y0(130)); c.quadraticCurveTo(X0(i + 22), Y0(142), X0(i + 26), Y0(176)); c.stroke(); } for (const [i, j, q] of [[98, 108, 18], [158, 108, 18], [128, 74, 15]]) { c.beginPath(); c.arc(X0(i), Y0(j), q, 0, 7); c.stroke(); } c.restore(); rana(); };
+  const blenda = (g, d) => { for (const i of [70, 186]) { luk(i, 40, g - 8, d + (d < T ? 5 : 0), '#a9604c'); luk(i, 34, g, d, '#5e2c22'); c.save(); c.beginPath(); c.rect(X0(i - 28), Y0(Math.max(0, g + 34)), 62, d - Math.max(0, g + 34) - (d < T ? 6 : 0)); c.clip(); for (let j = 0; j < T; j += 10.67) for (let q = i - 34 + ((j / 10.67) & 1) * 10; q < i + 36; q += 21.33) F(['#743729', '#6a3226', '#7d3e30'][(R() * 3) | 0], q, j + 1, 20, 9); c.restore(); if (d < T) F('#b8a896', i - 40, d - 3, 80, 7); } };
+  RYS[36] = () => { mur(); blenda(-400, 214); rana(); };
+  RYS[37] = () => { mur(); blenda(-400, T); rana(); };
+  RYS[38] = () => { mur(); blenda(34, T); rana(); };
+  RYS[39] = () => { mur(); F('#6b3126', 0, 20, T, 5); for (let i = 0; i < T; i += 32) { F('#6b3126', i, 25, 16, 20); F('#a9604c', i + 16, 25, 16, 20); } F('#6b3126', 0, 45, T, 5); for (const i of [70, 186]) { luk(i, 21, 92, 204, '#a9604c'); luk(i, 14, 102, 200, '#1c1714'); } rana(); };
 }
 
 // wybór kafla z atlasu, brud w skali budynku i odbicie nieba w szybach (szyby poznajemy po niebieskawym kolorze)
@@ -108,12 +129,12 @@ export function szyby(mat, kol = false, daleko = false) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uszum({}));
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vSw; ${daleko ? 'attribute vec3 aTile; varying vec2 vPl; varying vec3 vKf;' : `attribute vec2 aTile;${kol ? ' attribute float aLos; varying float vLos;' : ''}`}`)
-      .replace('#include <uv_vertex>', daleko ? '#include <uv_vertex>\nvPl = uv; vKf = aTile;' : `#include <uv_vertex>\nvMapUv = vMapUv * vec2(${kol ? '0.125' : '0.25'}, 0.125) + aTile;${kol ? ' vLos = aLos;' : ''}`)
+      .replace('#include <uv_vertex>', daleko ? '#include <uv_vertex>\nvPl = uv; vKf = aTile;' : `#include <uv_vertex>\nvMapUv = vMapUv * vec2(${kol ? '0.1' : '0.25'}, 0.125) + aTile;${kol ? ' vLos = aLos;' : ''}`)
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSw = (modelMatrix * ' + (daleko ? '' : 'instanceMatrix * ') + 'vec4(position, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_pars_fragment>', '#include <clipping_planes_pars_fragment>\nuniform sampler2D szum; varying vec3 vSw; float szk;' + (daleko ? ' varying vec2 vPl; varying vec3 vKf; float vLos;' : kol ? ' varying float vLos;' : ''))
-      .replace('#include <map_fragment>', `${daleko ? `vec2 kfU = fract(vPl) * 0.125 + vKf.xy; { vec2 po = floor(vPl); vLos = vKf.z < 0.0 ? -1.0 : fract(sin(dot(po + vKf.z * 91.7, vec2(12.9898, 78.233))) * 43758.5453); if (vKf.x >= 0.0) diffuseColor *= textureGrad(map, kfU, dFdx(vPl) * 0.125, dFdy(vPl) * 0.125); }` : '#include <map_fragment>'}
+      .replace('#include <map_fragment>', `${daleko ? `vec2 kfU = fract(vPl) * vec2(0.1, 0.125) + vKf.xy; { vec2 po = floor(vPl); vLos = vKf.z < 0.0 ? -1.0 : fract(sin(dot(po + vKf.z * 91.7, vec2(12.9898, 78.233))) * 43758.5453); if (vKf.x >= 0.0) diffuseColor *= textureGrad(map, kfU, dFdx(vPl) * vec2(0.1, 0.125), dFdy(vPl) * vec2(0.1, 0.125)); }` : '#include <map_fragment>'}
         szk = smoothstep(0.03, 0.09, diffuseColor.b - diffuseColor.r) * step(diffuseColor.r, 0.3)${kol ? ' * step(0.0, vLos)' : ''};
-        diffuseColor.rgb *= 0.86 + 0.28 * texture2D(szum, vSw.xy * vec2(0.021, 0.013) + vSw.z * 0.017).r;${kol ? ' { float w = fract(vLos * 7.31 + step(0.5, fract(' + (daleko ? 'kfU' : 'vMapUv') + '.x * 8.0)) * 0.37); diffuseColor.rgb = mix(diffuseColor.rgb, w < 0.3 ? vec3(0.42, 0.40, 0.35) : w < 0.42 ? vec3(0.40, 0.27, 0.12) : diffuseColor.rgb * (0.6 + w), szk * 0.62); }' : ''}`)
+        diffuseColor.rgb *= 0.86 + 0.28 * texture2D(szum, vSw.xy * vec2(0.021, 0.013) + vSw.z * 0.017).r;${kol ? ' { float w = fract(vLos * 7.31 + step(0.5, fract(' + (daleko ? 'kfU' : 'vMapUv') + '.x * 10.0)) * 0.37); diffuseColor.rgb = mix(diffuseColor.rgb, w < 0.3 ? vec3(0.42, 0.40, 0.35) : w < 0.42 ? vec3(0.40, 0.27, 0.12) : diffuseColor.rgb * (0.6 + w), szk * 0.62); }' : ''}`)
       .replace('#include <opaque_fragment>', `{ vec3 vd = normalize(vViewPosition), rf = inverseTransformDirection(reflect(-vd, normal), viewMatrix); float fr = pow(1.0 - clamp(dot(vd, normal), 0.0, 1.0), 3.0);
           vec3 nb = mix(vec3(0.5, 0.56, 0.6), vec3(0.2, 0.36, 0.62), clamp(rf.y * 1.6, 0.0, 1.0)); nb = mix(nb, vec3(0.92), smoothstep(0.42, 0.62, texture2D(szum, rf.xz / (abs(rf.y) + 0.35) * 0.09).r) * 0.55);
           outgoingLight = mix(outgoingLight, nb, szk * (0.2 + 0.62 * fr)); }

@@ -43,7 +43,7 @@ function daleka(c, s) {
     if (b.okr) continue;
     const kl = (id, f, y) => { const p = c.panelOf[id * 5 + f]; if (T.row < 0) return f === 4 ? 1 + (T.top << 1) : BLAT; if (p < 0 || c.pSt[p] === 2) return DZIURA; return 1 + (c.pSt[p] === 1 || c.dmg[id] > c.hp[id] * 0.55 ? 1 : 0) + (kafelD(c, b, id, f) << 1) + (Math.min(3, Math.round(c.dmg[id] / c.hp[id] * 4)) << 7) + (y === 0 && f < 4 ? 1 << 10 : 0); };
     const barwa = (k, t) => { if (k === DZIURA) return [D, -1, 0]; if (k === BLAT) return [[0.42, 0.41, 0.38], -1, 0]; const r = ((k >> 7) & 3) / 4, [a, d] = uv(((k - 1) & 127) >> 1, (k - 1) & 1); return [[(1 - 0.4 * r) * t[0], (1 - 0.42 * r) * t[1], (1 - 0.45 * r) * t[2]], a, d]; };
-    const los = b.fas ? ((b.id * 0.6180339) % 1) * 0.98 : -1, wall = b.tint || BIEL;
+    const los = b.fas && !b.fas.fn ? ((b.id * 0.6180339) % 1) * 0.98 : -1, wall = b.tint || BIEL;
     for (let f = 0; f < 4; f++) {
       const osX = f < 2, warstw = osX ? nx : nz, a = osX ? nz : nx, [dx, dz] = N4[f], NX = dx * ca - dz * sa, NZ = dx * sa + dz * ca; if (G.length < a * ny) G = c._gd = new Int32Array(a * ny * 2);
       for (let w = 0; w < warstw; w++) {
@@ -56,7 +56,7 @@ function daleka(c, s) {
       }
     }
     // dachy: cały dwuspadowy naraz, dopóki jest nienaruszony; w ruinie pole po polu
-    const lx = nx >= nz, n = lx ? nz : nx, dl = lx ? nx : nz, sp = CW * (b.spad || 0.8), cal = b.dach && b.broken === 0 && !b.h, sr = b.szczyt || wall, sz = b.szczyt ? CEGLA : wall, lu = Math.max(0.45, Math.min(1, 0.4 * (sr[0] + sr[1] + sr[2]))), DA = [0.5 * lu, 0.135 * lu, 0.07 * lu];
+    const lx = b.osX, n = lx ? nz : nx, dl = lx ? nx : nz, sp = CW * (b.spad || 0.8), cal = b.dach && b.broken === 0 && !b.h, sr = b.szczyt || wall, sz = b.szczyt ? CEGLA : wall, lu = Math.max(0.45, Math.min(1, 0.4 * (sr[0] + sr[1] + sr[2]))), DA = [0.5 * lu, 0.135 * lu, 0.07 * lu];
     const Q = (l, t, h) => { const r = lx ? W(l, ny, t) : W(t, ny, l); r[1] += h + 0.03; return r; };
     const skos = (l0, l1, t0, t1, h0, h1, dy = 0) => { const g = Math.hypot(t1 - t0, (h1 - h0) / CW), ns = -(h1 - h0) / CW / g, nu = (t1 - t0) / g, ax = lx ? -ns * sa : ns * ca, az = lx ? ns * ca : ns * sa, P = [Q(l0, t0, h0), Q(l1, t0, h0), Q(l1, t1, h1), Q(l0, t1, h1)]; for (const q of P) q[1] += dy; if (lx) P.reverse(); S.czw(...P, ax, nu, az, ...DA, -1, 0, 0); };
     if (cal) {
@@ -84,6 +84,7 @@ const BIEL = [1, 1, 1], NIC = [0, 0, 0];
 // z daleka jeden rodzaj parteru i ściany szczytowej na cały bok — inaczej nie dałoby się połączyć pól
 function kafelD(c, b, id, f) {
   const F = b.fas, T = b.T, y = c.cy[id]; if (!F) return f === 4 ? T.top ?? 3 : y === 0 && T.row0 !== undefined ? T.row0 : Math.max(0, T.row);
+  if (F.fn) return F.fn(c.cx[id], y, c.cz[id], f);
   if (f === 4) return F.tar !== undefined && y < b.ny - 1 ? F.tar : F.t; if (y === 0) return F.d[(f * 2 + b.odc) % F.d.length];
   const dl = b.nx >= b.nz ? f > 1 : f < 2; if (!dl && F.s !== undefined) return F.s; return F.p[((f < 2 ? c.cz[id] : c.cx[id]) + b.odc) % F.p.length];
 }
