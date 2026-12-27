@@ -43,6 +43,8 @@ export class Napastnik extends Zbir {
   zatocz(k, moc = 1) { if (!this.stoi) return; this._fizyka(true); const u = this.upadek, d = _y.copy(k).setY(0).normalize().applyQuaternion(_q.copy(this.grupa.quaternion).invert()).clone(); u.odrzuc(d.clone().multiplyScalar(0.55 * moc)); u.pchnij(this.st.Spine2.p, d.multiplyScalar(26 * moc), 0.35); u.ton = Math.min(u.ton, 0.62); this.ogl = Math.max(this.ogl, 0.55 + 0.3 * moc); this.zeton = false; }
   // miejsce ciała prowadzone z zewnątrz (dłoń gracza, wbite ostrze); p i os w świecie. Położenie dłoni co klatkę wpisuje się do hak.sw, kierunek ostrza do hak.osw
   zaczep(p, o = {}, os = null) { if (!this.czynny || !this.st.Hips) return null; this._fizyka(true); const q = _q.copy(this.grupa.quaternion).invert(), L = p.clone().sub(this.grupa.position).applyQuaternion(q).divideScalar(this.skala), k = this.upadek.zaczep(L, { ...o, os: os ? os.clone().applyQuaternion(q) : null }); if (!k) return null; this.miejsce(k, k.sw); if (os) k.osw.copy(os); if (this.stan === 'lezy') this.stan = 'spada'; return k; }
+  // kierunek rany w świecie: tą drogą broń wychodzi bez szarpania
+  kanal(k, out = V()) { return this.upadek.kanal(k, out).applyQuaternion(this.grupa.quaternion); }
   odczep(k) { this.upadek.odczep(k); this.ogl = Math.max(this.ogl, 0.35); }
   miejsce(k, out = V()) { return this.upadek._naHaku(k, out).multiplyScalar(this.skala).applyQuaternion(this.grupa.quaternion).add(this.grupa.position); }
   _celeHakow() { const g = this.grupa, q = _q.copy(g.quaternion).invert(); for (const k of this.upadek.haki) { k.cel.copy(k.sw).sub(g.position).applyQuaternion(q).divideScalar(this.skala); if (k.os) k.os.copy(k.osw).applyQuaternion(q); } }

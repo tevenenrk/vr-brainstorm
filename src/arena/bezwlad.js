@@ -6,7 +6,8 @@ import { JOINT_NAMES, PARENT } from '../character/rig.js';
 // ciągną ciało z powrotem do postawy, a nogi robią kroki tam, gdzie trzeba podeprzeć lecący tułów. Gdy pęd jest za duży albo mięśnie
 // za słabe, to samo ciało po prostu się przewraca — nie ma tu żadnych nagranych reakcji.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), klam = (x, a, b) => Math.max(a, Math.min(b, x));
-const H = 1 / 120, G = 9.81, OM = 3.36, _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _f = V(), _q = Q(), _q2 = Q(), _w = { x: 0, y: 0, z: 0 };
+const H = 1 / 120, G = 9.81, OM = 3.36, _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _f = V(), _q = Q(), _q2 = Q(), _q3 = Q(), _g = V(), OYY = V(0, 1, 0), _w = { x: 0, y: 0, z: 0 };
+const LUZ = 0.012; // o tyle broń może się ruszać w ranie bez ciągnięcia ciała (m)
 const GLOWA = V(0, 0.09, 0.01), STAW = { bL: 'LeftUpLeg', bR: 'RightUpLeg', br: 'Spine1', rL: 'LeftArm', rR: 'RightArm', szyja: 'Neck', lL: 'LeftForeArm', lR: 'RightForeArm', dL: 'LeftHand', dR: 'RightHand', kL: 'LeftLeg', kR: 'RightLeg', sL: 'LeftFoot', sR: 'RightFoot', pL: 'LeftToeBase', pR: 'RightToeBase' };
 const NR = N.length, bL = I.bL, bR = I.bR, SZ = I.szyja, GL = I.glowa, BR = I.br;
 // mięśnie: [punkt, względem którego punktu, sprężystość, tłumienie]
@@ -42,25 +43,42 @@ export class Bezwlad extends Upadek {
     if (s < 1.2) { let b = -1, bd = 9; for (let i = 0; i < NR; i++) if (!this.brak[i]) { const d = this.x[i].distanceTo(p); w[i] = 0; if (d < bd) { bd = d; b = i; } } if (b < 0) return; w[b] = 1; s = this.m[b]; }
     s = Math.max(s, 5); for (let i = 0; i < NR; i++) if (w[i]) { _a.copy(J).multiplyScalar(w[i] / s).clampLength(0, 9); this.o[i].addScaledVector(_a, -H); this.slab[i] = Math.min(1, this.slab[i] + w[i] * 0.85); } this.cisza = 0; this.spokoj = false; this.tU = Math.min(this.tU, 1.2); this.kl = 0;
   }
-  // Hak: miejsce ciała prowadzone z zewnątrz — dłonią, która je trzyma, albo wbitym ostrzem. Siła jest ograniczona, więc ciało idzie za
-  // dłonią z całym swoim ciężarem, a nie przykleja się do niej. p: punkt (układ postaci), F: siła (N);
-  // ostrze: os — kierunek wchodzenia, Ft — tarcie wzdłuż ostrza (mocniejsze szarpnięcie je wysuwa), g — jak głęboko tkwi (m)
-  zaczep(p, { F = 900, Fg = 900, os = null, Ft = 0, g = 0, gMax = 0.4, r = null } = {}) {
+  // Hak: miejsce ciała prowadzone z zewnątrz — dłonią, która je trzyma, albo tkwiącą w nim bronią. Siła jest ograniczona, więc ciało idzie
+  // za dłonią z całym swoim ciężarem, a nie przykleja się do niej. p: punkt (układ postaci), F: siła w bok (N);
+  // broń w ciele: os — kierunek wchodzenia, g — jak głęboko tkwi (m), Ft — opór przy wyjmowaniu tą samą drogą. Rana to kanał w ciele (kan):
+  // im mocniej broń naciska na jego ścianki (N) albo stoi do niego krzywo (kat), tym większe tarcie (mi), więc pod kątem klinuje się i ciągnie ciało.
+  // prosto: wyjmowana dokładnie tą samą drogą (komputer). cof (0–1): dłoń cofa się mniej więcej tam, skąd przyszła (gogle). tnie: ostrze pociągnięte w bok mocniej niż F przecina ciało i przesuwa się w nim (ciete — długość cięcia); tępa broń (bez tnie) trzyma, aż się ją wyszarpnie
+  zaczep(p, { F = 900, Fg = 900, os = null, Ft = 0, g = 0, gMax = 0.4, mi = 0, tnie = false, r = null } = {}) {
     let w = null, wd = 1e9, wt = 0; for (const O of ODC) { const A = this.x[O[0]], B = this.x[O[1]]; if (this.brak[O[0]] || this.brak[O[1]] || r && !r(O[0], O[1])) continue; _a.subVectors(B, A); const t = klam(_b.subVectors(p, A).dot(_a) / (_a.lengthSq() || 1), 0, 1), d = _b.copy(A).addScaledVector(_a, t).distanceTo(p) - O[2]; if (d < wd) { wd = d; w = O; wt = t; } } if (!w) return null;
-    this.osie(); const k = { a: w[0], b: w[1], t: wt, off: V(), T: V(), cel: V(), F, Fg, os: os ? os.clone() : null, Ft, g, gMax, prz: 0, lp: 0, lv: V(), blad: 0, sc: 1, d: wd, sw: V(), osw: V() }; this._naHaku(k, _c); if (w[3] && !os) k.off.subVectors(p, _c).clampLength(0, w[2]).applyQuaternion(_q.copy(this.qK).invert()); this._naHaku(k, k.T); k.cel.copy(k.T); this.haki.push(k); return k;
+    this.osie(); const k = { a: w[0], b: w[1], t: wt, off: V(), T: V(), cel: V(), F, Fg, os: os ? os.clone() : null, Ft, Ftt: Ft, g, gMax, mi, tnie, tul: !!w[3], pr: w[2], N: 0, kat: 0, kan: V(), ciete: 0, cieK: V(), prz: 0, lp: 0, lv: V(), blad: 0, sc: 1, cof: 0, d: wd, sw: V(), osw: V() }; this._naHaku(k, _c); if (w[3] && !os) k.off.subVectors(p, _c).clampLength(0, w[2]).applyQuaternion(_q.copy(this.qK).invert()); if (os) k.kan.copy(os).applyQuaternion(this._rama(k, _q3).invert()); this._naHaku(k, k.T); k.cel.copy(k.T); this.haki.push(k); return k;
   }
+  // układ części ciała, w której jest rana: tułów albo odcinek kończyny; kanal — kierunek rany w tej chwili
+  _rama(k, out) { if (k.tul) return out.copy(this.qK); return out.setFromUnitVectors(OYY, _g.subVectors(this.x[k.a], this.x[k.b]).normalize()); }
+  kanal(k, out) { return out.copy(k.kan).applyQuaternion(this._rama(k, _q3)); }
+  // jak daleko od środka kończyny albo tułowia przesunęło się ostrze (1 = wyszło bokiem)
+  naBrzegu(k) { this._naHaku(k, _a); _b.subVectors(this.x[k.b], this.x[k.a]); const t = klam(_c.subVectors(_a, this.x[k.a]).dot(_b) / (_b.lengthSq() || 1), 0, 1); return _c.addScaledVector(_b, -t).length() / k.pr; }
   odczep(k) { const i = this.haki.indexOf(k); if (i >= 0) this.haki.splice(i, 1); }
   _naHaku(k, out) { return out.lerpVectors(this.x[k.a], this.x[k.b], k.t).add(_f.copy(k.off).applyQuaternion(this.qK)); }
   _hakuj(k, h2) {
     const wa = (1 - k.t) / this.m[k.a], wb = k.t / this.m[k.b], W = (1 - k.t) * wa + k.t * wb; this._naHaku(k, _a).negate().add(k.T); const mx = k.F * k.sc * h2; _d.set(0, 0, 0);
-    if (k.os) { const par = _a.dot(k.os), n = klam(k.lp + par / W, -k.Ft * k.sc * h2, (k.g >= k.gMax ? k.F : k.Ft) * k.sc * h2), d = n - k.lp; k.lp = n; k.par = par - d * W; _d.copy(k.os).multiplyScalar(d); _a.addScaledVector(k.os, -par); }
+    if (k.os) { const par = _a.dot(k.os), n = klam(k.lp + par / W, -k.Ftt * k.sc * h2, (k.g >= k.gMax ? Math.max(this.nogi ? 1500 : 0, k.F) : Math.max(k.Ftt, 380)) * k.sc * h2), d = n - k.lp; k.lp = n; k.par = par - d * W; _d.copy(k.os).multiplyScalar(d); _a.addScaledVector(k.os, -par); const l = _a.length(); _a.multiplyScalar(l > LUZ ? 1 - LUZ / l : 0); }
     _e.copy(k.lv).addScaledVector(_a, 0.8 / W).clampLength(0, mx); const g = k.Fg * k.sc * h2; if (_e.y > g) _e.y = g; _d.add(_e).sub(k.lv); k.lv.copy(_e); this.x[k.a].addScaledVector(_d, wa); this.x[k.b].addScaledVector(_d, wb);
   }
+  // przed krokiem: tarcie w ranie z tego, jak mocno i jak krzywo broń naciskała na nią przed chwilą
+  _tarcie(k, h) {
+    _a.copy(k.lv).divideScalar(h * h * k.sc); if (!this.nogi) _a.y -= klam(_a.y, 0, 750); k.N += (_a.length() - k.N) * 0.12; // sam ciężar wiszącego ciała nie klinuje broni
+    const c = klam(this.kanal(k, _a).dot(k.os), -1, 1); k.kat = Math.acos(c); if (k.kat > 0.8) { _a.lerp(k.os, Math.min(1, h * 5)).normalize(); k.kan.copy(_a).applyQuaternion(this._rama(k, _q3).invert()); } // przekręcona za mocno poszerza ranę
+    k.Ftt = k.prosto ? 45 : k.tnie ? (k.Ft * (0.4 + 0.6 * Math.min(1, k.g / 0.1)) + k.mi * k.N + 800 * Math.max(0, Math.sin(Math.min(k.kat, 1.57)) - 0.34)) * (1 - 0.8 * k.cof) : k.Ft; if (k.tnie && !this.nogi) k.Ftt = Math.min(k.Ftt, Math.max(480, k.Ft)); // z bezwładnego ciała broń da się wyciągnąć także wtedy, gdy obwisło na niej krzywo
+  }
+  // ostrze ciągnięte w bok mocniej, niż ciało nadąża: tnie i przesuwa się w ciele
+  _tnij(k, h) { this._naHaku(k, _a).negate().add(k.T); _a.addScaledVector(k.os, -_a.dot(k.os)); const l = _a.length(); if (l < LUZ + 0.05) return; const s = Math.min(l - LUZ - 0.05, 7 * h * Math.sqrt(k.sc)); _a.multiplyScalar(s / l); k.cieK.copy(_a).normalize(); k.ciete += s; k.off.add(_a.applyQuaternion(_q3.copy(this.qK).invert())); }
   // obraca układ postaci o kąt a, nie ruszając ciała (postawa, do której dążą mięśnie, obraca się więc względem ciała)
-  obroc(a) { _q.setFromAxisAngle(_a.set(0, 1, 0), -a); for (const L of [this.x, this.o, this.xp]) for (const p of L) p.applyQuaternion(_q); for (const S of ['L', 'R']) { const f = this.stopa[S]; f.p.applyQuaternion(_q); f.a.applyQuaternion(_q); f.b.applyQuaternion(_q); } for (const k in this.bieg) this.bieg[k].applyQuaternion(_q); for (const k of this.haki) { k.T.applyQuaternion(_q); k.cel.applyQuaternion(_q); } this.osie(); }
+  obroc(a) { _q.setFromAxisAngle(_a.set(0, 1, 0), -a); for (const L of [this.x, this.o, this.xp]) for (const p of L) p.applyQuaternion(_q); for (const S of ['L', 'R']) { const f = this.stopa[S]; f.p.applyQuaternion(_q); f.a.applyQuaternion(_q); f.b.applyQuaternion(_q); } for (const k in this.bieg) this.bieg[k].applyQuaternion(_q); for (const k of this.haki) { k.T.applyQuaternion(_q); k.cel.applyQuaternion(_q); if (k.os && !k.tul) k.kan.applyQuaternion(_q); } this.osie(); }
   // trzymany za tułów staje z powrotem na nogi, gdy biodra są dość wysoko
   podnies() { if (this.nogi || this.martwy || this.noga.L > 0.95 || this.noga.R > 0.95 || this.brak[I.sL] || this.brak[I.sR]) return false; const x = this.x, y = (x[bL].y + x[bR].y) / 2 - (this.dno[bL] + this.dno[bR]) / 2; if (y < 0.6 || x[SZ].y - x[BR].y < 0.16) return false; for (const S of ['L', 'R']) { const f = this.stopa[S], q = x[I['s' + S]]; f.p.set(q.x, this.dno[I['s' + S]] + PROM[13], q.z); f.t = 1; } this.nogi = true; this.ton = klam(this.ton, 0.45, this.maxTon); this.tU = 0; this.waga = 1; this.krokow = 0; return true; }
   odrzuc(v, obrot = 0) { const c = this.x[BR]; for (let i = 0; i < NR; i++) { _a.copy(v); if (obrot) _a.addScaledVector(_b.set(-(this.x[i].z - c.z), 0, this.x[i].x - c.x), obrot); this.o[i].addScaledVector(_a, -H); } this.cisza = 0; this.spokoj = false; this.kl = 0; }
+  // broń, która utkwiła, trzyma ciało: nie odlatuje od niej z całym pędem ciosu
+  hamuj(u) { for (let i = 0; i < NR; i++) this.o[i].lerp(this.x[i], u); }
   // nogi przestają trzymać
   pusc(ton = 0.5) { if (!this.nogi) { this.ton = Math.min(this.ton, ton); return; } this.nogi = false; this.ton = Math.min(this.ton, ton); this.tU = 0; this.t = Math.min(this.t, 0.3); this.cisza = 0; }
   przesun(x, y, z) { for (const L of [this.x, this.o, this.xp]) for (const p of L) { p.x += x; p.y += y; p.z += z; } for (const S of ['L', 'R']) { const f = this.stopa[S]; for (const p of [f.p, f.a, f.b]) { p.x += x; p.y += y; p.z += z; } } for (const k of this.haki) for (const p of [k.T, k.cel]) { p.x += x; p.y += y; p.z += z; } }
@@ -70,7 +88,7 @@ export class Bezwlad extends Upadek {
     if (this.martwy) this.ton = Math.max(0, this.ton - h * this.gasnie); else if (this.nogi) this.ton = Math.min(this.maxTon, this.ton + h * 1.25); for (let i = 0; i < NR; i++) this.slab[i] = Math.max(0, this.slab[i] - h * 1.5); if (!this.martwy) for (const S of ['L', 'R']) this.noga[S] = Math.max(brak[I['s' + S]] ? 1 : 0, this.noga[S] - h * 0.7);
     for (let i = 0; i < NR; i++) { _a.subVectors(x[i], o[i]); const v = _a.length(); if (i < 7) mx = Math.max(mx, v / h); _a.multiplyScalar(x[i].y <= dno[i] + PROM[i] + 0.004 ? 0.985 : 0.9985); if (v > 0.1) _a.multiplyScalar(0.1 / v); o[i].copy(x[i]); x[i].add(_a); x[i].y -= gh; }
     this.osie(); if (this.nogi) this._stoj(h); else this._lec(h);
-    const nogi = this.nogi, st = this.stopa, haki = this.haki; for (const k of haki) { k.lp = 0; k.lv.set(0, 0, 0); }
+    const nogi = this.nogi, st = this.stopa, haki = this.haki; for (const k of haki) { if (k.os) this._tarcie(k, h); k.lp = 0; k.lv.set(0, 0, 0); } if (!nogi && haki.some((k) => k.os)) this.hamuj(2.5 * h); // bezwładne ciało na broni nie huśta się jak wahadło
     for (let it = 0; it < 7; it++) {
       for (let j = 0; j < WIEZY.length; j++) { const W = WIEZY[j], a = W[0], b = W[1], mn = W[2], mxd = W[3]; const A = x[a], B = x[b], ex = B.x - A.x, ey = B.y - A.y, ez = B.z - A.z, d = Math.sqrt(ex * ex + ey * ey + ez * ez) || 1e-6, c = d < mn ? mn : d > mxd ? mxd : d; if (c === d || (brak[a] || brak[b]) && mxd === 9) continue; const wa = 1 / m[a], wb = 1 / m[b], k = W[4] * (d - c) / d / (wa + wb), ka = k * wa, kb = k * wb; A.x += ex * ka; A.y += ey * ka; A.z += ez * ka; B.x -= ex * kb; B.y -= ey * kb; B.z -= ez * kb; }
       for (const k of haki) this._hakuj(k, h * h);
@@ -79,7 +97,7 @@ export class Bezwlad extends Upadek {
       for (let i = 0; i < NR; i++) if (!brak[i] && x[i].y < dno[i] + PROM[i]) x[i].y = dno[i] + PROM[i];
     }
     // ostrze: czego tarcie nie utrzymało, to się wysunęło (albo weszło głębiej); lina się nie naciąga, jeśli ciało nie nadąża za dłonią
-    for (const k of haki) { if (k.os) { const e = k.par, s = e < -0.004 ? e + 0.004 : e > 0.004 ? e - 0.004 : 0; if (s) { const z = Math.min(s, k.gMax - k.g); k.g += z; k.prz -= z; k.T.addScaledVector(k.os, -z); k.cel.addScaledVector(k.os, -z); } } this._naHaku(k, _a).sub(k.T); k.blad = k.os ? _a.addScaledVector(k.os, -_a.dot(k.os)).length() : _a.length(); }
+    for (const k of haki) { if (k.os) { const e = k.par, s = e < -0.004 ? e + 0.004 : e > 0.004 ? e - 0.004 : 0; if (s) { const z = Math.min(s, k.gMax - k.g); k.g += z; k.prz -= z; k.T.addScaledVector(k.os, -z); k.cel.addScaledVector(k.os, -z); } if (k.tnie) this._tnij(k, h); } this._naHaku(k, _a).sub(k.T); k.blad = k.os ? _a.addScaledVector(k.os, -_a.dot(k.os)).length() : _a.length(); }
     if (haki.length) { this.kl = 0; this.cisza = 0; this.spokoj = false; }
     if (nogi) { o[I.sL].copy(x[I.sL]); o[I.sR].copy(x[I.sR]); }
     const tn = this.nogi ? 1 : this._ton(); for (let i = 0; i < NR; i++) if (!brak[i] && x[i].y <= dno[i] + PROM[i] + 0.002) { const f = i >= 13 ? 0.45 + 0.4 * tn : i < 7 ? 0.16 : 0.24; o[i].x += (x[i].x - o[i].x) * f; o[i].z += (x[i].z - o[i].z) * f; if (o[i].y > x[i].y) o[i].y = x[i].y + (o[i].y - x[i].y) * 0.14; }
