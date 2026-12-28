@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pojedynek na miecze VR</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #14181c; overflow: hidden; font-family: system-ui, sans-serif; color: #ece6d6; }
+    #app canvas { display: block; }
+    #panel { position: fixed; left: 16px; top: 16px; max-width: 400px; max-height: calc(100vh - 70px); overflow-y: auto; background: rgba(16, 20, 26, 0.86); border: 1px solid rgba(230, 170, 90, 0.4); border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,.45); z-index: 3; }
+    #panel h1 { margin: 0 0 6px; font-size: 22px; color: #f4ecd4; }
+    #panel p { margin: 6px 0; font-size: 13px; line-height: 1.45; color: #c8d0d4; }
+    .btns { display: flex; gap: 8px; margin: 10px 0 6px; flex-wrap: wrap; }
+    button { font: 600 15px system-ui, sans-serif; padding: 10px 14px; border-radius: 10px; border: 0; background: #f0c860; color: #201808; cursor: pointer; }
+    button.alt { background: #cfe0e8; color: #102233; }
+    button.wyb { background: #34485a; color: #eef4f8; font-size: 14px; padding: 8px 12px; }
+    button:disabled { background: #33383c; color: #868c90; cursor: not-allowed; }
+    #xr-note { color: #ffcf8a; min-height: 1em; }
+    kbd { background: #2c363e; border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+    #laduje { position: fixed; left: 50%; bottom: 60px; transform: translateX(-50%); background: rgba(16,20,26,.86); border-radius: 10px; padding: 10px 18px; font-weight: 600; }
+    #menu { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; background: rgba(16, 20, 26, 0.94); border: 1px solid rgba(230, 170, 90, 0.5); border-radius: 14px; padding: 16px 22px; z-index: 4; }
+    #menu button { display: block; width: 280px; margin: 7px 0; }
+    body.in-xr #panel, body.in-xr #menu, body.in-xr .hud-panel { display: none !important; }
+  </style>
+  <script src="./src/jezyk-en.js"></script>
+  <script src="./src/jezyk.js"></script>
+  <script src="./src/powrot.js"></script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/build/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="panel">
+    <a class="menu-glowne" href="./index.html">☰ Menu główne</a>
+    <h1>Pojedynek na miecze</h1>
+    <p>Zamkowy dziedziniec, jeden na jednego. Oba miecze mają prawdziwą masę: zderzają się, ślizgają po sobie i zatrzymują w zasłonie. O skutku cięcia decyduje prędkość, ustawienie ostrza, miejsce i zbroja, a przeciwnik słabnie od ran tak, jak został trafiony.</p>
+    <div class="btns">
+      <button id="btn-vr">Wejdź w VR</button>
+      <button class="alt" data-act="graj">Graj na komputerze</button>
+      <button class="alt" id="dalej" data-act="dalej" style="display:none"></button>
+    </div>
+    <p id="xr-note"></p>
+    <p id="rekord"></p>
+    <div class="btns">
+      <button class="wyb" data-act="tryb" data-wybor="tryb"></button>
+      <button class="wyb" data-act="wrog" data-wybor="wrog"></button>
+      <button class="wyb" data-act="cwicz" data-wybor="cwicz"></button>
+      <button class="wyb" data-act="tr" data-wybor="tr"></button>
+      <button class="wyb" data-act="miecz" data-wybor="miecz"></button>
+      <button class="wyb" data-act="zbroja" data-wybor="zbroja"></button>
+      <button class="wyb" data-act="tepa" data-wybor="tepa"></button>
+      <button class="wyb" data-act="pomoc" data-wybor="pomoc"></button>
+      <button class="wyb" data-act="wolno" data-wybor="wolno"></button>
+      <button class="wyb" data-act="kat" data-wybor="kat"></button>
+      <button class="wyb" data-act="reka" data-wybor="reka"></button>
+      <button class="wyb" data-act="krew" data-wybor="krew"></button>
+      <button class="wyb" data-act="muz" data-wybor="muz"></button>
+      <button class="wyb" data-act="obrot" data-wybor="obrot"></button>
+      <button class="wyb" data-act="niesm" data-wybor="niesm"></button>
+    </div>
+    <p><b>VR:</b> miecz jest w dłoni i waży. Długi miecz chwyć <b>drugą dłonią</b> — przytrzymaj przycisk boczny przy końcu rękojeści, a będziesz szybszy i silniejszy. Tnij <b>krawędzią</b>, z rozmachem: uderzenie płazem tylko obija. Zasłaniaj się częścią klingi <b>blisko jelca</b>, bo słaby koniec zostanie przebity. <b>A</b> — kopnięcie, prawa gałka w górę — odskok, w dół — kucnięcie, <b>Y</b> — menu.</p>
+    <p><b>Komputer:</b> <kbd>WASD</kbd> ruch, lewy przycisk myszy — cięcie w tę stronę, w którą ruszasz myszą (przytrzymaj, żeby zatrzymać zamach), prawy — zasłona, <kbd>E</kbd> albo kółko — pchnięcie, <kbd>F</kbd> kopnięcie, <kbd>Spacja</kbd> odskok, <kbd>X</kbd> zmiana miecza, <kbd>C</kbd> kucnięcie, <kbd>Esc</kbd> menu.</p>
+    <p><b>Rany:</b> zraniona ręka słabnie i może upuścić miecz, zraniona noga kuleje, głębokie rany krwawią. Płyt pancerza nie przetniesz — szukaj szyi, pach i wizury albo ogłuszaj. Wbite pchnięciem ostrze wyjmij tą samą drogą, którą weszło. Pokonany może się poddać.</p>
+    <p>Zacznij od <b>treningu</b>: zobaczysz prędkość i ustawienie ostrza przy każdym cięciu.</p>
+  </div>
+  <div id="laduje">Wczytuję dziedziniec…</div>
+  <div id="menu">
+    <button data-act="graj">Wróć do gry</button>
+    <button data-act="nowy">Zacznij od nowa</button>
+    <button class="wyb" data-act="tryb" data-wybor="tryb"></button>
+    <button class="wyb" data-act="wrog" data-wybor="wrog"></button>
+    <button class="wyb" data-act="cwicz" data-wybor="cwicz"></button>
+    <button class="wyb" data-act="tr" data-wybor="tr"></button>
+    <button class="wyb" data-act="miecz" data-wybor="miecz"></button>
+    <button class="wyb" data-act="tepa" data-wybor="tepa"></button>
+    <button class="wyb" data-act="pomoc" data-wybor="pomoc"></button>
+    <button class="wyb" data-act="muz" data-wybor="muz"></button>
+    <button class="wyb" data-act="niesm" data-wybor="niesm"></button>
+    <button data-act="menu">☰ Menu główne</button>
+  </div>
+  <script type="module" src="./src/arena/miecze.js"></script>
+</body>
+</html>

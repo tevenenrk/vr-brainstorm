@@ -128,7 +128,7 @@ export class Rany {
     K.zyje = true; K.nr = this.nK++; K.t = 0; K.plam = 0; K.spokoj = 0; K.A.copy(A); K.B.copy(dal); K.dl = Math.max(0.12, A.distanceTo(dal)); K.r = CZESCI[co][3]; K.co = co; if (co === 'glowa') { K.B.copy(A).add(dal).multiplyScalar(0.5).lerp(dal, 0.35); K.dl = Math.max(0.1, K.A.distanceTo(K.B)); } K.os.subVectors(K.B, K.A).normalize(); K.sr0 = V().subVectors(sr, K.A).applyQuaternion(_q.identity()); const v = z.predkosc(co === 'glowa' ? 'Neck' : CZESCI[co][1], V()).clampLength(0, 3), w = V().copy(k).normalize().multiplyScalar(1.1 + 1.7 * moc).add(v); w.y += co === 'glowa' ? rnd(1.6, 2.7) : rnd(1, 2.1); K.oA.copy(K.A).addScaledVector(w, -1 / 120); w.multiplyScalar(rnd(0.55, 1.35)).x += rnd(-1, 1); w.z += rnd(-1, 1); K.oB.copy(K.B).addScaledVector(w, -1 / 120); K.spin = rnd(-5, 5); K.resz = 0;
     this.tryska.push({ z, km, sr: V().copy(C.sr).applyMatrix4(inv), os: V().copy(os).transformDirection(inv), t: 0, T: co === 'glowa' || /udo|ram/.test(co) ? 3.2 : 2.4, n: 0, moc: co === 'glowa' ? 1.4 : 1 }); this.tryska.push({ K, t: 0, T: 1, n: 0 }); z.utrac(co); for (const c of ZAWIERA[co] || []) z.bez[c] = true; return true;
   }
-  _krew(p, v, r = 0.05) { this.fx.smoke.spawn({ p, v, life: rnd(0.35, 0.7), s0: r * 0.35, s1: r * rnd(0.5, 1), c0: 0x7a0808, c1: 0x3c0404, drag: 0.35, g: 8, a: 0.95 }); }
+  _krew(p, v, r = 0.05) { this.fx.smoke.spawn({ p, v, life: rnd(0.35, 0.7), s0: r * 0.2, s1: r * rnd(0.25, 0.5), smuga: 0.02, c0: 0x7a0808, c1: 0x3c0404, drag: 0.35, g: 8, a: 0.95 }); }
 
   krok(dt, zbiry) {
     // rany krwawią: plama na ubraniu rośnie jeszcze przez chwilę

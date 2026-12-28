@@ -5,9 +5,10 @@
 export const WARSTWY = ['tynk', 'tynk_odpadl', 'cegla', 'beton', 'piach', 'bruk', 'asfalt', 'blacha', 'deski', 'skrzynia', 'dachowka', 'kafle', 'stal', 'worek', 'okno', 'drzwi', 'brama', 'okno_noc', 'witryna'];
 // zestawy tekstur: [plik, które warstwy z niego wziąć]; mapa wybiera zestaw polem „tekstury”
 export const W_KLUB = ['marmur', 'dywan', 'parkiet', 'tapeta', 'plytki', 'skora', 'boazeria', 'butelki', 'obraz', 'obraz2', 'ekran'];
-export const ZESTAWY = { ulica: [['tex.webp', WARSTWY, WARSTWY]], klub: [['tex.webp', WARSTWY, ['tynk', 'cegla', 'beton', 'asfalt', 'blacha', 'deski', 'skrzynia', 'stal', 'worek', 'drzwi']], ['tex_klub.webp', W_KLUB, W_KLUB]] };
-export const NR = Object.fromEntries([...WARSTWY, ...W_KLUB].map((n, i) => [n, i]));
-const SKALA = { marmur: 3, dywan: 2.4, parkiet: 1.7, tapeta: 1.8, plytki: 1.2, skora: 1.1, boazeria: 1.3, tynk: 3, tynk_odpadl: 3.4, cegla: 2, beton: 3.2, piach: 5, bruk: 3, asfalt: 5, blacha: 2.4, deski: 1.6, dachowka: 2, kafle: 2.4, stal: 2, worek: 0.8 };      // ile metrów ma jeden kafelek; brak = obrazek na całą ściankę
+export const W_ZAMEK = ['mur', 'ciosy', 'plyty', 'gont', 'belki', 'sloma', 'wrota', 'choragiew', 'choragiew2', 'okno_zam', 'plecionka'];
+export const ZESTAWY = { zamek: [['tex.webp', WARSTWY, ['tynk', 'piach', 'skrzynia', 'stal', 'okno']], ['tex_zamek.webp', W_ZAMEK, W_ZAMEK]], ulica: [['tex.webp', WARSTWY, WARSTWY]], klub: [['tex.webp', WARSTWY, ['tynk', 'cegla', 'beton', 'asfalt', 'blacha', 'deski', 'skrzynia', 'stal', 'worek', 'drzwi']], ['tex_klub.webp', W_KLUB, W_KLUB]] };
+export const NR = Object.fromEntries([...WARSTWY, ...W_KLUB, ...W_ZAMEK].map((n, i) => [n, i]));
+const SKALA = { mur: 3.2, ciosy: 3.2, plyty: 4.4, gont: 2.3, belki: 1.5, sloma: 1.6, plecionka: 3, marmur: 3, dywan: 2.4, parkiet: 1.7, tapeta: 1.8, plytki: 1.2, skora: 1.1, boazeria: 1.3, tynk: 3, tynk_odpadl: 3.4, cegla: 2, beton: 3.2, piach: 5, bruk: 3, asfalt: 5, blacha: 2.4, deski: 1.6, dachowka: 2, kafle: 2.4, stal: 2, worek: 0.8 };      // ile metrów ma jeden kafelek; brak = obrazek na całą ściankę
 export const LM = 1024;      // szerokość mapy światła
 const E = 1e-3;
 

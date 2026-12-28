@@ -109,6 +109,20 @@ Tryby:
 - **Komputer:** lewy przycisk myszy seria ciosów, prawy blok, E / Q / F kopnięcia i podbródkowy, Spacja odskok, R furia.
 - Blok w ostatniej chwili to kontra, trafienia ładują furię, w co drugiej fali pojawia się apteczka.
 
+## Tryb: Pojedynek na miecze
+
+`miecze.html` — szermierka jeden na jednego na zamkowym dziedzińcu: turniej z sześcioma przeciwnikami, pojedynek z wybranym albo trening z drewnianym partnerem.
+
+- **Miecz jest bryłą z masą:** ma środek ciężkości, bezwładność i ostrze. Dłonie ciągną go z ograniczoną siłą (480 kroków fizyki na sekundę), a rysowane ręce trzymają prawdziwą pozycję miecza. Klingi zderzają się, ślizgają po sobie, zatrzymują w zasłonie i na ścianach. Mocna część klingi (przy jelcu) wygrywa ze słabą.
+- **Skutek trafienia** wynika z energii, ustawienia ostrza, miejsca i zbroi (`skutek` w `bron-miecze.js`): płaz obija, płyty trzeba omijać albo ogłuszać, koszula, przeszywanica i kolczuga chronią inaczej. Jeden zamach to jedna rana. Pchnięcie wchodzi w ciało i trzeba je wyjąć tą samą drogą.
+- **Przeciwnik** używa tej samej fizyki i nie ma nagranych cięć: wybiera gardę, dystans i miejsce, którego gracz nie zasłania, zasłania się klingą w torze cięcia, odpowiada po zasłonie, przepycha się, kopie i robi zwody. Widzi zamach z opóźnieniem, więc zwody i szybkie cięcia działają też na niego.
+- **Rany:** zraniona ręka słabnie i może upuścić miecz (podniesie go albo się podda), noga kuleje, głębokie rany krwawią i osłabiają, cios w głowę ogłusza. Mocne, czyste cięcie może odciąć kończynę (opcja „Krew i rany” to wyłącza). Gracz ma takie same rany.
+- **Tępa broń:** sparing do pięciu trafień. **Trening** pokazuje prędkość i ustawienie ostrza każdego cięcia.
+- **VR:** miecz w prawej albo lewej dłoni (kąt do wyboru), druga dłoń łapie rękojeść przyciskiem bocznym, A kopnięcie, prawa gałka odskok / kucnięcie, Y menu.
+- **Komputer:** WASD, lewy przycisk cięcie w stronę ruchu myszy, prawy zasłona, E lub kółko pchnięcie, F kopnięcie, Spacja odskok, X zmiana miecza, C kucnięcie.
+
+Pliki w `src/arena/`: `miecze.js` (gra), `klinga.js` (fizyka klingi), `szermierka.js` (tory cięć, zasłony, praca nóg), `szermierz.js` (przeciwnik), `bron-miecze.js` (miecze i skutki trafień), `dziedziniec.js` (mapa). Tekstury zamku robi `narzedzia/arena-tekstury-zamek.py`.
+
 ## Tryb: Jeden na wszystkich
 
 `jeden.html` — brutalna bijatyka „sam na wszystkich” w nocnym klubie: siedem sal (hol, magazyn, kuchnia, sala taneczna, bilard, VIP, gabinet Barona) albo gra bez końca.
@@ -125,7 +139,7 @@ Tryby:
 
 Pliki: `jeden.js` (gra), `napastnik.js` (przeciwnik z bronią), `bezwlad.js` (fizyka trafionego ciała), `rany.js` (rany, odcinanie, krew), `przedmioty.js` (rzeczy i ich fizyka), `wyglad.js` (różny wygląd ludzi, czapki i okulary), `klub.js` (mapa), `klub-swiatla.js` (parkiet, ekran, reflektory). Tekstury klubu robi `narzedzia/klub-tekstury.py`.
 
-Kod tych trybów jest w `src/arena/`. Mapy są opisane w `mapy.js`, a ich światło jest policzone z góry — po każdej zmianie mapy trzeba uruchomić `node narzedzia/arena-swiatlo.mjs assets/arena <osada|port|zaulek|klub> 80` (inaczej gra ostrzega w konsoli, że światło jest nieaktualne).
+Kod tych trybów jest w `src/arena/`. Mapy są opisane w `mapy.js`, a ich światło jest policzone z góry — po każdej zmianie mapy trzeba uruchomić `node narzedzia/arena-swiatlo.mjs assets/arena <osada|port|zaulek|klub|dziedziniec> 80` (inaczej gra ostrzega w konsoli, że światło jest nieaktualne).
 
 ## Tryb: Makieta katastrof
 

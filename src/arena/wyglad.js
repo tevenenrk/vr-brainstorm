@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // (bez dodatkowych tekstur i brył), a czapki i okulary to zwykłe rzeczy z mapy — po mocnym ciosie w głowę spadają na podłogę.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), los = Math.random, wyb = (L) => L[los() * L.length | 0], rnd = (a, b) => a + los() * (b - a);
 const _m = new THREE.Matrix4(), _p = V(), _s = V(), _q = new THREE.Quaternion(), GLOWA = V(0.003, 1.6, 0);
-export const noweKolory = () => ({ wCera: { value: V(1, 1, 1) }, wWlos: { value: V(1, 1, 1) }, wKosz: { value: V() }, wSpod: { value: V() }, wKraw: { value: V() }, wG: { value: new THREE.Vector4(0, 0, 0, -1) } });
+export const noweKolory = () => ({ wCera: { value: V(1, 1, 1) }, wWlos: { value: V(1, 1, 1) }, wKosz: { value: V() }, wSpod: { value: V() }, wKraw: { value: V() }, wG: { value: new THREE.Vector4(0, 0, 0, -1) }, wTun: { value: new THREE.Vector4(0, 0, 0, 0) } });
 const skopiuj = (a, b) => { for (const k in b) a[k].value.copy(b[k].value); };
 // t — kolor z obrazka skóry; vBP — miejsce na ciele w pozie spoczynkowej (metry, przód +Z)
 const MALUJ = `#include <map_fragment>
@@ -20,9 +20,17 @@ if (wG.w >= 0.0) {
   float kosz = (1.0 - smoothstep(0.011, 0.02, jas)) * step(0.9, vBP.y) * step(vBP.y, 1.5) * step(0.0, vBP.z) * (1.0 - smoothstep(0.10, 0.13, abs(vBP.x)));
   t = mix(t, wKosz * (0.86 + 0.2 * n), kosz); t = mix(t, wKraw, kosz * wG.w * (1.0 - smoothstep(0.011 + (1.44 - vBP.y) * 0.05, 0.014 + (1.44 - vBP.y) * 0.05, abs(vBP.x - 0.003))) * step(0.5, wG.w));
   t += wSpod * (0.8 + 0.4 * n) * (1.0 - step(0.872, vBP.y)) * step(0.13, vBP.y) * step(abs(vBP.x), 0.33) * (1.0 - smoothstep(0.05, 0.12, jas));
+  // strój średniowieczny: tunika albo pikowana przeszywanica, pas z klamrą, nogawice i wysokie buty; fałdy zostają z mapy nierówności
+  if (wTun.w > 0.5) {
+    float kad = step(0.70 + 0.02 * sin(vBP.x * 30.0), vBP.y), gl = step(1.505, vBP.y); vec3 tun = wTun.rgb * (0.78 + 0.3 * n + min(jas, 0.2) * 1.2); float but = 1.0 - smoothstep(0.40, 0.405, vBP.y + 0.012 * n);
+    if (wTun.w > 1.5) { float ramie = step(0.23, abs(vBP.x)), os = mix(atan(vBP.x, vBP.z) * 4.4, vBP.x * 15.0, ramie), pas = abs(fract(os) - 0.5) * 2.0; tun *= 0.72 + 0.34 * smoothstep(0.0, 0.4, 1.0 - pas) + 0.1 * smoothstep(0.0, 0.2, pas); tun *= 1.0 - 0.45 * smoothstep(0.86, 0.98, pas); float guz = length(vec2(vBP.x - 0.003, (fract(vBP.y * 11.0) - 0.5) / 11.0)); tun = mix(tun, vec3(0.2, 0.15, 0.08), (1.0 - ramie) * step(0.0, vBP.z) * step(vBP.y, 1.44) * step(0.99, vBP.y) * (1.0 - smoothstep(0.007, 0.010, guz))); }
+    else { float sznur = abs(abs(vBP.x - 0.003) - 0.018 * abs(fract(vBP.y * 14.0) * 2.0 - 1.0)); tun = mix(tun, wTun.rgb * 0.25, step(0.0, vBP.z) * step(1.25, vBP.y) * step(vBP.y, 1.46) * (1.0 - smoothstep(0.0025, 0.0045, sznur))); }
+    float pk = step(0.945, vBP.y) * step(vBP.y, 0.99) * step(abs(vBP.x), 0.22); vec3 skora = vec3(0.075, 0.036, 0.016) * (0.7 + 0.6 * n); tun = mix(tun, skora, pk); tun = mix(tun, vec3(0.42, 0.33, 0.16), pk * step(0.0, vBP.z) * step(abs(vBP.x - 0.003), 0.024) * step(0.008, abs(vBP.x - 0.003)));
+    vec3 nog = wSpod * (0.75 + 0.5 * n); nog = mix(nog, vec3(0.055, 0.028, 0.013) * (0.6 + 0.7 * n) * (0.75 + 0.25 * step(0.03, abs(fract(vBP.y * 9.0) - 0.5))), but); vec3 ubr = mix(nog, tun, kad); float skora2 = sk * max(gl, step(0.62, abs(vBP.x))); t = mix(ubr, t, max(gl, skora2));
+  }
   diffuseColor.rgb = diffuse * t;
 }`;
-export const dopisz = (sh, W) => { Object.assign(sh.uniforms, W); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 wCera, wWlos, wKosz, wSpod, wKraw; uniform vec4 wG;').replace('#include <map_fragment>', MALUJ).replace(/(uniform vec3 wCera[^\n]*\n)([\s\S]*?float szR\(vec3 p\)[^\n]*)/, '$1$2'); };
+export const dopisz = (sh, W) => { Object.assign(sh.uniforms, W); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 wCera, wWlos, wKosz, wSpod, wKraw; uniform vec4 wG, wTun;').replace('#include <map_fragment>', MALUJ).replace(/(uniform vec3 wCera[^\n]*\n)([\s\S]*?float szR\(vec3 p\)[^\n]*)/, '$1$2'); };
 
 const CERA = [[1, 1, 1], [1.02, 0.94, 0.88], [0.86, 0.8, 0.74], [0.72, 0.62, 0.55], [0.42, 0.34, 0.28], [0.26, 0.2, 0.17]], WLOS = [[0.012, 0.009, 0.008], [0.035, 0.017, 0.009], [0.09, 0.045, 0.018], [0.34, 0.2, 0.075], [0.2, 0.055, 0.016], [0.22, 0.21, 0.2]];
 const KURTKI = [[0.13, 0.012, 0.016], [0.02, 0.05, 0.12], [0.03, 0.055, 0.02], [0.1, 0.055, 0.02], [0.075, 0.075, 0.08], [0.012, 0.06, 0.06], [0.15, 0.09, 0.01]], SPODNIE = [[0.015, 0.03, 0.075], [0.03, 0.05, 0.1], [0.09, 0.07, 0.04], [0.03, 0.03, 0.032], [0.045, 0.05, 0.03]], KOSZ = [[0.55, 0.55, 0.53], [0.02, 0.02, 0.022], [0.3, 0.3, 0.32], [0.28, 0.04, 0.03], [0.04, 0.12, 0.22], [0.35, 0.27, 0.1]];

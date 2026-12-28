@@ -86,6 +86,9 @@ export async function catalog() {
   return katalog;
 }
 
+// Ściąga plik postaci do pamięci przeglądarki, żeby późniejsze loadSkin nie czekało na sieć.
+export const uprzedz = async (nazwa) => { const i = (await catalog()).find((m) => m.nazwa === nazwa); if (i) await (await fetch(BAZA + i.plik)).arrayBuffer(); };
+
 // Postać GLB podpięta pod Rig. src: nazwa z katalogu albo { name, buffer } (plik użytkownika).
 export async function loadSkin(src, rig, opts = {}) {
   let gltf, info = null, name;
