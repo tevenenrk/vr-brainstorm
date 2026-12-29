@@ -137,6 +137,12 @@ Pliki w `src/arena/`: `miecze.js` (gra), `klinga.js` (fizyka klingi), `szermierk
 - **VR:** chwyt łapie rzecz, broń przeciwnika albo jego samego, puszczenie w ruchu to rzut, spust strzela, B zwalnia czas, A kopnięcie, X kolano, prawa gałka unik / kucnięcie, Y menu. Drugą ręką można podtrzymać długą broń palną i białą (cios oburącz jest mocniejszy). Rzecz puszczona przy biodrze zostaje za pasem, a rzuconą w gracza można złapać w locie zaciśniętą, pustą dłonią. W goglach gra prosi o 72 obrazy na sekundę, a gdy nie nadąża, ogranicza dym, leżące ciała i liczbę ludzi naraz.
 - **Komputer:** WASD, Shift, lewy przycisk cios / zamach / strzał, prawy blok / celowanie, E weź lub odbierz, Q rzuć, X za pas / wyjmij, F kopnięcie, V chwyć i rzuć przeciwnikiem (gdy go trzymasz: lewy przycisk bije, prawy zasłania się nim), trzymany lewy przycisk prowadzi przeciwnika na wbitej broni, puszczony wyjmuje ją tą samą drogą (tępą wyszarpuje), a prawy szarpie w bok i rozcina, R zwolnione tempo, Spacja unik, C kucnięcie.
 
+**Na telefonie (Android, przeglądarka Chrome):** „Jeden na wszystkich” i „Pojedynek na miecze” mają sterowanie dotykowe, które włącza się samo (`?dotyk=1` wymusza je na komputerze, `?dotyk=0` wyłącza).
+
+- Lewy kciuk to gałka ruchu, prawy — rozglądanie się; przyciski ciosu, bloku i zasłony pozwalają przy okazji przesuwać palec. W „Jeden na wszystkich” widok lekko dociąga się do celu przy ciosie i strzale. W „Pojedynku” sam pilnuje przeciwnika, a miecz tnie w stronę machnięcia palcem.
+- „Graj” włącza pełny ekran w poziomie. Wyjście z pełnego ekranu, inna aplikacja albo obrót do pionu zatrzymuje grę i pokazuje menu.
+- Rozdzielczość zaczyna od najwyżej 1,5 piksela na punkt i schodzi, gdy telefon nie nadąża. Całość jest w `src/arena/dotyk.js`; gra podaje tylko listę przycisków.
+
 **Jedna trasa i prawdziwe drzwi:**
 
 - **Trasa bez wracania:** każda sala ma jedno wejście i jedno wyjście do następnej. Dawniej bilard był ślepą salą (trzeba było wracać przez salę taneczną), a z holu dało się wejść od razu na parkiet — teraz przejście z holu zasłania roleta, a z kuchni prowadzą nowe drzwi prosto do bilardu.

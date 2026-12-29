@@ -2,9 +2,10 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Jeden na wszystkich VR</title>
   <style>
+    .tylko-dotyk { display: none; } body.dotyk .tylko-dotyk { display: revert; }
     html, body { margin: 0; height: 100%; background: #14181c; overflow: hidden; font-family: system-ui, sans-serif; color: #ece6d6; }
     #app canvas { display: block; }
     #panel { position: fixed; left: 16px; top: 16px; max-width: 400px; max-height: calc(100vh - 70px); overflow-y: auto; background: rgba(16, 20, 26, 0.86); border: 1px solid rgba(230, 90, 150, 0.4); border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,.45); z-index: 3; }
@@ -44,7 +45,7 @@
     <p>Nocny klub „Obsydian”, siedem sal i cała ochrona przeciwko Tobie. Bij, łap co popadnie — butelki, krzesła, kije, patelnie, noże — odbieraj broń z rąk, rzucaj nią i ludźmi, a gdy robi się gęsto, zwolnij czas. Na końcu czeka Baron.</p>
     <div class="btns">
       <button id="btn-vr">Wejdź w VR</button>
-      <button class="alt" data-act="graj">Graj na komputerze</button>
+      <button class="alt" data-act="graj"><span class="tylko-pc">Graj na komputerze</span><span class="tylko-dotyk" style="font-size:18px">▶ Graj</span></button>
       <button class="alt" id="dalej" data-act="dalej" style="display:none">Od ostatniej sali</button>
     </div>
     <p id="xr-note"></p>
@@ -53,18 +54,19 @@
       <button class="wyb" data-act="tryb" data-wybor="tryb"></button>
       <button class="wyb" data-act="tr" data-wybor="tr"></button>
       <button class="wyb" data-act="wolno" data-wybor="wolno"></button>
-      <button class="wyb" data-act="chwyt" data-wybor="chwyt"></button>
+      <button class="wyb tylko-pc" data-act="chwyt" data-wybor="chwyt"></button>
       <button class="wyb" data-act="postac" data-wybor="postac"></button>
       <button class="wyb" data-act="krew" data-wybor="krew"></button>
       <button class="wyb" data-act="muz" data-wybor="muz"></button>
-      <button class="wyb" data-act="obrot" data-wybor="obrot"></button>
+      <button class="wyb tylko-pc" data-act="obrot" data-wybor="obrot"></button>
       <button class="wyb" data-act="niesm" data-wybor="niesm"></button>
     </div>
-    <p><b>VR:</b> przycisk boczny (chwyt) — złap rzecz przy dłoni albo wskazaną z kilku kroków, chwyć przeciwnika lub wyrwij mu broń. Machnij i puść — rzut. <b>Spust</b> — strzał. Pustą dłonią po prostu bij. <b>B</b> — zwolnione tempo, <b>A</b> — kopnięcie, <b>X</b> — kolano, prawa gałka w górę — unik, w dół — kucnięcie, <b>Y</b> — menu.</p>
-    <p>Długą broń białą możesz chwycić <b>obiema dłońmi</b> — bijesz mocniej. Puść rzecz przy <b>biodrze</b>, żeby schować ją za pas, i sięgnij tam po nią później. Rzuconą w Ciebie butelkę <b>złapiesz w locie</b> zaciśniętą, pustą dłonią.</p>
-    <p><b>Komputer:</b> <kbd>WASD</kbd> ruch, <kbd>Shift</kbd> bieg, lewy przycisk myszy — cios, zamach albo strzał, prawy — blok lub celowanie, <kbd>E</kbd> weź rzecz albo odbierz broń, <kbd>Q</kbd> rzuć, <kbd>X</kbd> schowaj za pas lub wyjmij, <kbd>F</kbd> kopnięcie, <kbd>V</kbd> chwyć i rzuć przeciwnikiem, <kbd>R</kbd> zwolnione tempo, <kbd>Spacja</kbd> unik, <kbd>C</kbd> kucnięcie, <kbd>Esc</kbd> menu.</p>
-    <p><b>Broń w ciele:</b> cofnij je tą samą drogą, którą weszło, a wyjdzie lekko. Ciągnięte pod kątem klinuje się i prowadzi przeciwnika za sobą, a mocno szarpnięte w bok rozcina ciało. Tępe narzędzie po bardzo mocnym ciosie w głowę albo tułów też utknie i trzeba je wyszarpnąć. Na komputerze trzymaj lewy przycisk, żeby prowadzić przeciwnika, puść, żeby wyjąć broń, a prawym szarpnij w bok.</p>
-    <p><b>Przeciwnik w garści:</b> jedną ręką go trzymasz, a drugą możesz go bić, dźgać albo strzelać do innych. Przyciągnij go do siebie, a przyjmie na siebie ciosy i kule. Machnij i puść, żeby nim rzucić. Na komputerze: <kbd>V</kbd> chwyta i rzuca, prawy przycisk zasłania Cię nim.</p>
+    <p class="tylko-dotyk"><b>Telefon:</b> lewy kciuk — ruch (wychyl mocno do przodu, żeby biec), prawy — rozglądanie się. Przyciski: cios, zamach albo strzał (przytrzymaj i przesuwaj, żeby celować), blok, kop, unik w stronę ruchu. <b>Weź</b> świeci się, gdy możesz podnieść rzecz albo odebrać broń.</p>
+    <p class="tylko-pc"><b>VR:</b> przycisk boczny (chwyt) — złap rzecz przy dłoni albo wskazaną z kilku kroków, chwyć przeciwnika lub wyrwij mu broń. Machnij i puść — rzut. <b>Spust</b> — strzał. Pustą dłonią po prostu bij. <b>B</b> — zwolnione tempo, <b>A</b> — kopnięcie, <b>X</b> — kolano, prawa gałka w górę — unik, w dół — kucnięcie, <b>Y</b> — menu.</p>
+    <p class="tylko-pc">Długą broń białą możesz chwycić <b>obiema dłońmi</b> — bijesz mocniej. Puść rzecz przy <b>biodrze</b>, żeby schować ją za pas, i sięgnij tam po nią później. Rzuconą w Ciebie butelkę <b>złapiesz w locie</b> zaciśniętą, pustą dłonią.</p>
+    <p class="tylko-pc"><b>Komputer:</b> <kbd>WASD</kbd> ruch, <kbd>Shift</kbd> bieg, lewy przycisk myszy — cios, zamach albo strzał, prawy — blok lub celowanie, <kbd>E</kbd> weź rzecz albo odbierz broń, <kbd>Q</kbd> rzuć, <kbd>X</kbd> schowaj za pas lub wyjmij, <kbd>F</kbd> kopnięcie, <kbd>V</kbd> chwyć i rzuć przeciwnikiem, <kbd>R</kbd> zwolnione tempo, <kbd>Spacja</kbd> unik, <kbd>C</kbd> kucnięcie, <kbd>Esc</kbd> menu.</p>
+    <p class="tylko-pc"><b>Broń w ciele:</b> cofnij je tą samą drogą, którą weszło, a wyjdzie lekko. Ciągnięte pod kątem klinuje się i prowadzi przeciwnika za sobą, a mocno szarpnięte w bok rozcina ciało. Tępe narzędzie po bardzo mocnym ciosie w głowę albo tułów też utknie i trzeba je wyszarpnąć. Na komputerze trzymaj lewy przycisk, żeby prowadzić przeciwnika, puść, żeby wyjąć broń, a prawym szarpnij w bok.</p>
+    <p class="tylko-pc"><b>Przeciwnik w garści:</b> jedną ręką go trzymasz, a drugą możesz go bić, dźgać albo strzelać do innych. Przyciągnij go do siebie, a przyjmie na siebie ciosy i kule. Machnij i puść, żeby nim rzucić. Na komputerze: <kbd>V</kbd> chwyta i rzuca, prawy przycisk zasłania Cię nim.</p>
     <p>Czerwony błysk ostrzega przed ciosem albo strzałem. Pociski lecą naprawdę — w zwolnionym tempie widać je i można zejść im z drogi. Im więcej różnych rzeczy użyjesz, tym lepszy styl i więcej punktów.</p>
   </div>
   <div id="laduje">Wczytuję klub…</div>

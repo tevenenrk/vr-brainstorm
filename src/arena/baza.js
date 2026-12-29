@@ -52,7 +52,7 @@ export class Silnik {
   // ---------- panele: w VR siatki przed oczami / na nadgarstku, na komputerze te same obrazki na stronie ----------
   panel(nazwa, w, h, szer, { css, poz, reka = false, tlo = true } = {}) {
     const p = new CanvasPanel(w, h, szer); p.nazwa = nazwa; p.mesh.material.toneMapped = false; p.mesh.material.fog = false; p.mesh.material.transparent = true; p.mesh.renderOrder = 9800; p.mesh.material.depthTest = reka; p.mesh.material.depthWrite = false; p.naReke = reka; p.poz = poz; p.klucz = null; p.wid = true; p.tlo = tlo;
-    p.canvas.style.cssText = `position:fixed;pointer-events:none;${css}`; p.canvas.className = 'hud-panel'; document.body.appendChild(p.canvas); if (!reka) { p.mesh.position.set(...poz); p.mesh.lookAt(0, poz[1] * 0.2, 0); this.kamera.add(p.mesh); } p.mesh.visible = false; this.P_.push(p);
+    p.canvas.style.cssText = `position:fixed;pointer-events:none;${css}`; p.canvas.className = 'hud-panel'; p.canvas.id = 'hud-' + nazwa; document.body.appendChild(p.canvas); if (!reka) { p.mesh.position.set(...poz); p.mesh.lookAt(0, poz[1] * 0.2, 0); this.kamera.add(p.mesh); } p.mesh.visible = false; this.P_.push(p);
     // rysuje tylko, gdy zmieniła się treść
     p.pokaz = (klucz, rys) => { if (klucz === p.klucz) return; p.klucz = klucz; p.ctx.clearRect(0, 0, w, h); if (klucz !== '') rys(p.ctx, w, h); p.tex.needsUpdate = true; }; return p;
   }
@@ -71,7 +71,7 @@ export class Silnik {
   }
   komunikat(t, kol = '#ffe8b0', dl = 2.6, duzy = false) { this.msgT = dl; this.pMsg.pokaz(t + kol, (c, w, h) => { c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${duzy ? 74 : 50}px system-ui, sans-serif`; c.lineJoin = 'round'; c.lineWidth = 10; c.strokeStyle = 'rgba(10,10,14,.75)'; c.strokeText(t, w / 2, h / 2, w - 30); c.fillStyle = kol; c.fillText(t, w / 2, h / 2, w - 30); }); }
   trafienie(rodzaj) { this.znakRys(rodzaj === 'zabity' ? '#ff4030' : rodzaj === 'glowa' ? '#ffd040' : '#ffffff'); this.znakT = rodzaj === 'zabity' ? 0.32 : 0.14; this.audio.ui(rodzaj === 'zabity' ? 'hitkill' : 'hitmark', rodzaj === 'zabity' ? 0.9 : 0.6); }
-  boli(ile, skad) { this.bol = Math.min(1, this.bol + 0.25 + ile / 70); if (skad) { const m = this.luki[this.lk = (this.lk + 1) % this.luki.length]; m.userData.t = 1.1; m.userData.z.copy(skad); } for (const h of this.rece) this.drgnij(h, 0.8, 90); this.audio.ui('hurt', 0.55); }
+  boli(ile, skad) { this.bol = Math.min(1, this.bol + 0.25 + ile / 70); if (skad) { const m = this.luki[this.lk = (this.lk + 1) % this.luki.length]; m.userData.t = 1.1; m.userData.z.copy(skad); } for (const h of this.rece) this.drgnij(h, 0.8, 90); if (this.dotyk) navigator.vibrate?.(45); this.audio.ui('hurt', 0.55); }
   // ---------- menu ----------
   pokazMenu(v = !this.menu.mesh.visible) {
     const M = this.menu; if (!this.xr) { const m = document.getElementById('menu'); m.style.display = v ? 'block' : 'none'; if (v) document.exitPointerLock?.(); this.pauza = v; return; }
@@ -85,7 +85,7 @@ export class Silnik {
   // ---------- komputer ----------
   _wejscie() {
     const el = this.renderer.domElement, W = this.wzrok;
-    el.addEventListener('click', () => { this.audio.resume(); if (!this.xr && document.pointerLockElement !== el && !this.bezMyszy?.()) el.requestPointerLock?.()?.catch?.(() => {}); }); const zl = () => document.pointerLockElement === el || this.testMysz;
+    el.addEventListener('click', () => { this.audio.resume(); if (!this.xr && !this.dotyk && document.pointerLockElement !== el && !this.bezMyszy?.()) el.requestPointerLock?.()?.catch?.(() => {}); }); const zl = () => document.pointerLockElement === el || this.testMysz;
     document.addEventListener('mousemove', (e) => { if (!zl()) return; const k = 0.0021 * this.czulosc * this.kamera.fov / 74; const mx = klam(e.movementX, -400, 400), my = klam(e.movementY, -400, 400); W.yaw -= mx * k; W.pitch = klam(W.pitch - my * k, -1.45, 1.45); W.dy += mx * k; W.dp += my * k; });
     el.addEventListener('mousedown', (e) => { if (!zl()) return; this.mysz[e.button] = true; this.on.mysz?.(e.button, true); }); addEventListener('mouseup', (e) => { if (this.mysz[e.button]) { this.mysz[e.button] = false; this.on.mysz?.(e.button, false); } }); el.addEventListener('contextmenu', (e) => e.preventDefault()); el.addEventListener('wheel', (e) => { if (zl()) this.on.kolko?.(Math.sign(e.deltaY)); }, { passive: true });
     addEventListener('keydown', (e) => { if (e.ctrlKey && !/Control/.test(e.code) || e.metaKey) return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.repeat) return; this.klaw.add(e.code); this.audio.resume(); if (e.code === 'KeyO' || e.code === 'Escape') { this.pokazMenu(document.getElementById('menu').style.display !== 'block'); return; } if (e.code === 'Space') this.skocz(); if (e.code === 'KeyC') this.P.chceKuc = !this.P.chceKuc; this.on.klawisz?.(e.code); });
@@ -107,7 +107,7 @@ export class Silnik {
         else { if (this.plynnyObrot) { if (Math.abs(ax) > 0.2) this.obroc(-ax * 2.4 * dt); } else { if (Math.abs(ax) > 0.7 && !h.pstryk) { h.pstryk = true; this.obroc(ax > 0 ? -Math.PI / 6 : Math.PI / 6); } if (Math.abs(ax) < 0.35) h.pstryk = false; } if (Math.abs(ay) > 0.75 && !h.gd && Math.abs(ax) < 0.6) { h.gd = true; if (ay < 0) this.skocz(); else P.chceKuc = !P.chceKuc; } if (Math.abs(ay) < 0.4) h.gd = false; }
         for (const i of [4, 5, 3]) if (nac(i)) this.on.przycisk?.(h, i); h.prev = pr;
       }
-    } else { const K = this.klaw; mx = (K.has('KeyD') ? 1 : 0) - (K.has('KeyA') ? 1 : 0); mz = (K.has('KeyS') ? 1 : 0) - (K.has('KeyW') ? 1 : 0); const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } bieg = K.has('ShiftLeft') && mz < 0; P.yaw = this.wzrok.yaw; }
+    } else { const K = this.klaw; mx = (K.has('KeyD') ? 1 : 0) - (K.has('KeyA') ? 1 : 0); mz = (K.has('KeyS') ? 1 : 0) - (K.has('KeyW') ? 1 : 0); const D = this.dotyk; if (D) { mx += D.x; mz += D.z; } const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } bieg = K.has('ShiftLeft') && mz < 0 || !!D?.bieg; P.yaw = this.wzrok.yaw; }
     if (!this.mozeRuszac() || this.pauza) mx = mz = 0; if (bieg && P.chceKuc) P.chceKuc = false; P.bieg = bieg && Math.hypot(mx, mz) > 0.4; const sp = (P.bieg ? this.predkosc.bieg : this.predkosc.idz) * (P.kuc > 0.5 ? 0.5 : 1) * (this.mnoznikRuchu ?? 1), cs = Math.cos(P.yaw), sn = Math.sin(P.yaw), wx = (mx * cs + mz * sn) * sp, wz = (-mx * sn + mz * cs) * sp, ac = Math.min(1, dt * (P.grunt ? 12 : 3)); P.v.x += (wx - P.v.x) * ac; P.v.z += (wz - P.v.z) * ac;
     let fx = 0, fz = 0; if (xr) { const g = this.kamera.getWorldPosition(_a); fx = g.x - P.p.x; fz = g.z - P.p.z; if (Math.hypot(fx, fz) > 1.5) { fx = fz = 0; } }
     const x0 = P.p.x, z0 = P.p.z, wysC = Math.max(0.9, P.glowaY + 0.1); if (T.rusz(P.p, P.v.x * dt + fx, P.v.z * dt + fz, 0.27, wysC)) { if (dt > 0) { P.v.x = P.v.x * 0.5 + (P.p.x - x0 - fx) / dt * 0.5; P.v.z = P.v.z * 0.5 + (P.p.z - z0 - fz) / dt * 0.5; } }

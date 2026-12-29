@@ -2,9 +2,10 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pojedynek na miecze VR</title>
   <style>
+    .tylko-dotyk { display: none; } body.dotyk .tylko-dotyk { display: revert; }
     html, body { margin: 0; height: 100%; background: #14181c; overflow: hidden; font-family: system-ui, sans-serif; color: #ece6d6; }
     #app canvas { display: block; }
     #panel { position: fixed; left: 16px; top: 16px; max-width: 400px; max-height: calc(100vh - 70px); overflow-y: auto; background: rgba(16, 20, 26, 0.86); border: 1px solid rgba(230, 170, 90, 0.4); border-radius: 14px; padding: 16px 18px; box-shadow: 0 8px 30px rgba(0,0,0,.45); z-index: 3; }
@@ -37,7 +38,7 @@
     <p>Zamkowy dziedziniec, jeden na jednego. Oba miecze mają prawdziwą masę: zderzają się, ślizgają po sobie i zatrzymują w zasłonie. O skutku cięcia decyduje prędkość, ustawienie ostrza, miejsce i zbroja, a przeciwnik słabnie od ran tak, jak został trafiony.</p>
     <div class="btns">
       <button id="btn-vr">Wejdź w VR</button>
-      <button class="alt" data-act="graj">Graj na komputerze</button>
+      <button class="alt" data-act="graj"><span class="tylko-pc">Graj na komputerze</span><span class="tylko-dotyk" style="font-size:18px">▶ Graj</span></button>
       <button class="alt" id="dalej" data-act="dalej" style="display:none"></button>
     </div>
     <p id="xr-note"></p>
@@ -52,15 +53,16 @@
       <button class="wyb" data-act="tepa" data-wybor="tepa"></button>
       <button class="wyb" data-act="pomoc" data-wybor="pomoc"></button>
       <button class="wyb" data-act="wolno" data-wybor="wolno"></button>
-      <button class="wyb" data-act="kat" data-wybor="kat"></button>
-      <button class="wyb" data-act="reka" data-wybor="reka"></button>
+      <button class="wyb tylko-pc" data-act="kat" data-wybor="kat"></button>
+      <button class="wyb tylko-pc" data-act="reka" data-wybor="reka"></button>
       <button class="wyb" data-act="krew" data-wybor="krew"></button>
       <button class="wyb" data-act="muz" data-wybor="muz"></button>
-      <button class="wyb" data-act="obrot" data-wybor="obrot"></button>
+      <button class="wyb tylko-pc" data-act="obrot" data-wybor="obrot"></button>
       <button class="wyb" data-act="niesm" data-wybor="niesm"></button>
     </div>
-    <p><b>VR:</b> miecz jest w dłoni i waży. Długi miecz chwyć <b>drugą dłonią</b> — przytrzymaj przycisk boczny przy końcu rękojeści, a będziesz szybszy i silniejszy. Tnij <b>krawędzią</b>, z rozmachem: uderzenie płazem tylko obija. Zasłaniaj się częścią klingi <b>blisko jelca</b>, bo słaby koniec zostanie przebity. <b>A</b> — kopnięcie, prawa gałka w górę — odskok, w dół — kucnięcie, <b>Y</b> — menu.</p>
-    <p><b>Komputer:</b> <kbd>WASD</kbd> ruch, lewy przycisk myszy — cięcie w tę stronę, w którą ruszasz myszą (przytrzymaj, żeby zatrzymać zamach), prawy — zasłona, <kbd>E</kbd> albo kółko — pchnięcie, <kbd>F</kbd> kopnięcie, <kbd>Spacja</kbd> odskok, <kbd>X</kbd> zmiana miecza, <kbd>C</kbd> kucnięcie, <kbd>Esc</kbd> menu.</p>
+    <p class="tylko-dotyk"><b>Telefon:</b> lewy kciuk — ruch, a widok sam pilnuje przeciwnika. <b>Machnij palcem</b> po prawej stronie ekranu, a miecz tnie w tę samą stronę; przytrzymaj, żeby zatrzymać zamach. Zasłonę trzymaj i przesuń palec w stronę, z której idzie cios. Odskok działa w stronę ruchu.</p>
+    <p class="tylko-pc"><b>VR:</b> miecz jest w dłoni i waży. Długi miecz chwyć <b>drugą dłonią</b> — przytrzymaj przycisk boczny przy końcu rękojeści, a będziesz szybszy i silniejszy. Tnij <b>krawędzią</b>, z rozmachem: uderzenie płazem tylko obija. Zasłaniaj się częścią klingi <b>blisko jelca</b>, bo słaby koniec zostanie przebity. <b>A</b> — kopnięcie, prawa gałka w górę — odskok, w dół — kucnięcie, <b>Y</b> — menu.</p>
+    <p class="tylko-pc"><b>Komputer:</b> <kbd>WASD</kbd> ruch, lewy przycisk myszy — cięcie w tę stronę, w którą ruszasz myszą (przytrzymaj, żeby zatrzymać zamach), prawy — zasłona, <kbd>E</kbd> albo kółko — pchnięcie, <kbd>F</kbd> kopnięcie, <kbd>Spacja</kbd> odskok, <kbd>X</kbd> zmiana miecza, <kbd>C</kbd> kucnięcie, <kbd>Esc</kbd> menu.</p>
     <p><b>Rany:</b> zraniona ręka słabnie i może upuścić miecz, zraniona noga kuleje, głębokie rany krwawią. Płyt pancerza nie przetniesz — szukaj szyi, pach i wizury albo ogłuszaj. Wbite pchnięciem ostrze wyjmij tą samą drogą, którą weszło. Pokonany może się poddać.</p>
     <p>Zacznij od <b>treningu</b>: zobaczysz prędkość i ustawienie ostrza przy każdym cięciu.</p>
   </div>
