@@ -11,6 +11,11 @@ async function warstwa(sr, bojowa) {
   const BAS = [40, 40, 43, 38, 40, 40, 45, 47], RYF = [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 0];
   for (let i = 0; i < N; i++) {
     const t = i * KROK, k = i % 16, m = (i / 16) | 0, b = BAS[m];
+    // warstwa szefa (dokładana do bojowej): stopa na każdą ćwierćnutę, niski bas szesnastkami i narastający, niepokojący akord
+    if (bojowa === 2) {
+      if (k === 4 || k === 12) stopa(t, 0.6); if (k % 2 === 0 || m % 2 && k > 11) nuta('sawtooth', hz(b - 12 + (k % 8 === 6 ? 3 : 0)), t, 0.11, 0.2, 520 + 60 * (k % 8), 8); if (k % 4 === 2) sz(t, 0.07, 0.11, 'highpass', 9500, 0.4);
+      if (k === 0) for (const [j, q] of [0, 1, 7].entries()) nuta('sawtooth', hz(b + 24 + q), t, KROK * 16, 0.022 + 0.004 * (m % 4), 900 + 300 * (m % 4), 2, j * 0.6 - 0.6); if (m % 4 === 3 && k >= 8) sz(t, 0.09, 0.05 + 0.02 * (k - 8), 'bandpass', 1400 + k * 180, -0.3); continue;
+    }
     if (!bojowa) { if (RYF[k]) nuta('sawtooth', hz(b - (k === 13 ? 0 : 12)), t, 0.24, 0.26, 620, 6); if (k % 4 === 2) sz(t, 0.05, 0.05, 'highpass', 7000, 0.3); if (k === 0) for (const [j, q] of [0, 7, 12, 15].entries()) nuta('triangle', hz(b + 12 + q), t, KROK * 15, 0.045, 1200, 1, j * 0.4 - 0.6); if (k === 0) stopa(t, 0.4); }
     else {
       if (k === 0 || k === 8 || k === 10 || (m % 2 && k === 14)) stopa(t, 0.7); if (k === 4 || k === 12) { sz(t, 0.19, 0.4, 'bandpass', 1900); sz(t, 0.09, 0.2, 'highpass', 4500); nuta('triangle', 190, t, 0.1, 0.28, 900); } sz(t, k % 4 === 2 ? 0.11 : 0.035, k % 2 ? 0.05 : 0.09, 'highpass', 8200, k % 2 ? 0.35 : -0.2);
@@ -21,14 +26,15 @@ async function warstwa(sr, bojowa) {
   return c.startRendering();
 }
 export class Muzyka {
-  constructor() { this.wl = true; this.napiecie = 0; }
+  // szef: true — dodatkowa, trzecia warstwa na walkę z szefem (ustaw(3))
+  constructor({ szef = false } = {}) { this.wl = true; this.napiecie = 0; this.szef = szef; }
   async start(ctx) {
-    if (this.ctx || this.robi) return; this.robi = true; const [a, b] = await Promise.all([warstwa(ctx.sampleRate, false), warstwa(ctx.sampleRate, true)]); this.ctx = ctx; const fil = this.fil = ctx.createBiquadFilter(); fil.type = 'lowpass'; fil.frequency.value = 18000; fil.Q.value = 0.7; fil.connect(ctx.destination); this.g = [a, b].map((buf) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; g.gain.value = 0; s.connect(g).connect(fil); s.start(ctx.currentTime + 0.1); (this.zr ??= []).push(s); return g; }); this.ustaw(this.napiecie);
+    if (this.ctx || this.robi) return; this.robi = true; let a, b, c3; try { [a, b, c3] = await Promise.all([warstwa(ctx.sampleRate, false), warstwa(ctx.sampleRate, true), this.szef ? warstwa(ctx.sampleRate, 2) : null]); } catch (e) { this.robi = false; return; } this.ctx = ctx; const fil = this.fil = ctx.createBiquadFilter(); fil.type = 'lowpass'; fil.frequency.value = 18000; fil.Q.value = 0.7; fil.connect(ctx.destination); this.g = [a, b, c3].filter(Boolean).map((buf) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; g.gain.value = 0; s.connect(g).connect(fil); s.start(ctx.currentTime + 0.1); (this.zr ??= []).push(s); return g; }); this.ustaw(this.napiecie);
   }
   // zwolnione tempo: muzyka zwalnia i obniża się razem z obrazem
   tempo(k) { for (const s of this.zr || []) s.playbackRate.setTargetAtTime(k, this.ctx.currentTime, 0.12); }
   // 0 = stoisz przy głośnikach, 1 = muzyka dochodzi zza ścian (zostaje sam dudniący bas)
   stlum(k) { if (!this.fil || Math.abs(k - (this._st ?? -1)) < 0.02) return; this._st = k; this.fil.frequency.setTargetAtTime(240 + 17800 * (1 - k) ** 3, this.ctx.currentTime, 0.3); }
-  // 0: cisza, 1: spokojnie, 2: walka
-  ustaw(n) { this.napiecie = n; if (!this.g) return; const t = this.ctx.currentTime, w = this.wl ? 1 : 0; this.g[0].gain.setTargetAtTime(n ? 0.3 * w : 0, t, 0.4); this.g[1].gain.setTargetAtTime(n > 1 ? 0.26 * w : 0, t, 0.25); }
+  // 0: cisza, 1: spokojnie, 2: walka, 3: walka z szefem
+  ustaw(n) { this.napiecie = n; if (!this.g) return; const t = this.ctx.currentTime, w = this.wl ? 1 : 0; this.g[0].gain.setTargetAtTime(n ? 0.3 * w : 0, t, 0.4); this.g[1].gain.setTargetAtTime(n > 1 ? 0.26 * w : 0, t, 0.25); if (this.g[2]) this.g[2].gain.setTargetAtTime(n > 2 ? 0.25 * w : 0, t, 0.5); }
 }

@@ -33,14 +33,14 @@ export class Silnik {
   // jasność rzeczy w punkcie względem świateł sceny (te świecą jak w miejscu gracza): mnożniki r, g, b
   // jasność dymu i pyłu według światła wokół gracza
   dym() { const g = this.swG || [0.5, 0.5, 0.5, 0], j = klam(0.38 + 0.6 * ((g[0] + g[1] + g[2]) / 3 + this.mocSl * g[3] * 0.5), 0.4, 1.05), o = this._dym ??= { niebo: 1, slonce: 1 }; o.niebo = o.slonce = j; return o; }
-  swiatloWzgl(x, y, z, out) { const s = this.swiat.swiatlo(x, y, z, this._sw ??= [0, 0, 0, 0]), g = this.swG || [1, 1, 1, 0], m = this.mocSl * 0.42; for (let k = 0; k < 3; k++) { const c = [this.kolSl.r, this.kolSl.g, this.kolSl.b][k]; out[k] = klam((s[k] + s[3] * c * m) / Math.max(0.02, g[k] + g[3] * c * m), 0.04, 9); } return out; }
+  swiatloWzgl(x, y, z, out) { const s = this.swiat.swiatlo(x, y, z, this._sw ??= [0, 0, 0, 0]), g = this.swG || [1, 1, 1, 0], m = this.mocSl * 0.42; for (let k = 0; k < 3; k++) { const c = k === 0 ? this.kolSl.r : k === 1 ? this.kolSl.g : this.kolSl.b; out[k] = klam((s[k] + s[3] * c * m) / Math.max(0.02, g[k] + g[3] * c * m), 0.04, 9); } return out; }
   // ---------- ręce ----------
   _rece() {
     const f = new XRControllerModelFactory(), ray = new THREE.BufferGeometry().setFromPoints([V(), V(0, 0, -1)]), R = this.renderer;
     this.rece = [0, 1].map((i) => {
       const c = R.xr.getController(i), g = R.xr.getControllerGrip(i), model = f.createControllerModel(g); g.add(model); this.rig.add(c, g); const l = new THREE.Line(ray, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, toneMapped: false })); l.scale.z = 2; l.visible = false; c.add(l);
       const h = { i, c, g, l, model, strona: null, zr: null, spust: false, chwyt: false, prev: [], p: V(), q: new THREE.Quaternion(), qg: new THREE.Quaternion(), v: V(), ost: V(), hist: [] };
-      c.addEventListener('connected', (e) => { h.zr = e.data; h.strona = e.data.handedness; this._przypnij(); }); c.addEventListener('disconnected', () => { h.zr = null; });
+      c.addEventListener('connected', (e) => { h.zr = e.data; h.strona = e.data.handedness; this._przypnij(); }); c.addEventListener('disconnected', () => { h.zr = null; if (h.spust) { h.spust = false; if (h.blok) h.blok = false; else this.on.spust?.(h, false); } if (h.chwyt) { h.chwyt = false; this.on.chwyt?.(h, false); } });
       c.addEventListener('selectstart', () => { this.audio.resume(); if (this.menu.mesh.visible) { if (this.menu.wsk >= 0 && h === this.menu.reka) this.akcja(this.menu.L[this.menu.wsk].act); h.blok = true; return; } h.spust = true; this.on.spust?.(h, true); });
       c.addEventListener('selectend', () => { h.spust = false; if (h.blok) h.blok = false; else this.on.spust?.(h, false); });
       c.addEventListener('squeezestart', () => { h.chwyt = true; this.on.chwyt?.(h, true); }); c.addEventListener('squeezeend', () => { h.chwyt = false; this.on.chwyt?.(h, false); });
@@ -89,7 +89,7 @@ export class Silnik {
     document.addEventListener('mousemove', (e) => { if (!zl()) return; const k = 0.0021 * this.czulosc * this.kamera.fov / 74; const mx = klam(e.movementX, -400, 400), my = klam(e.movementY, -400, 400); W.yaw -= mx * k; W.pitch = klam(W.pitch - my * k, -1.45, 1.45); W.dy += mx * k; W.dp += my * k; });
     el.addEventListener('mousedown', (e) => { if (!zl()) return; this.mysz[e.button] = true; this.on.mysz?.(e.button, true); }); addEventListener('mouseup', (e) => { if (this.mysz[e.button]) { this.mysz[e.button] = false; this.on.mysz?.(e.button, false); } }); el.addEventListener('contextmenu', (e) => e.preventDefault()); el.addEventListener('wheel', (e) => { if (zl()) this.on.kolko?.(Math.sign(e.deltaY)); }, { passive: true });
     addEventListener('keydown', (e) => { if (e.ctrlKey && !/Control/.test(e.code) || e.metaKey) return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.repeat) return; this.klaw.add(e.code); this.audio.resume(); if (e.code === 'KeyO' || e.code === 'Escape') { this.pokazMenu(document.getElementById('menu').style.display !== 'block'); return; } if (e.code === 'Space') this.skocz(); if (e.code === 'KeyC') this.P.chceKuc = !this.P.chceKuc; this.on.klawisz?.(e.code); });
-    addEventListener('keyup', (e) => this.klaw.delete(e.code)); addEventListener('blur', () => { this.klaw.clear(); this.mysz.fill(false); });
+    addEventListener('keyup', (e) => this.klaw.delete(e.code)); addEventListener('blur', () => { this.klaw.clear(); for (let b = 0; b < this.mysz.length; b++) if (this.mysz[b]) { this.mysz[b] = false; this.on.mysz?.(b, false); } });
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !this.xr && this.graTrwa?.() && document.getElementById('menu').style.display !== 'block') this.pokazMenu(true); });
   }
   skocz() { const P = this.P; if (!P.zyje || !P.grunt || this.pauza) return; if (P.chceKuc) { P.chceKuc = false; return; } P.vy = 4.7; P.grunt = false; this.on.skok?.(); }
@@ -141,7 +141,7 @@ export class Silnik {
   bladMapy() { this.bladWczytania = true; if (this.renderer.xr.isPresenting) setTimeout(() => window.doMenu?.(), 3000); }
   // ---------- strona ----------
   uruchom(klatka) {
-    const zeg = new THREE.Clock(); this.renderer.setAnimationLoop(() => { const dt = Math.min(0.05, zeg.getDelta()); klatka(dt); });
+    const zeg = new THREE.Clock(); let bl = 0; this.renderer.setAnimationLoop(() => { const dt = Math.min(0.05, zeg.getDelta()); try { klatka(dt); } catch (e) { if (bl++ < 5) console.error(e); } });   // jeden wyjątek nie może zatrzymać całej gry
     const b = document.getElementById('btn-vr'), u = document.getElementById('xr-note'); document.querySelectorAll('[data-act]').forEach((e) => { e.onclick = () => { this.akcja(e.dataset.act); e.blur(); if (e.closest('#menu') && !e.dataset.wybor) this.pokazMenu(false); }; });
     b.onclick = async () => {
       try {

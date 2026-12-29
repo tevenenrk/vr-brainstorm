@@ -238,41 +238,44 @@ function dwie(H, T, la, lb, bieg, out) {
 }
 const ciag = (n) => P[n].copy(REST[n]).applyQuaternion(W[PARENT[n]]).add(P[PARENT[n]]);
 const ZW_ST = [[0.1, -0.5, 0.36], [-0.1, -0.46, 0.33]], ZW_DL = [[0.13, -0.42, 0.36], [-0.13, -0.42, 0.36]];   // skulone: kostki względem bioder, dłonie względem klatki
+// nazwy stawów obu stron i lista kręgosłupa policzone raz: ta funkcja chodzi dla każdej postaci co klatkę i nie może sklejać napisów ani tworzyć tablic
+const _q3 = Q(), KREG = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head'], KONIEC = JOINT_NAMES.map((n) => /End$/.test(n));
+const BOKI = ['Left', 'Right'].map((S) => { const l = S === 'Left' ? 'L' : 'R', o = { s: S === 'Left' ? 1 : -1, l, le: l + 'e', lt: l + 't', fl: 'f' + l, kl: 'k' + l, al: 'a' + l }; for (const k of ['Shoulder', 'Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot', 'ToeBase']) o[k] = S + k; return o; });
 export function pozaZCelow(c, out) {
   P.Hips.fromArray(c.h); qe(W.Hips, c.hr); qe(W.Spine2, c.c);
   W.Spine.copy(W.Hips).slerp(W.Spine2, 0.33); W.Spine1.copy(W.Hips).slerp(W.Spine2, 0.68);
   qe(W.Head, c.g); W.Neck.copy(W.Spine2).slerp(W.Head, 0.5);
-  for (const n of ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head']) ciag(n);
+  for (let i = 0; i < KREG.length; i++) ciag(KREG[i]);
   const zw = c.zw[0];
-  for (const S of ['Left', 'Right']) {
-    const s = S === 'Left' ? 1 : -1, l = S === 'Left' ? 'L' : 'R';
+  for (let nb = 0; nb < 2; nb++) {
+    const Bk = BOKI[nb], s = Bk.s, l = Bk.l;
     // ręka: bark wysuwa się za daleko wyciągniętą dłonią
     _t.fromArray(c[l]).add(P.Neck); if (zw > 0) { _a.fromArray(ZW_DL[s > 0 ? 0 : 1]).applyQuaternion(W.Spine2).add(P.Neck); _t.lerp(_a, zw); }
-    W[S + 'Shoulder'].copy(W.Spine2); ciag(S + 'Shoulder'); ciag(S + 'Arm');
-    const wys = THREE.MathUtils.clamp((_t.distanceTo(P[S + 'Arm']) - 0.36) / 0.2, 0, 1), gora = THREE.MathUtils.clamp((_t.y - P[S + 'Arm'].y) / 0.4, 0, 1);
-    W[S + 'Shoulder'].multiply(_q.setFromEuler(E.set(0, -0.32 * s * wys, 0.3 * s * gora))); ciag(S + 'Arm');
-    _k.fromArray(c[l + 'e']); if (zw > 0) _k.lerp(_a.set(0.8 * s, -0.4, 0).applyQuaternion(W.Spine2), zw);
-    dwie(P[S + 'Arm'], _t, LA, LF, _k, P[S + 'ForeArm']); P[S + 'Hand'].copy(_t);
-    _x.subVectors(P[S + 'ForeArm'], P[S + 'Arm']).normalize(); _z2.subVectors(P[S + 'Hand'], P[S + 'ForeArm']).normalize();
-    _z.copy(_c).negate(); _z.addScaledVector(_x, -_z.dot(_x)).normalize(); _x.multiplyScalar(s); _y.crossVectors(_z, _x); baza(W[S + 'Arm'], _x, _y, _z);
-    _x.copy(_z2).multiplyScalar(s); _z.crossVectors(_x, _y).normalize(); _b.crossVectors(_z, _x); baza(W[S + 'ForeArm'], _x, _b, _z);
+    W[Bk.Shoulder].copy(W.Spine2); ciag(Bk.Shoulder); ciag(Bk.Arm);
+    const wys = THREE.MathUtils.clamp((_t.distanceTo(P[Bk.Arm]) - 0.36) / 0.2, 0, 1), gora = THREE.MathUtils.clamp((_t.y - P[Bk.Arm].y) / 0.4, 0, 1);
+    W[Bk.Shoulder].multiply(_q.setFromEuler(E.set(0, -0.32 * s * wys, 0.3 * s * gora))); ciag(Bk.Arm);
+    _k.fromArray(c[Bk.le]); if (zw > 0) _k.lerp(_a.set(0.8 * s, -0.4, 0).applyQuaternion(W.Spine2), zw);
+    dwie(P[Bk.Arm], _t, LA, LF, _k, P[Bk.ForeArm]); P[Bk.Hand].copy(_t);
+    _x.subVectors(P[Bk.ForeArm], P[Bk.Arm]).normalize(); _z2.subVectors(P[Bk.Hand], P[Bk.ForeArm]).normalize();
+    _z.copy(_c).negate(); _z.addScaledVector(_x, -_z.dot(_x)).normalize(); _x.multiplyScalar(s); _y.crossVectors(_z, _x); baza(W[Bk.Arm], _x, _y, _z);
+    _x.copy(_z2).multiplyScalar(s); _z.crossVectors(_x, _y).normalize(); _b.crossVectors(_z, _x); baza(W[Bk.ForeArm], _x, _b, _z);
     // skręt pięści względem świata: 0 = grzbietem do góry, π/2 = kciukiem do góry, π = wnętrzem do siebie; po połowie przedramię i nadgarstek
     _x.copy(_z2); _y.set(0, 1 - Math.abs(_x.y), -_x.y); _y.addScaledVector(_x, -_y.dot(_x)).normalize(); _a.crossVectors(_x, _y).multiplyScalar(s); // _a: kierunek „kciuka” przy skręcie 0
-    const lt = c[l + 't'][0]; _y.multiplyScalar(Math.cos(lt)).addScaledVector(_a, -Math.sin(lt));
+    const lt = c[Bk.lt][0]; _y.multiplyScalar(Math.cos(lt)).addScaledVector(_a, -Math.sin(lt));
     let tw = Math.atan2(_y.dot(_z), _y.dot(_b)) * (1 - zw); tw = THREE.MathUtils.clamp(tw, -1.9, 1.9);
-    W[S + 'ForeArm'].multiply(_q.setFromAxisAngle(OX, tw * 0.5)); W[S + 'Hand'].copy(W[S + 'ForeArm']).multiply(_q.setFromAxisAngle(OX, tw * 0.5));
+    W[Bk.ForeArm].multiply(_q.setFromAxisAngle(OX, tw * 0.5)); W[Bk.Hand].copy(W[Bk.ForeArm]).multiply(_q.setFromAxisAngle(OX, tw * 0.5));
     // noga
-    ciag(S + 'UpLeg'); const f = c['f' + l]; _t.set(f[0], f[1], f[2]); if (zw > 0) { _a.fromArray(ZW_ST[s > 0 ? 0 : 1]).applyQuaternion(W.Hips).add(P.Hips); _t.lerp(_a, zw); }
-    _k.fromArray(c['k' + l]); if (zw > 0) _k.lerp(_a.set(0.1 * s, 0.2, 1).applyQuaternion(W.Hips), zw);
-    dwie(P[S + 'UpLeg'], _t, LT, LS, _k, P[S + 'Leg']); P[S + 'Foot'].copy(_t);
-    _y.subVectors(P[S + 'UpLeg'], P[S + 'Leg']).normalize(); _z.copy(_c).addScaledVector(_y, -_c.dot(_y)).normalize(); _x.crossVectors(_y, _z); baza(W[S + 'UpLeg'], _x, _y, _z);
-    _y.subVectors(P[S + 'Leg'], P[S + 'Foot']).normalize(); _z.crossVectors(_x, _y).normalize(); _b.crossVectors(_y, _z); baza(W[S + 'Leg'], _b, _y, _z);
-    const [aw, ap] = c['a' + l], w = Math.min(1, Math.max(aw, zw));
-    qe(_q, [f[3], f[4], 0]); _q2.copy(W[S + 'Leg']).multiply(_q.clone().setFromAxisAngle(OX, zw > 0 ? 0.5 : ap)); W[S + 'Foot'].copy(_q).slerp(_q2, w);
+    ciag(Bk.UpLeg); const f = c[Bk.fl]; _t.set(f[0], f[1], f[2]); if (zw > 0) { _a.fromArray(ZW_ST[s > 0 ? 0 : 1]).applyQuaternion(W.Hips).add(P.Hips); _t.lerp(_a, zw); }
+    _k.fromArray(c[Bk.kl]); if (zw > 0) _k.lerp(_a.set(0.1 * s, 0.2, 1).applyQuaternion(W.Hips), zw);
+    dwie(P[Bk.UpLeg], _t, LT, LS, _k, P[Bk.Leg]); P[Bk.Foot].copy(_t);
+    _y.subVectors(P[Bk.UpLeg], P[Bk.Leg]).normalize(); _z.copy(_c).addScaledVector(_y, -_c.dot(_y)).normalize(); _x.crossVectors(_y, _z); baza(W[Bk.UpLeg], _x, _y, _z);
+    _y.subVectors(P[Bk.Leg], P[Bk.Foot]).normalize(); _z.crossVectors(_x, _y).normalize(); _b.crossVectors(_y, _z); baza(W[Bk.Leg], _b, _y, _z);
+    const aa = c[Bk.al], aw = aa[0], ap = aa[1], w = Math.min(1, Math.max(aw, zw));
+    _q.setFromEuler(E.set(f[3], f[4], 0, 'YXZ')); _q2.copy(W[Bk.Leg]).multiply(_q3.setFromAxisAngle(OX, zw > 0 ? 0.5 : ap)); W[Bk.Foot].copy(_q).slerp(_q2, w);
     // palce zostają na ziemi, gdy pięta się unosi
-    const pieta = (1 - w) * Math.max(0, Math.min(1, f[3])) * (f[1] < 0.24 ? 1 : 0); W[S + 'ToeBase'].copy(W[S + 'Foot']).multiply(_q.setFromAxisAngle(OX, -pieta * 0.85));
+    const pieta = (1 - w) * Math.max(0, Math.min(1, f[3])) * (f[1] < 0.24 ? 1 : 0); W[Bk.ToeBase].copy(W[Bk.Foot]).multiply(_q.setFromAxisAngle(OX, -pieta * 0.85));
   }
-  for (const n of JOINT_NAMES) { const p = PARENT[n]; if (/End$/.test(n)) out.rot[n].identity(); else out.rot[n].copy(p ? _q.copy(W[p]).invert().multiply(W[n]) : W[n]); }
+  for (let i = 0; i < JOINT_NAMES.length; i++) { const n = JOINT_NAMES[i], p = PARENT[n]; if (KONIEC[i]) out.rot[n].identity(); else out.rot[n].copy(p ? _q.copy(W[p]).invert().multiply(W[n]) : W[n]); }
   out.hips.copy(P.Hips); return out;
 }
 // pozycje stawów w układzie postaci z dowolnej pozy (do trafień i upadków)

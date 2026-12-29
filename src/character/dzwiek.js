@@ -33,7 +33,7 @@ const koniec = (zr, ost) => { glosy++; zr.onended = () => { glosy--; try { ost.d
 function wiatr(f0, f1, T, gl, q = 1, typ = 'bandpass', at = 0.01, op = 0) {
   if (glosy > MAX_GLOSOW) return; f0 *= ZW; f1 *= ZW; T /= ZW; at /= ZW; op /= ZW;
   const t = ctx.currentTime + op, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = szum; f.type = typ; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + T);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gl), t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + T); s.connect(f).connect(g).connect(cel); koniec(s, g); s.start(t, Math.random() * 0.5, T + 0.02);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gl), t + at); g.gain.exponentialRampToValueAtTime(0.0001, t + T); s.connect(f).connect(g).connect(cel); koniec(s, g); s.loop = true; s.start(t, Math.random() * 0.5); s.stop(t + T + 0.02);
 }
 function ton(f0, f1, T, gl, op = 0, typ = 'sine') {
   if (glosy > MAX_GLOSOW) return; f0 *= ZW; f1 *= ZW; T /= ZW; op /= ZW;
@@ -62,8 +62,8 @@ export function graj(co, sila = 1, strona = 0, odm = 0) {
   // rzeczy: tłuczone szkło, łamane drewno, brzęk metalu, wbite ostrze
   else if (co === 'szklo') {
     wiatr(5200, 2600, 0.16, 0.4 * s, 0.8, 'highpass', 0.002); wiatr(8000, 5000, 0.4, 0.1 * s, 3, 'bandpass', 0.05);
-    for (let i = 0; i < 6; i++) ton(2100 + Math.random() * 3800, 1800 + Math.random() * 2500, 0.08 + Math.random() * 0.28, 0.05 * s);
-    for (let i = 0; i < 5; i++) ton(2600 + Math.random() * 4200, 2200 + Math.random() * 3000, 0.05 + Math.random() * 0.12, 0.028 * s, 0.07 + Math.random() * 0.32);   // odłamki sypią się na podłogę
+    for (let i = 0; i < 4; i++) ton(2100 + Math.random() * 3800, 1800 + Math.random() * 2500, 0.08 + Math.random() * 0.28, 0.06 * s);
+    for (let i = 0; i < 3; i++) ton(2600 + Math.random() * 4200, 2200 + Math.random() * 3000, 0.05 + Math.random() * 0.12, 0.034 * s, 0.07 + Math.random() * 0.32);   // odłamki sypią się na podłogę
   }
   else if (co === 'drewno') { wiatr(1900 * r, 260, 0.1, 0.5 * s, 1.4, 'bandpass', 0.002); ton(320 * r, 120, 0.09, 0.25 * s); wiatr(3200, 900, 0.06, 0.25 * s, 2, 'bandpass', 0.03); wiatr(2400 * r, 700, 0.04, 0.16 * s, 2.5, 'bandpass', 0.002, 0.05 + Math.random() * 0.04); ton(150 * r, 70, 0.12, 0.14 * s, 0.01); }
   else if (co === 'metal') { const f = 700 + Math.random() * 500; for (const [k, g] of [[1, 0.09], [2.76, 0.07], [5.4, 0.045], [8.9, 0.02], [11.3, 0.012]]) ton(f * k, f * k * 0.985, 0.18 + 0.4 / k, g * s); wiatr(4000, 1500, 0.04, 0.2 * s, 0.8, 'highpass', 0.001); ton(f * 0.5, f * 0.49, 0.22, 0.035 * s); }

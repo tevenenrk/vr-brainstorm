@@ -146,6 +146,24 @@ Pliki w `src/arena/`: `miecze.js` (gra), `klinga.js` (fizyka klingi), `szermierk
 - **Rzeczy zderzają się ze sobą:** rzucona butelka tłucze butelki na stole, krzesło zmiata kufle. Każda rzecz jest do tego kapsułą wzdłuż swojej najdłuższej osi, a lekkie muśnięcie nie budzi leżących rzeczy.
 - **Dźwięk:** wszystkie odgłosy walki idą przez wspólny pogłos sali i kompresor, są słyszalne z lewej albo prawej strony, a wysokość każdego uderzenia jest lekko losowana. Doszły: trzask przy mocnym ciosie w głowę, tąpnięcie nokautu, własny ból, bicie serca przy małym życiu, kroki zależne od podłogi (marmur, beton, kafle, dywan), kroki przeciwników, sygnał wyczyszczonej sali i wejście szefa. Pogłos i cichy szum zmieniają się z pomieszczeniem, a muzyka poza salą taneczną dochodzi stłumiona, jak zza ściany.
 - **Płynność:** nowe efekty korzystają z gotowych pul i stałej liczby shaderów. Gdy gogle nie nadążają, gra najpierw wyłącza cętki i dalekie cienie, potem poświaty.
+- **Muzyka szefa:** przy wejściu do sali z szefem dochodzi trzecia, cięższa warstwa muzyki.
+
+**Fizyka i poprawki błędów:**
+
+- **Ciało nie wylatuje przez sufit ani przez ścianę:** podłogą dla części ciała jest tylko to, na czym ta część już prawie leży (dawniej każdy blat do 35 cm wyżej jednym szarpnięciem wyrzucał całe ciało w górę — aż na dach, co blokowało etap). Nad głową jest strop, a szybka część ciała sprawdza tor od poprzedniej klatki, więc nie przelatuje przez cienką ścianę do sąsiedniej sali ani poza budynek.
+- **Rzucone rzeczy nie zawisają w powietrzu:** zderzenie w locie liczone jest względem ściany, a nie wzdłuż toru (dawniej co trzecia rzecz rzucona wzdłuż ściany albo nisko nad podłogą stawała w miejscu). Rzeczy leżące na rozbitym krześle czy skrzynce spadają.
+- **Blok pustą ręką w goglach** nie zatrzymuje już gry, a pojedynczy błąd w klatce nie zamraża obrazu.
+- **Przeciwnicy:** strzelec, któremu skończyły się naboje, nie blokuje ognia pozostałym; ten, kto podniósł broń palną, oddaje kolejkę do ataku wręcz; rozbita butelka w ręku przeciwnika zostaje w jego ręku jako tulipan (dawniej dawała nieskończone punkty za „odebranie”).
+- **Etapy:** sala nie jest „czysta” w chwili, gdy właśnie wchodzi ostatni z posiłków; żywy przeciwnik, który mimo wszystko znalazł się poza areną, wraca wejściem do sali; nowa gra nie dziedziczy dymu, komunikatów ani odporności z poprzedniej.
+- **Sterowanie:** unik w goglach naprawdę przesuwa gracza; z jednym kontrolerem widać drugą rękę; rozłączony kontroler puszcza spust i chwyt; przełączenie okna nie zostawia wciśniętego bloku ani ognia; pauza blokuje rzut trzymanym; próba odebrania broni nieoszołomionemu szefowi nie wyrzuca własnej.
+- **Dźwięk przestrzenny** zaczyna się od razu we właściwym miejscu (dawniej początek strzału brzmiał z miejsca poprzedniego dźwięku), a promień wzroku i kul idący dokładnie wzdłuż osi mapy nie przechodzi przez ściany.
+
+**Wydajność (żeby nie cięło):**
+
+- **Nic nie doczytuje się w walce:** zaraz po wczytaniu jedna klatka rysuje w rogu ekranu wszystko, co czeka w zapasie, więc karta dostaje siatki i kości każdej postaci od razu (dawniej ok. 0,5 MB przy pierwszym pojawieniu się każdego przeciwnika — razem ponad 2 MB w trakcie gry).
+- **Odblaski lamp na podłodze** są pogrupowane salami: piksel podłogi liczy tylko lampy swojej sali zamiast sprawdzać wszystkie 40. Obraz jest identyczny, a ujęcia na podłogę rysują się w teście o 30–65% szybciej.
+- **Mniej śmieci w pamięci:** fizyka ciała, pozy postaci, przenoszenie pozy na model i zderzenia ze światem nie tworzą już co klatkę tablic, napisów ani obiektów — w ustalonej walce z pięcioma przeciwnikami zostaje ok. 49 kB na klatkę zamiast 115 kB, czyli rzadsze przerwy na sprzątanie pamięci.
+- **Strzał ze śrutówki** zostawia najwyżej trzy rany na osobę (osiem naraz przycinało klatkę).
 
 Pliki: `jeden.js` (gra), `napastnik.js` (przeciwnik z bronią), `bezwlad.js` (fizyka trafionego ciała), `rany.js` (rany, odcinanie, krew), `przedmioty.js` (rzeczy i ich fizyka), `wyglad.js` (różny wygląd ludzi, czapki i okulary), `klub.js` (mapa), `klub-swiatla.js` (parkiet, ekran, reflektory, lustrzana kula), `blask.js` (światło lamp na postaciach, poświaty). Dźwięki walki są w `src/character/dzwiek.js`, muzyka w `muzyka.js`. Tekstury klubu robi `narzedzia/klub-tekstury.py`.
 

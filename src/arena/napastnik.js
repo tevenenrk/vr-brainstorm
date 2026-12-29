@@ -98,7 +98,7 @@ export class Napastnik extends Zbir {
         const c = this.celC; if (this.zaslona && this.ogl > 0) celeRuchu('blok', 0.3, c); else this._garda(c); if (this.trzymany) { const w = Math.sin(this.czas * 9) * 0.03; c.L[0] = 0.07 + w; c.L[1] = 0.0; c.L[2] = 0.17; c.R[0] = -0.06 + w; c.R[1] = 0.02; c.R[2] = 0.16; c.c[0] = -0.16 + w; c.c[1] = w * 3; c.g[0] = -0.3; c.g[1] = w * 4; } else this.chod *= Math.max(0, 1 - dt * 8); this._bolPoza(c, dt);
         mieszajCele(c, c, 0, this.cele); pozaZCelow(c, this.pozaC); pozycjeStawow(this.pozaC, this.stC); u.celuj(this.stC);
       }
-      const moc = u.swiat(T, g, sk); if (moc > 2.2) this.na('sciana', moc); if (hak) { this._celeHakow(); const P = this.S.P; u.odsun(_a.copy(P.p).sub(g.position).applyQuaternion(_q.copy(g.quaternion).invert()).divideScalar(sk), 0.15); } u.krok(dt);
+      const moc = u.swiat(T, g, sk, dt); if (moc > 2.2) this.na('sciana', moc); if (hak) { this._celeHakow(); const P = this.S.P; u.odsun(_a.copy(P.p).sub(g.position).applyQuaternion(_q.copy(g.quaternion).invert()).divideScalar(sk), 0.15); } u.krok(dt);
       if (u.nogi) { // układ postaci idzie za biodrami, a ściany zatrzymują całe ciało
         const c = u.c, x = u.x, dx = (x[0].x + x[1].x - c[0].x - c[1].x) / 2, dz = (x[0].z + x[1].z - c[0].z - c[1].z) / 2; { g.position.add(_a.set(dx, 0, dz).multiplyScalar(sk).applyQuaternion(g.quaternion)); u.przesun(-dx, 0, -dz); T.wypchnij(g.position, 0.24, 1.5); }
         const y = T.podloga(g.position.x, g.position.y, g.position.z, 0.15), d = y - g.position.y; if (y > -40 && Math.abs(d) > 1e-4) { const q = d * Math.min(1, dt * 14); g.position.y += q; u.przesun(0, -q / sk, 0); this.podloga = y; }
@@ -149,7 +149,7 @@ export class Napastnik extends Zbir {
     // rzuca tym, co ma, gdy gracz jest dalej
     if (this.bron && !this.strzelec && this.stan === 'garda' && this.cdP <= 0 && C.zyje) { this.cdP = rnd(0.8, 1.6); const d = Math.hypot(C.p.x - p.x, C.p.z - p.z); if (d > 2.4 && d < 7 && !this.R.szef && (this.bron.R.palna || Math.random() < (this.bron.R.kruche ? 0.3 : 0.12)) && this._widzi(C, T)) { this.zagraj('rzut'); this.rzuca = true; } }
     if (this.rzuca) { if (this.stan !== 'ruch' || this.ruch !== 'rzut' || !this.bron) this.rzuca = false; else if (this.t > 0.5) { this.rzuca = false; const e = this.bron; this.odloz(); G.rzut(this, e); } }
-    if (this.strzelec) this._strzelec(dt, G, C, T, p); else { this.cel01 = Math.max(0, this.cel01 - dt * 4); super.mysl(dt, G); }
+    if (this.strzelec) { this.zeton = false; this._strzelec(dt, G, C, T, p); } else { if (this.celuje) { this.celuje = false; this.celT = 0; } this.cel01 = Math.max(0, this.cel01 - dt * 4); super.mysl(dt, G); }
   }
   // biegnie po broń leżącą kilka kroków dalej; rezygnuje, gdy ktoś ją zabrał, trwa to za długo albo gracz stoi obok
   _poBron(dt, G, C, T, p) {

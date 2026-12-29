@@ -110,7 +110,7 @@ export function createRetargeter(target, source, opts = {}) {
   }
   const fq = new THREE.Quaternion(), fq2 = new THREE.Quaternion();
   function fingerQ(b, f) {
-    const v = source.fingers[f.s]; let c = f.group.length > 1 ? Math.min(...f.group.map(i => v[i])) : v[f.group[0]];
+    const v = source.fingers[f.s], g = f.group; let c = v[g[0]]; for (let i = 1; i < g.length; i++) if (v[g[i]] < c) c = v[g[i]];   // najmniejsze zgięcie z grupy, bez tablic tworzonych co klatkę
     fq.identity();
     if (f.fi === 0) { if (c < 0) fq.setFromAxisAngle(f.out, -c * (f.j ? 0.12 : 0.45)); else { b.quaternion.copy(f.bind).slerp(f.full, c); return; } }
     else { fq.setFromAxisAngle(f.axis, c * JOINTS[f.j]); if (f.j === 0 && v[5]) fq.premultiply(fq2.setFromAxisAngle(f.out, f.sg * SPREAD[f.fi] * v[5])); }
@@ -162,9 +162,19 @@ export function createRetargeter(target, source, opts = {}) {
   // ASSETY_VR: w części plików biodra leżą 8–10 cm obok osi modelu; bez tego postać przeskakiwała po każdym obrocie w miejscu
   { const o = SRP[BI.Hips].clone().applyQuaternion(yawQ).multiplyScalar(scale); hipBind.x = o.x; hipBind.z = o.z; }
   const hipsParent = hips.parent; // zwykle węzeł Armature
-  const tmpQ = new THREE.Quaternion(), tmpP = new THREE.Vector3(), worldQ = new Map(), parentM = new THREE.Matrix4(), parentQ = new THREE.Quaternion();
+  const tmpQ = new THREE.Quaternion(), tmpP = new THREE.Vector3(), worldQ = new Map(), parentM = new THREE.Matrix4(), tmpM = new THREE.Matrix4(), parentQ = new THREE.Quaternion();
   const yawInv = yawQ.clone().invert();
 
+  let nrKl = 0; const wezQ = (b) => { let q = worldQ.get(b); if (!q) worldQ.set(b, q = new THREE.Quaternion()); q._kl = nrKl; return q; };
+  const przelicz = (b) => {
+    if (!b.isBone && b !== hips) return;
+    const pq = b === hips ? parentQ : worldQ.get(b.parent);
+    if (!pq || b !== hips && pq._kl !== nrKl) return;
+    const it = info.get(b), fg = fingerInfo.get(b); if (fg) { fingerQ(b, fg); wezQ(b).copy(pq).multiply(b.quaternion).normalize(); return; }
+    if (!it) { wezQ(b).copy(pq).multiply(b.quaternion).normalize(); return; } // ASSETY_VR: kości spoza mapy (palce, peleryna) zostają bez zmian; przeliczanie ich z samych siebie narastało co klatkę i po kilkunastu sekundach rozrywało siatkę
+    const wq = wezQ(b).copy(yawQ).multiply(SQ[BI[it.n]]).multiply(it.off);
+    wq.normalize(); b.quaternion.copy(pq).invert().multiply(wq).normalize();
+  };
   function update() {
     if (opts.followRoot !== false) { // korzeń modelu podąża za ruchem postaci źródłowej
       target.position.copy(source.rig.position); target.quaternion.copy(source.rig.quaternion).multiply(yawInv);
@@ -173,20 +183,13 @@ export function createRetargeter(target, source, opts = {}) {
     // układ rodzica bioder względem korzenia modelu
     parentM.copy(rootInvM.copy(target.matrixWorld).invert()).multiply(hipsParent.matrixWorld);
     hipsParent.getWorldQuaternion(parentQ); target.getWorldQuaternion(tmpQ); parentQ.premultiply(tmpQ.invert());
-    worldQ.clear();
-    hips.traverse(b => {
-      if (!b.isBone && b !== hips) return;
-      const pq = b === hips ? parentQ : worldQ.get(b.parent);
-      if (!pq) return;
-      const it = info.get(b); let wq; const fg = fingerInfo.get(b); if (fg) { fingerQ(b, fg); worldQ.set(b, pq.clone().multiply(b.quaternion).normalize()); return; }
-      if (it) wq = yawQ.clone().multiply(SQ[BI[it.n]]).multiply(it.off);
-      else { worldQ.set(b, pq.clone().multiply(b.quaternion).normalize()); return; } // ASSETY_VR: kości spoza mapy (palce, peleryna) zostają bez zmian; przeliczanie ich z samych siebie narastało co klatkę i po kilkunastu sekundach rozrywało siatkę
-      wq.normalize(); b.quaternion.copy(pq).invert().multiply(wq).normalize();
-      worldQ.set(b, wq);
-    });
+    // Obrót każdej kości w świecie trzymany jest w jednym, stałym kwaternionie (znacznik _kl mówi, czy policzono go w tej klatce).
+    // Dawniej każda kość każdej postaci dostawała co klatkę nowy obiekt — dziesiątki kilobajtów śmieci na klatkę i przycięcia w goglach.
+    nrKl++;
+    hips.traverse(przelicz);
     // pozycja bioder: przesunięcie względem pozy T, przeskalowane do wzrostu postaci
     tmpP.copy(SP[0]).sub(SRP[0]).applyQuaternion(yawQ).multiplyScalar(scale).add(hipBind); tmpP.y += lift; hipsPos.copy(tmpP); reachArms();
-    hips.position.copy(tmpP.applyMatrix4(parentM.clone().invert()));
+    hips.position.copy(tmpP.applyMatrix4(tmpM.copy(parentM).invert()));
   }
   return { update, map, missing, scale, hand, PALM };
 }

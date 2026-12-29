@@ -30,6 +30,9 @@ export const ODRUCH = { lL: [0.4, 0.05, 0.12], lR: [-0.4, 0.05, 0.12], dL: [0.44
 const _a = V(), _b = V(), _c = V(), _d = V(), _m = new THREE.Matrix4(), _q = Q(), _x = V(), _y = V(), _z = V();
 const klatka = (q, gora, bok) => { _y.copy(gora).normalize(); _x.copy(bok).addScaledVector(_y, -bok.dot(_y)).normalize(); _z.crossVectors(_x, _y); return q.setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); };
 
+// indeksy punktów i nazwy stawów obu stron policzone raz (poza() chodzi dla każdej postaci co klatkę: bez sklejania napisów i tablic w locie)
+const BOKI = ['L', 'R'].map((S) => { const D = S === 'L' ? 'Left' : 'Right', o = { s: S === 'L' ? 1 : -1, ka: 'a' + S, kl: 'l' + S }; for (const k of ['r', 'l', 'd', 'b', 'k', 's', 'p']) o['i' + k] = I[k + S]; for (const k of ['Shoulder', 'Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot', 'ToeBase']) o[k] = D + k; return o; });
+const KONIEC = JOINT_NAMES.map((n) => /End$/.test(n));
 export class Upadek {
   constructor() { this.x = N.map(() => V()); this.o = N.map(() => V()); this.qB = Q(); this.qK = Q(); this.bieg = {}; for (const k of ['aL', 'aR', 'lL', 'lR']) this.bieg[k] = V(); this.t = 0; this.cisza = 0; this.spokoj = false; }
   // st: pozycjeStawow(...) teraz, stPrzed: chwilę wcześniej (dt) — z nich prędkość początkowa
@@ -87,24 +90,24 @@ export class Upadek {
     W.Hips.copy(this.qB); W.Spine2.copy(this.qK); W.Spine.copy(W.Hips).slerp(W.Spine2, 0.33); W.Spine1.copy(W.Hips).slerp(W.Spine2, 0.68);
     out.hips.set(0, 0.055, 0).applyQuaternion(W.Hips).add(bio);
     klatka(W.Head, _a.subVectors(x[I.glowa], x[I.szyja]), _c.subVectors(x[I.rL], x[I.rR])); W.Neck.copy(W.Spine2).slerp(W.Head, 0.5);
-    for (const S of ['L', 'R']) {
-      const s = S === 'L' ? 1 : -1, D = S === 'L' ? 'Left' : 'Right';
-      W[D + 'Shoulder'].copy(W.Spine2);
+    for (let nb = 0; nb < 2; nb++) {
+      const Bk = BOKI[nb], s = Bk.s;
+      W[Bk.Shoulder].copy(W.Spine2);
       // ręka: płaszczyzna zgięcia łokcia, przy prostej ręce pamięta poprzednią
-      const A = x[I['r' + S]], B = x[I['l' + S]], C = x[I['d' + S]]; _x.subVectors(B, A).normalize(); _d.subVectors(C, B).normalize(); const bg = this.bieg['a' + S];
+      const A = x[Bk.ir], B = x[Bk.il], C = x[Bk.id]; _x.subVectors(B, A).normalize(); _d.subVectors(C, B).normalize(); const bg = this.bieg[Bk.ka];
       _a.copy(_d).addScaledVector(_x, -_d.dot(_x)); const zg = _a.length(); if (zg > 0.12) bg.lerp(_a.multiplyScalar(1 / zg), 0.35).normalize();
       _z.copy(bg).addScaledVector(_x, -bg.dot(_x)); if (_z.lengthSq() < 1e-4) _z.set(0, 0, 1).applyQuaternion(W.Spine2).addScaledVector(_x, -_z.dot(_x)); _z.normalize();
-      _x.multiplyScalar(s); _y.crossVectors(_z, _x).normalize(); W[D + 'Arm'].setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
-      _x.copy(_d).multiplyScalar(s); _z.crossVectors(_x, _y).normalize(); _y.crossVectors(_z, _x); W[D + 'ForeArm'].setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); W[D + 'Hand'].copy(W[D + 'ForeArm']);
+      _x.multiplyScalar(s); _y.crossVectors(_z, _x).normalize(); W[Bk.Arm].setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
+      _x.copy(_d).multiplyScalar(s); _z.crossVectors(_x, _y).normalize(); _y.crossVectors(_z, _x); W[Bk.ForeArm].setFromRotationMatrix(_m.makeBasis(_x, _y, _z)); W[Bk.Hand].copy(W[Bk.ForeArm]);
       // noga
-      const H = x[I['b' + S]], K = x[I['k' + S]], F = x[I['s' + S]], T = x[I['p' + S]], bn = this.bieg['l' + S];
+      const H = x[Bk.ib], K = x[Bk.ik], F = x[Bk.is], T = x[Bk.ip], bn = this.bieg[Bk.kl];
       _y.subVectors(H, K).normalize(); _d.subVectors(K, F).normalize(); _a.copy(_d).addScaledVector(_y, -_d.dot(_y)); const zn = _a.length();
       _z.set(0, 0, 1).applyQuaternion(W.Hips); if (zn > 0.14) _z.lerp(_a.multiplyScalar(1 / zn), 0.7); bn.lerp(_z, 0.4).normalize();
-      _z.copy(bn).addScaledVector(_y, -bn.dot(_y)); if (_z.lengthSq() < 1e-4) _z.set(0, 0, 1).applyQuaternion(W.Hips); _z.normalize(); _x.crossVectors(_y, _z).normalize(); W[D + 'UpLeg'].setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
-      _y.copy(_d); _z.crossVectors(_x, _y).normalize(); _x.crossVectors(_y, _z); W[D + 'Leg'].setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
-      _z.subVectors(T, F).normalize(); _y.crossVectors(_z, _x).normalize(); _x.crossVectors(_y, _z); W[D + 'Foot'].setFromRotationMatrix(_m.makeBasis(_x, _y, _z)).multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), -0.414)); W[D + 'ToeBase'].copy(W[D + 'Foot']);
+      _z.copy(bn).addScaledVector(_y, -bn.dot(_y)); if (_z.lengthSq() < 1e-4) _z.set(0, 0, 1).applyQuaternion(W.Hips); _z.normalize(); _x.crossVectors(_y, _z).normalize(); W[Bk.UpLeg].setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
+      _y.copy(_d); _z.crossVectors(_x, _y).normalize(); _x.crossVectors(_y, _z); W[Bk.Leg].setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
+      _z.subVectors(T, F).normalize(); _y.crossVectors(_z, _x).normalize(); _x.crossVectors(_y, _z); W[Bk.Foot].setFromRotationMatrix(_m.makeBasis(_x, _y, _z)).multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), -0.414)); W[Bk.ToeBase].copy(W[Bk.Foot]);
     }
-    for (const n of JOINT_NAMES) { const p = PARENT[n]; if (/End$/.test(n)) out.rot[n].identity(); else out.rot[n].copy(p ? _q.copy(W[p]).invert().multiply(W[n]) : W[n]); }
+    for (let i = 0; i < JOINT_NAMES.length; i++) { const n = JOINT_NAMES[i], p = PARENT[n]; if (KONIEC[i]) out.rot[n].identity(); else out.rot[n].copy(p ? _q.copy(W[p]).invert().multiply(W[n]) : W[n]); }
     return out;
   }
 }

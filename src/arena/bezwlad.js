@@ -6,13 +6,16 @@ import { JOINT_NAMES, PARENT } from '../character/rig.js';
 // ciągną ciało z powrotem do postawy, a nogi robią kroki tam, gdzie trzeba podeprzeć lecący tułów. Gdy pęd jest za duży albo mięśnie
 // za słabe, to samo ciało po prostu się przewraca — nie ma tu żadnych nagranych reakcji.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), klam = (x, a, b) => Math.max(a, Math.min(b, x));
-const H = 1 / 120, G = 9.81, OM = 3.36, _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _f = V(), _q = Q(), _q2 = Q(), _q3 = Q(), _g = V(), OYY = V(0, 1, 0), _w = { x: 0, y: 0, z: 0 };
+const H = 1 / 120, G = 9.81, OM = 3.36, _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _f = V(), _q = Q(), _q2 = Q(), _q3 = Q(), _g = V(), OYY = V(0, 1, 0), _w = { x: 0, y: 0, z: 0 }, _pn = [0, 0];
 const LUZ = 0.012; // o tyle broń może się ruszać w ranie bez ciągnięcia ciała (m)
 const GLOWA = V(0, 0.09, 0.01), STAW = { bL: 'LeftUpLeg', bR: 'RightUpLeg', br: 'Spine1', rL: 'LeftArm', rR: 'RightArm', szyja: 'Neck', lL: 'LeftForeArm', lR: 'RightForeArm', dL: 'LeftHand', dR: 'RightHand', kL: 'LeftLeg', kR: 'RightLeg', sL: 'LeftFoot', sR: 'RightFoot', pL: 'LeftToeBase', pR: 'RightToeBase' };
 const NR = N.length, bL = I.bL, bR = I.bR, SZ = I.szyja, GL = I.glowa, BR = I.br;
 // mięśnie: [punkt, względem którego punktu, sprężystość, tłumienie]
 const MIESNIE = [['br', null, 170, 17], ['szyja', null, 125, 15], ['rL', null, 125, 15], ['rR', null, 125, 15], ['glowa', 'szyja', 170, 12], ['lL', 'szyja', 105, 9], ['lR', 'szyja', 105, 9], ['dL', 'szyja', 120, 10], ['dR', 'szyja', 120, 10]].map(([n, o, k, t]) => [I[n], o ? I[o] : -1, k, t]);
 const SCIANY = [BR, SZ, GL, bL, bR, I.dL, I.dR, I.kL, I.kR, I.sL, I.sR];
+// stałe do pętli liczonych 120 razy na sekundę dla każdej postaci: żadnych tablic ani napisów tworzonych w locie (śmieci = przycięcia)
+const KONIEC = JOINT_NAMES.map((n) => /End$/.test(n)), LR = ['L', 'R'], BIOD = [I.bL, I.bR], KOL = [I.kL, I.kR], STOP = [I.sL, I.sR], PALC = [I.pL, I.pR], IS = { L: I.sL, R: I.sR };
+const ODR = Object.keys(ODRUCH).map((n) => ({ i: I[n], gora: n[0] === 'l' || n[0] === 'd', v: ODRUCH[n] }));
 // odcinki ciała, za które można złapać albo w które wbija się ostrze: [punkt, punkt, promień, czy to tułów]
 const ODC = [['szyja', 'br', 0.15, 1], ['br', 'bL', 0.13, 1], ['br', 'bR', 0.13, 1], ['bL', 'bR', 0.13, 1], ['szyja', 'rL', 0.09, 1], ['szyja', 'rR', 0.09, 1], ['szyja', 'glowa', 0.1, 1], ['rL', 'lL', 0.06], ['lL', 'dL', 0.05], ['rR', 'lR', 0.06], ['lR', 'dR', 0.05], ['bL', 'kL', 0.09], ['kL', 'sL', 0.065], ['bR', 'kR', 0.09], ['kR', 'sR', 0.065]].map(([a, b, r, t]) => [I[a], I[b], r, t || 0]);
 // co znika razem z odciętą częścią
@@ -20,7 +23,7 @@ const BRAK = { glowa: [], przedL: ['dL'], przedR: ['dR'], ramL: ['lL', 'dL'], ra
 
 export class Bezwlad extends Upadek {
   constructor() {
-    super(); const T = () => N.map(() => V()); this.c = T(); this.xp = T(); this.xi = T(); this.m = MASA.slice(); this.dno = new Float32Array(NR); this.slab = new Float32Array(NR); this.brak = new Uint8Array(NR);
+    super(); const T = () => N.map(() => V()); this.c = T(); this.xp = T(); this.xi = T(); this.m = MASA.slice(); this.dno = new Float32Array(NR); this.strop = new Float32Array(NR).fill(99); this.pw = T(); this.pwOk = false; this.slab = new Float32Array(NR); this.brak = new Uint8Array(NR);
     this.stopa = { L: { p: V(), a: V(), b: V(), t: 1, T: 0.2 }, R: { p: V(), a: V(), b: V(), t: 1, T: 0.2 } }; this.dq = {}; for (const n of JOINT_NAMES) this.dq[n] = Q(); this.biegC = {}; for (const k in this.bieg) this.biegC[k] = V(0, 0, 1); this.tmp = { rot: {}, hips: V() }; for (const n of JOINT_NAMES) this.tmp.rot[n] = Q();
     this.nogi = false; this.waga = 0; this.bol = null; this.trzym = false; this.martwy = false; this.gasnie = 0; this.uderzyl = null; this.vb = V(); this.bio = V(); this.srodek = V(); this.wych = 0; this.krokow = 0; this.ug = 0; this.tU = 0; this.maxTon = 1; this.noga = { L: 0, R: 0 }; this.kl = 0; this.haki = []; this.nWsp = 0; this.poz = { zg: 0, bok: 0, gl: 0, glB: 0 };
   }
@@ -29,7 +32,7 @@ export class Bezwlad extends Upadek {
   utnij(co) { for (const n of BRAK[co] || []) { this.brak[I[n]] = 1; this.m[I[n]] = 0.05; } if (/gol|udo/.test(co)) this.noga[co.slice(-1)] = 1; }
   // st: stawy w tej chwili, stP: chwilę wcześniej; v: prędkość całej postaci (jej układ, m/s); stoi: nogi trzymają
   start(st, stP, dt, v = null, stoi = true) {
-    super.start(st, stP, dt); if (v) for (const o of this.o) o.addScaledVector(v, -H); this.x.forEach((x, i) => this.xp[i].copy(x)); this.dno.fill(0); this.nogi = stoi; this.waga = 1; this.tU = 0; this.kl = 0; this.ton = this.maxTon; this.bol = null; this.slab.fill(0); this.krokow = 0; this.wych = 0; this.ug = 0; this.uderzyl = null;
+    super.start(st, stP, dt); if (v) for (const o of this.o) o.addScaledVector(v, -H); this.x.forEach((x, i) => this.xp[i].copy(x)); this.dno.fill(0); this.strop.fill(99); this.pwOk = false; this.nogi = stoi; this.waga = 1; this.tU = 0; this.kl = 0; this.ton = this.maxTon; this.bol = null; this.slab.fill(0); this.krokow = 0; this.wych = 0; this.ug = 0; this.uderzyl = null;
     for (const S of ['L', 'R']) { const f = this.stopa[S]; f.t = 1; f.p.copy(this.x[I['s' + S]]); } this.celuj(st); for (const k in this.bieg) this.bieg[k].copy(this.biegC[k]);
   }
   // postawa, do której wracają mięśnie (stawy z animacji). Zapamiętuje też, czym różni się od pozy odtworzonej z punktów (skręt dłoni itp.)
@@ -84,39 +87,39 @@ export class Bezwlad extends Upadek {
   przesun(x, y, z) { for (const L of [this.x, this.o, this.xp]) for (const p of L) { p.x += x; p.y += y; p.z += z; } for (const S of ['L', 'R']) { const f = this.stopa[S]; for (const p of [f.p, f.a, f.b]) { p.x += x; p.y += y; p.z += z; } } for (const k of this.haki) for (const p of [k.T, k.cel]) { p.x += x; p.y += y; p.z += z; } }
   krok(dt) { this.reszta = Math.min(0.06, this.reszta + dt); while (this.reszta >= H) { for (const k of this.haki) k.T.lerp(k.cel, 1 / Math.max(1, Math.floor(this.reszta / H))); this.reszta -= H; for (let i = 0; i < NR; i++) this.xp[i].copy(this.x[i]); this._krok(H); } if (!this.nogi) this.waga = Math.max(0, this.waga - dt * 2.6); }
   _krok(h) {
-    const { x, o, m, dno, brak } = this; this.t += h; this.tU += h; this.kl += h; let mx = 0; const gh = G * h * h;
-    if (this.martwy) this.ton = Math.max(0, this.ton - h * this.gasnie); else if (this.nogi) this.ton = Math.min(this.maxTon, this.ton + h * 1.25); for (let i = 0; i < NR; i++) this.slab[i] = Math.max(0, this.slab[i] - h * 1.5); if (!this.martwy) for (const S of ['L', 'R']) this.noga[S] = Math.max(brak[I['s' + S]] ? 1 : 0, this.noga[S] - h * 0.7);
+    const { x, o, m, dno, brak, strop } = this; this.t += h; this.tU += h; this.kl += h; let mx = 0; const gh = G * h * h;
+    if (this.martwy) this.ton = Math.max(0, this.ton - h * this.gasnie); else if (this.nogi) this.ton = Math.min(this.maxTon, this.ton + h * 1.25); for (let i = 0; i < NR; i++) this.slab[i] = Math.max(0, this.slab[i] - h * 1.5); if (!this.martwy) for (let s = 0; s < 2; s++) { const S = LR[s]; this.noga[S] = Math.max(brak[STOP[s]] ? 1 : 0, this.noga[S] - h * 0.7); }
     for (let i = 0; i < NR; i++) { _a.subVectors(x[i], o[i]); const v = _a.length(); if (i < 7) mx = Math.max(mx, v / h); _a.multiplyScalar(x[i].y <= dno[i] + PROM[i] + 0.004 ? 0.985 : 0.9985); if (v > 0.1) _a.multiplyScalar(0.1 / v); o[i].copy(x[i]); x[i].add(_a); x[i].y -= gh; }
     this.osie(); if (this.nogi) this._stoj(h); else this._lec(h);
     const nogi = this.nogi, st = this.stopa, haki = this.haki; for (const k of haki) { if (k.os) this._tarcie(k, h); k.lp = 0; k.lv.set(0, 0, 0); } if (!nogi && haki.some((k) => k.os)) this.hamuj(2.5 * h); // bezwładne ciało na broni nie huśta się jak wahadło
     for (let it = 0; it < 7; it++) {
       for (let j = 0; j < WIEZY.length; j++) { const W = WIEZY[j], a = W[0], b = W[1], mn = W[2], mxd = W[3]; const A = x[a], B = x[b], ex = B.x - A.x, ey = B.y - A.y, ez = B.z - A.z, d = Math.sqrt(ex * ex + ey * ey + ez * ez) || 1e-6, c = d < mn ? mn : d > mxd ? mxd : d; if (c === d || (brak[a] || brak[b]) && mxd === 9) continue; const wa = 1 / m[a], wb = 1 / m[b], k = W[4] * (d - c) / d / (wa + wb), ka = k * wa, kb = k * wb; A.x += ex * ka; A.y += ey * ka; A.z += ez * ka; B.x -= ex * kb; B.y -= ey * kb; B.z -= ez * kb; }
       for (const k of haki) this._hakuj(k, h * h);
-      _c.set(0, 0, 1).applyQuaternion(this.qB); for (const S of ['L', 'R']) { const kn = x[I['k' + S]]; _a.addVectors(x[I['b' + S]], x[I['s' + S]]).multiplyScalar(0.5); const g = _d.subVectors(kn, _a).dot(_c); if (g < 0.004) { const k = (0.004 - g) * 0.5; kn.addScaledVector(_c, k); x[I['s' + S]].addScaledVector(_c, -k * 0.8); } }
+      _c.set(0, 0, 1).applyQuaternion(this.qB); for (let s = 0; s < 2; s++) { const kn = x[KOL[s]], sp = x[STOP[s]]; _a.addVectors(x[BIOD[s]], sp).multiplyScalar(0.5); const g = _d.subVectors(kn, _a).dot(_c); if (g < 0.004) { const k = (0.004 - g) * 0.5; kn.addScaledVector(_c, k); sp.addScaledVector(_c, -k * 0.8); } }
       if (nogi) { if (!brak[I.sL]) x[I.sL].copy(st.L.p); if (!brak[I.sR]) x[I.sR].copy(st.R.p); }
-      for (let i = 0; i < NR; i++) if (!brak[i] && x[i].y < dno[i] + PROM[i]) x[i].y = dno[i] + PROM[i];
+      for (let i = 0; i < NR; i++) if (!brak[i]) { if (x[i].y > strop[i] - PROM[i]) x[i].y = strop[i] - PROM[i]; if (x[i].y < dno[i] + PROM[i]) x[i].y = dno[i] + PROM[i]; }
     }
     // ostrze: czego tarcie nie utrzymało, to się wysunęło (albo weszło głębiej); lina się nie naciąga, jeśli ciało nie nadąża za dłonią
     for (const k of haki) { if (k.os) { const e = k.par, s = e < -0.004 ? e + 0.004 : e > 0.004 ? e - 0.004 : 0; if (s) { const z = Math.min(s, k.gMax - k.g); k.g += z; k.prz -= z; k.T.addScaledVector(k.os, -z); k.cel.addScaledVector(k.os, -z); } if (k.tnie) this._tnij(k, h); } this._naHaku(k, _a).sub(k.T); k.blad = k.os ? _a.addScaledVector(k.os, -_a.dot(k.os)).length() : _a.length(); }
     if (haki.length) { this.kl = 0; this.cisza = 0; this.spokoj = false; }
     if (nogi) { o[I.sL].copy(x[I.sL]); o[I.sR].copy(x[I.sR]); }
-    const tn = this.nogi ? 1 : this._ton(); for (let i = 0; i < NR; i++) if (!brak[i] && x[i].y <= dno[i] + PROM[i] + 0.002) { const f = i >= 13 ? 0.45 + 0.4 * tn : i < 7 ? 0.16 : 0.24; o[i].x += (x[i].x - o[i].x) * f; o[i].z += (x[i].z - o[i].z) * f; if (o[i].y > x[i].y) o[i].y = x[i].y + (o[i].y - x[i].y) * 0.14; }
+    const tn = this.nogi ? 1 : this._ton(); for (let i = 0; i < NR; i++) if (!brak[i] && x[i].y <= dno[i] + PROM[i] + 0.002) { const f = i >= 13 ? 0.45 + 0.4 * tn : i < 7 ? 0.16 : 0.24; o[i].x += (x[i].x - o[i].x) * f; o[i].z += (x[i].z - o[i].z) * f; if (o[i].y > x[i].y) o[i].y = x[i].y + (o[i].y - x[i].y) * 0.14; else o[i].y = x[i].y; }   // podłoga, która podniosła część ciała, nie nadaje jej prędkości w górę
     this.cisza = mx < 0.2 ? this.cisza + h : 0; if (!this.nogi && (this.cisza > 0.4 && this.kl > 0.8 || this.kl > 5)) this.spokoj = true;
   }
   _ton() { return Math.max(0.015, Math.exp(-this.tU * 1.7)) * this.ton; }
   // lecące i leżące ciało: resztka napięcia, ręce szukają podparcia
   _lec(h) {
     const { x, o, brak } = this, ton = this._ton(); _b.addVectors(x[bL], x[bR]).multiplyScalar(0.5); _c.copy(x[SZ]);
-    for (const n in ODRUCH) { const i = I[n]; if (brak[i]) continue; const gora = n[0] === 'l' || n[0] === 'd'; _a.fromArray(ODRUCH[n]).applyQuaternion(gora ? this.qK : this.qB).add(gora ? _c : _b).sub(x[i]); const k = Math.min(0.2, (gora ? 7 : 9) * ton * h); x[i].addScaledVector(_a, k); o[i].addScaledVector(_a, k * 0.55); }
+    for (let j = 0; j < ODR.length; j++) { const i = ODR[j].i; if (brak[i]) continue; const gora = ODR[j].gora; _a.fromArray(ODR[j].v).applyQuaternion(gora ? this.qK : this.qB).add(gora ? _c : _b).sub(x[i]); const k = Math.min(0.2, (gora ? 7 : 9) * ton * h); x[i].addScaledVector(_a, k); o[i].addScaledVector(_a, k * 0.55); }
     _a.set(0, 0.19, 0.03).applyQuaternion(this.qK).add(_c).sub(x[GL]); const k = 0.02 + 0.1 * ton; x[GL].addScaledVector(_a, k); o[GL].addScaledVector(_a, k * 0.7);
   }
   // stoi: podparcie bioder, kroki ratujące równowagę, mięśnie tułowia i rąk
   _stoj(h) {
-    const { x, o, c, brak, stopa, noga } = this, h2 = h * h, ton = this.ton, bio = this.bio.addVectors(x[bL], x[bR]).multiplyScalar(0.5), cb = _b.addVectors(c[bL], c[bR]).multiplyScalar(0.5), vb = this.vb; vb.set(0, 0, 0); for (const i of [bL, bR, BR]) vb.add(x[i]).sub(o[i]); vb.multiplyScalar(1 / 3 / h);
+    const { x, o, c, brak, stopa, noga } = this, h2 = h * h, ton = this.ton, bio = this.bio.addVectors(x[bL], x[bR]).multiplyScalar(0.5), cb = _b.addVectors(c[bL], c[bR]).multiplyScalar(0.5), vb = this.vb; vb.set(0, 0, 0).add(x[bL]).sub(o[bL]).add(x[bR]).sub(o[bR]).add(x[BR]).sub(o[BR]); vb.multiplyScalar(1 / 3 / h);
     const L = stopa.L, R = stopa.R, mid = this.srodek;
-    if (this.trzym) { for (const [f, i] of [[L, I.sL], [R, I.sR]]) { f.p.copy(c[i]); f.t = 1; } mid.copy(cb); this.wych = 0; }
+    if (this.trzym) { L.p.copy(c[I.sL]); L.t = 1; R.p.copy(c[I.sR]); R.t = 1; mid.copy(cb); this.wych = 0; }
     else {
-      for (const S of ['L', 'R']) { const f = stopa[S]; if (f.t < 1) { f.t = Math.min(1, f.t + h / f.T); const u = f.t, e = u * u * (3 - 2 * u); f.p.lerpVectors(f.a, f.b, e); f.p.y += Math.sin(Math.PI * u) * 0.09; if (u >= 1) { this.krokow++; this.stanal = S; } } else { const g = this.dno[I['s' + S]] + c[I['s' + S]].y; f.p.y += (Math.max(g, PROM[13]) - f.p.y) * 0.2; } }
+      for (let n = 0; n < 2; n++) { const S = LR[n], f = stopa[S]; if (f.t < 1) { f.t = Math.min(1, f.t + h / f.T); const u = f.t, e = u * u * (3 - 2 * u); f.p.lerpVectors(f.a, f.b, e); f.p.y += Math.sin(Math.PI * u) * 0.09; if (u >= 1) { this.krokow++; this.stanal = S; } } else { const g = this.dno[STOP[n]] + c[STOP[n]].y; f.p.y += (Math.max(g, PROM[13]) - f.p.y) * 0.2; } }
       const wL = (R.t < 1 && !R.lekko ? 0.7 : L.t < 1 && !L.lekko ? 0.3 : 0.5) + (noga.R - noga.L) * 0.18, w = klam(wL, 0.08, 0.92); mid.set(0, 0, 0).addScaledVector(L.t < 1 && !L.lekko ? L.b : L.p, w).addScaledVector(R.t < 1 && !R.lekko ? R.b : R.p, 1 - w); mid.x += cb.x - (c[I.sL].x + c[I.sR].x) / 2; mid.z += cb.z - (c[I.sL].z + c[I.sR].z) / 2;
       const ux = bio.x + vb.x / OM - mid.x, uz = bio.z + vb.z / OM - mid.z, od = this.wych = Math.hypot(ux, uz), zas = Math.hypot(bio.x - mid.x, bio.z - mid.z); const ciag = this.haki.length > 0; if (ciag) for (const k of this.haki) if ((k.a >= 11 || k.b >= 11 && k.t > 0.5) && !k.os) if (k.blad > 0.07 || k.T.y - this.dno[k.b] > 0.62) { this.pusc(0.6); return this._lec(h); } // pociągnięty za nogę traci równowagę
       const trz = ciag && this.haki.some((k) => !k.os && k.a < 11 && k.blad < 0.35); // ręka, która go trzyma, podpiera go też w równowadze
@@ -126,16 +129,16 @@ export class Bezwlad extends Upadek {
         let lekko = false; if (od > (this.ton > 0.9 ? 0.16 : 0.12)) { // podstawia nogę: na bok tę bliższą kierunkowi lotu, w przód i w tył tę, która została z tyłu ruchu
           if (Math.abs(lat) > 0.75 && this.stanal !== (lat > 0 ? 'L' : 'R')) S = lat > 0 ? 'L' : 'R'; else { const a = (L.p.x - bio.x) * dx + (L.p.z - bio.z) * dz, b = (R.p.x - bio.x) * dx + (R.p.z - bio.z) * dz; S = a < b ? 'L' : 'R'; } if (noga[S] < 0.5 && noga[S === 'L' ? 'R' : 'L'] > 0.7) S = S === 'L' ? 'R' : 'L';
           const f = stopa[S], s = S === 'L' ? 1 : -1; f.T = klam(0.25 - od * 0.17, 0.13, 0.24) * (ciag ? 0.8 : 1); const wyp = klam(0.02 + od * 0.2, 0, 0.2); cel.set(bio.x + vb.x * (f.T + 0.12) + dx * wyp + bok.x * s * 0.12, 0, bio.z + vb.z * (f.T + 0.12) + dz * wyp + bok.z * s * 0.12); _f.set(cel.x - bio.x, 0, cel.z - bio.z).clampLength(0, 0.62); cel.x = bio.x + _f.x; cel.z = bio.z + _f.z;
-        } else if (ton > 0.6 && Math.hypot(vb.x, vb.z) < 0.4) { let w = 0.085; for (const q of ['L', 'R']) { const f = stopa[q], t = c[I['s' + q]], ex = bio.x + t.x - cb.x, ez = bio.z + t.z - cb.z, d = Math.hypot(ex - f.p.x, ez - f.p.z); if (d > w) { w = d; S = q; cel.set(ex, 0, ez); f.T = 0.2; lekko = true; } } }
-        this.spokojneNogi = !S; if (S) { const f = stopa[S]; f.t = 0; f.lekko = lekko; f.a.copy(f.p); f.b.set(cel.x, this.dno[I['s' + S]] + Math.max(PROM[13], c[I['s' + S]].y), cel.z); }
+        } else if (ton > 0.6 && Math.hypot(vb.x, vb.z) < 0.4) { let w = 0.085; for (let n = 0; n < 2; n++) { const q = LR[n], f = stopa[q], t = c[STOP[n]], ex = bio.x + t.x - cb.x, ez = bio.z + t.z - cb.z, d = Math.hypot(ex - f.p.x, ez - f.p.z); if (d > w) { w = d; S = q; cel.set(ex, 0, ez); f.T = 0.2; lekko = true; } } }
+        this.spokojneNogi = !S; if (S) { const f = stopa[S]; f.t = 0; f.lekko = lekko; f.a.copy(f.p); f.b.set(cel.x, this.dno[IS[S]] + Math.max(PROM[13], c[IS[S]].y), cel.z); }
       } else this.spokojneNogi = false;
     }
     // biodra
     const zas = Math.hypot(bio.x - mid.x, bio.z - mid.z), podp = ton * klam(1.35 - zas * 1.3, 0, 1), leci = L.t < 1 && !L.lekko || R.t < 1 && !R.lekko, ug = this.ug += (Math.min(0.3, 0.1 * klam(this.wych * 1.6, 0, 1) + 0.24 * Math.max(noga.L, noga.R) + 0.1 * (1 - ton)) - this.ug) * 0.08, ciagn = this.haki.length ? 0.4 : 1, kb = this.trzym ? 160 : (leci ? 14 : 44) * ciagn, tb = this.trzym ? 20 : ciagn * ((leci ? 5.5 : 12) + Math.min(9, Math.max(0, this.krokow - 3) * 2.2)), dn = (this.dno[I.sL] + this.dno[I.sR]) / 2, yb = cb.y + dn - ug;
     const cg = ciagn < 1 ? 70 : 0, lx = cg * klam(x[SZ].x - bio.x - c[SZ].x + cb.x, -0.4, 0.4), lz = cg * klam(x[SZ].z - bio.z - c[SZ].z + cb.z, -0.4, 0.4); // biodra idą pod ciągnięty tułów
-    const ax = (kb * (mid.x - bio.x) - tb * vb.x + lx) * ton * h2, az = (kb * (mid.z - bio.z) - tb * vb.z + lz) * ton * h2, vy = vb.y, ay = klam(240 * (yb - bio.y) - 24 * vy, -30, 60) * podp * h2; for (const i of [bL, bR]) { x[i].x += ax; x[i].y += ay; x[i].z += az; } const unos = G * h2 * podp; for (let i = 0; i < NR; i++) if (i !== I.sL && i !== I.sR) x[i].y += unos;
+    const ax = (kb * (mid.x - bio.x) - tb * vb.x + lx) * ton * h2, az = (kb * (mid.z - bio.z) - tb * vb.z + lz) * ton * h2, vy = vb.y, ay = klam(240 * (yb - bio.y) - 24 * vy, -30, 60) * podp * h2; x[bL].x += ax; x[bL].y += ay; x[bL].z += az; x[bR].x += ax; x[bR].y += ay; x[bR].z += az; const unos = G * h2 * podp; for (let i = 0; i < NR; i++) if (i !== I.sL && i !== I.sR) x[i].y += unos;
     // skręt bioder wraca do postawy
-    for (const [i, s] of [[bL, 1], [bR, -1]]) { _a.subVectors(c[i], cb).add(bio).sub(x[i]); x[i].addScaledVector(_a, Math.min(0.1, 160 * h2 * ton)); void s; }
+    for (let n = 0; n < 2; n++) { const i = BIOD[n]; _a.subVectors(c[i], cb).add(bio).sub(x[i]); x[i].addScaledVector(_a, Math.min(0.1, 160 * h2 * ton)); }
     // tułów, głowa, ręce
     const strach = this.trzym ? 0 : klam((this.wych - 0.1) * 2.6, 0, 1) * ton, bx = this.wych > 0.01 ? (bio.x + vb.x / OM - mid.x) / this.wych : 0, bz = this.wych > 0.01 ? (bio.z + vb.z / OM - mid.z) / this.wych : 0; const bol = this.bol; if (bol) { bol.t -= h; if (bol.t <= 0) this.bol = null; }
     for (let j = 0; j < MIESNIE.length; j++) {
@@ -144,7 +147,7 @@ export class Bezwlad extends Upadek {
       if (bol && bol.t > 0 && i === bol.r) { _d.copy(bol.lok).applyQuaternion(this.qK).add(x[bol.i]); _a.lerp(_d, Math.min(1, bol.t * 3) * 0.9); k = 170; }
       const vx = (x[i].x - o[i].x) / h, vyy = (x[i].y - o[i].y) / h, vz = (x[i].z - o[i].z) / h; x[i].x += klam(k * (_a.x - x[i].x) - t * (vx - vb.x), -70, 70) * s * h2; x[i].y += klam(k * (_a.y - x[i].y) - t * (vyy - vb.y), -70, 70) * s * h2; x[i].z += klam(k * (_a.z - x[i].z) - t * (vz - vb.z), -70, 70) * s * h2;
     }
-    for (const S of ['L', 'R']) { const b = I['b' + S], k = I['k' + S], s = I['s' + S], p = I['p' + S]; if (!brak[k] && !brak[s]) { _a.addVectors(c[b], c[s]).multiplyScalar(-0.5).add(c[k]).addScaledVector(_d.addVectors(x[b], x[s]), 0.5).sub(x[k]); x[k].addScaledVector(_a, 0.05 * ton); o[k].addScaledVector(_a, 0.03 * ton); } if (!brak[p]) { _a.subVectors(c[p], c[s]).add(stopa[S].p).sub(x[p]); x[p].addScaledVector(_a, 0.4); o[p].addScaledVector(_a, 0.4); } }
+    for (let n = 0; n < 2; n++) { const S = LR[n], b = BIOD[n], k = KOL[n], s = STOP[n], p = PALC[n]; if (!brak[k] && !brak[s]) { _a.addVectors(c[b], c[s]).multiplyScalar(-0.5).add(c[k]).addScaledVector(_d.addVectors(x[b], x[s]), 0.5).sub(x[k]); x[k].addScaledVector(_a, 0.05 * ton); o[k].addScaledVector(_a, 0.03 * ton); } if (!brak[p]) { _a.subVectors(c[p], c[s]).add(stopa[S].p).sub(x[p]); x[p].addScaledVector(_a, 0.4); o[p].addScaledVector(_a, 0.4); } }
   }
   // ręka łapie się za zranione miejsce; i: punkt ciała, r: która dłoń ('L' | 'R')
   zlapSie(i, r, t = 1.1) { if (this.brak[I['d' + r]]) return; this.bol = { i, r: I['d' + r], t, lok: V(r === 'L' ? 0.04 : -0.04, i === GL ? 0 : -0.02, 0.13) }; }
@@ -157,19 +160,32 @@ export class Bezwlad extends Upadek {
   // ciało nie wchodzi w kogoś, kto stoi w punkcie c (układ postaci) i zajmuje walec o promieniu r
   odsun(c, r) { let m = 0; for (let i = 0; i < 7; i++) { const x = this.x[i], dx = x.x - c.x, dz = x.z - c.z, d = Math.hypot(dx, dz), q = r + PROM[i] - d; if (q <= 0 || x.y > c.y + 1.75 || x.y < c.y) continue; const s = Math.min(q, 0.05) / (d || 1); for (const L of [this.x, this.o, this.xp]) { L[i].x += dx * s; L[i].z += dz * s; } m = Math.max(m, q); } return m; }
   // zderzenia ze ścianami i wysokość podłogi pod każdą częścią ciała; raz na klatkę. Zwraca siłę uderzenia o ścianę (m/s)
-  swiat(T, g, sk) {
+  swiat(T, g, sk, dt = 1 / 72) {
     this._ogranicz();
     let moc = 0; const q = g.quaternion, qi = _q.copy(q).invert(), { x, o, dno } = this;
-    for (let i = 0; i < NR; i++) { _a.copy(x[i]).multiplyScalar(sk).applyQuaternion(q).add(g.position); const y = T.podloga(_a.x, _a.y + 0.05, _a.z, 0, 0.3); dno[i] = y < -40 ? 0 : (y - g.position.y) / sk; }
-    for (const i of SCIANY) {
-      if (this.brak[i] || this.nogi && (i === I.sL || i === I.sR)) continue; _a.copy(x[i]).multiplyScalar(sk).applyQuaternion(q).add(g.position); _w.x = _a.x; _w.z = _a.z; _w.y = _a.y - 0.42; if (!T.wypchnij(_w, PROM[i] + 0.01, 0.44)) continue; _b.set(_w.x - _a.x, 0, _w.z - _a.z); const l = _b.length(); if (l < 1e-4 || l > 0.6) continue;
+    // Podłoga pod częścią ciała to tylko to, na czym ta część już prawie leży (stopy stojącego biorą jeszcze zwykły stopień). Dawniej
+    // każdy blat do 35 cm nad ręką czy biodrem stawał się podłogą i jednym szarpnięciem wyrzucał całe ciało w górę — aż przez sufit.
+    // Gdy podłoga jednak „urośnie” (ciało wsunęło się bokiem na próg), podnosi je powoli; spód klocka nad głową jest stropem.
+    const strop = this.strop, gy = g.position.y, wz = 1.2 * dt / sk;
+    for (let i = 0; i < NR; i++) {
+      _a.copy(x[i]).multiplyScalar(sk).applyQuaternion(q).add(g.position); const st = this.nogi && i >= 13; T.pion(_a.x, _a.y, _a.z, st ? 0.35 : 0.14, _pn);
+      let d = _pn[0] < -40 ? 0 : (_pn[0] - gy) / sk; if (!st && d > dno[i] + 0.02 && x[i].y < d + PROM[i] - 0.02) d = Math.min(d, Math.max(dno[i], x[i].y - PROM[i]) + wz);
+      dno[i] = d; strop[i] = _pn[1] > 40 ? 99 : (_pn[1] - gy) / sk;
+    }
+    // Ściany. Szybka część ciała najpierw sprawdza tor od poprzedniej klatki (cienką ścianę dało się dawniej przelecieć w jedną klatkę
+    // i ciało lądowało w sąsiedniej sali albo poza budynkiem), potem zwykłe wypchnięcie — razem z brzegiem mapy, który kiedyś przepadał.
+    const pw = this.pw, ciag = this.pwOk; this.pwOk = true;
+    for (let n = 0; n < SCIANY.length; n++) {
+      const i = SCIANY[n], p0 = pw[i]; if (this.brak[i] || this.nogi && (i === I.sL || i === I.sR)) { p0.x = NaN; continue; } _a.copy(x[i]).multiplyScalar(sk).applyQuaternion(q).add(g.position);
+      if (ciag && p0.x === p0.x) { const d2 = _a.distanceToSquared(p0); if (d2 > 0.0009 && d2 < 1.5 && !T.widac(p0, _a)) { _c.subVectors(p0, _a).applyQuaternion(qi).divideScalar(sk); x[i].add(_c); this.xp[i].add(_c); o[i].copy(x[i]); const vn = Math.min(9, Math.sqrt(d2) / Math.max(dt, 1e-3)); if (i < 7 && vn > moc) { moc = vn; this.uderzyl = i; } _a.copy(p0); } }
+      p0.copy(_a); _w.x = _a.x; _w.z = _a.z; _w.y = _a.y - 0.42; T.wypchnij(_w, PROM[i] + 0.01, 0.44); _b.set(_w.x - _a.x, 0, _w.z - _a.z); const l = _b.length(); if (l < 1e-4 || l > 0.6) continue; p0.x = _w.x; p0.z = _w.z;
       _c.copy(_b).divideScalar(l).applyQuaternion(qi); _d.subVectors(x[i], o[i]); const vn = -_d.dot(_c) / H; x[i].addScaledVector(_c, l / sk); this.xp[i].addScaledVector(_c, l / sk); if (vn > 0) { o[i].copy(x[i]).sub(_d.addScaledVector(_c, vn * H * 1.15).multiplyScalar(0.8)); if (i < 7 && vn > moc) { moc = vn; this.uderzyl = i; } } else o[i].copy(x[i]).sub(_d);
     }
     return moc;
   }
   poza(out) {
     const u = this.reszta / H, X = this.x; for (let i = 0; i < NR; i++) this.xi[i].lerpVectors(this.xp[i], X[i], u); this.x = this.xi; super.poza(out); this.x = X; const W = Upadek.W;
-    if (this.waga > 0) { for (const n of JOINT_NAMES) { if (this.waga < 1) W[n].multiply(_q2.identity().slerp(this.dq[n], this.waga)); else W[n].multiply(this.dq[n]); } for (const n of JOINT_NAMES) { const p = PARENT[n]; if (/End$/.test(n)) out.rot[n].identity(); else out.rot[n].copy(p ? _q.copy(W[p]).invert().multiply(W[n]) : W[n]); } }
+    if (this.waga > 0) { for (const n of JOINT_NAMES) { if (this.waga < 1) W[n].multiply(_q2.identity().slerp(this.dq[n], this.waga)); else W[n].multiply(this.dq[n]); } for (let i = 0; i < JOINT_NAMES.length; i++) { const n = JOINT_NAMES[i], p = PARENT[n]; if (KONIEC[i]) out.rot[n].identity(); else out.rot[n].copy(p ? _q.copy(W[p]).invert().multiply(W[n]) : W[n]); } }
     this.osie(); return out;
   }
 }

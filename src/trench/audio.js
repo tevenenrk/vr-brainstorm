@@ -69,13 +69,15 @@ export class TrenchAudio {
     const a = this.pool[this.next]; this.next = (this.next + 1) % this.pool.length;
     if (a.isPlaying) a.stop();
     a.setBuffer(this.buffers[name]); a.setVolume(vol); a.setRefDistance(ref); a.playbackRate = rate * (0.94 + Math.random() * 0.12);
-    a.position.copy(pos); a.updateMatrixWorld(); a.play();
+    a.position.copy(pos); a.updateMatrixWorld(); this._ustawPanner(a, pos); a.play();
   }
+  // three przesuwa źródło tylko wtedy, gdy już gra — bez tego początek każdego strzału brzmiał z miejsca poprzedniego dźwięku z tej samej puli
+  _ustawPanner(a, pos) { const pn = a.panner, t = a.context.currentTime; if (!pn) return; if (pn.positionX) { pn.positionX.cancelScheduledValues(t); pn.positionX.setValueAtTime(pos.x, t); pn.positionY.cancelScheduledValues(t); pn.positionY.setValueAtTime(pos.y, t); pn.positionZ.cancelScheduledValues(t); pn.positionZ.setValueAtTime(pos.z, t); } else pn.setPosition(pos.x, pos.y, pos.z); }
   // krzyki rannych z nagrań (assets/okopy — 0 A.D., Wildfire Games, CC BY-SA 3.0); wczytywane dopiero po starcie gry
   wczytajGlosy() { if (this.glosy) return; this.glosy = {}; const U = './assets/okopy/glosy'; Promise.all([fetch(U + '.json').then((r) => r.json()), fetch(U + '.ogg').then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b))]).then(([spis, buf]) => { this.glosy = { spis, buf }; }).catch((e) => console.warn('Brak nagrań głosów', e)); }
   glos(grupa, pos, vol = 1, rate = 1) {
     const L = this.glosy?.spis?.[grupa]; if (!this.ok || !L) return; const [od, dl] = L[(Math.random() * L.length) | 0], a = this.pool[this.next]; this.next = (this.next + 1) % this.pool.length; if (a.isPlaying) a.stop();
-    a.setBuffer(this.glosy.buf); a.offset = od; a.duration = dl; a.setVolume(vol); a.setRefDistance(4); a.playbackRate = rate * (0.92 + Math.random() * 0.16); a.position.copy(pos); a.updateMatrixWorld(); a.play(); a.offset = 0; a.duration = undefined;
+    a.setBuffer(this.glosy.buf); a.offset = od; a.duration = dl; a.setVolume(vol); a.setRefDistance(4); a.playbackRate = rate * (0.92 + Math.random() * 0.16); a.position.copy(pos); a.updateMatrixWorld(); this._ustawPanner(a, pos); a.play(); a.offset = 0; a.duration = undefined;
   }
   usunPetle(przed) { for (const k of Object.keys(this.loops)) if (k.startsWith(przed)) { const a = this.loops[k]; if (a.isPlaying) a.stop(); a.removeFromParent(); a.disconnect?.(); delete this.loops[k]; } }
   // bez przestrzeni (w głowie gracza)

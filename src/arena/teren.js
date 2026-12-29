@@ -13,23 +13,27 @@ export class Teren {
     for (let i = 0; i < n; i++) { p.x += dx / n; p.z += dz / n; if (this.wypchnij(p, r, h)) stop = true; } return stop;
   }
   wypchnij(p, r = 0.28, h = 1.75) {
-    let b = false; const [x0, z0, x1, z1] = this.g; p.x = Math.min(x1 - r, Math.max(x0 + r, p.x)); p.z = Math.min(z1 - r, Math.max(z0 + r, p.z));
+    let b = false; const g = this.g, K = this.K, S = this.siec; p.x = Math.min(g[2] - r, Math.max(g[0] + r, p.x)); p.z = Math.min(g[3] - r, Math.max(g[1] + r, p.z));   // pętle po indeksach: ta funkcja chodzi tysiące razy na klatkę i nie może zostawiać śmieci
     for (let q = 0; q < 3; q++) {
-      let ruch = false; for (const [ox, oz] of ROGI) for (const i of this.siec.w(p.x + ox * r, p.z + oz * r)) {
-        const k = this.K[i]; if (k.y1 <= p.y + (k.stopien ? 0.95 : PROG) || k.y0 >= p.y + h) continue; const cx = Math.min(k.x1, Math.max(k.x0, p.x)), cz = Math.min(k.z1, Math.max(k.z0, p.z)), ex = p.x - cx, ez = p.z - cz, d2 = ex * ex + ez * ez; if (d2 >= r * r - 1e-9) continue;
+      let ruch = false; for (let n = 0; n < 5; n++) { const L = S.w(p.x + RX[n] * r, p.z + RZ[n] * r); for (let j = 0; j < L.length; j++) {
+        const k = K[L[j]]; if (k.y1 <= p.y + (k.stopien ? 0.95 : PROG) || k.y0 >= p.y + h) continue; const cx = Math.min(k.x1, Math.max(k.x0, p.x)), cz = Math.min(k.z1, Math.max(k.z0, p.z)), ex = p.x - cx, ez = p.z - cz, d2 = ex * ex + ez * ez; if (d2 >= r * r - 1e-9) continue;
         if (d2 > 1e-10) { const d = Math.sqrt(d2), m = (r - d) / d; p.x += ex * m; p.z += ez * m; } else { const a = p.x - k.x0, c = k.x1 - p.x, e = p.z - k.z0, f = k.z1 - p.z, m = Math.min(a, c, e, f); if (m === a) p.x = k.x0 - r; else if (m === c) p.x = k.x1 + r; else if (m === e) p.z = k.z0 - r; else p.z = k.z1 + r; } ruch = b = true;
-      } if (!ruch) break;
+      } } if (!ruch) break;
     } return b;
   }
   // najwyższa podłoga pod punktem, nie wyżej niż y + prog
   podloga(x, y, z, r = 0.16, prog = PROG) {
-    let w = -50; for (const [ox, oz] of r ? ROGI : [[0, 0]]) for (const i of this.siec.w(x + ox * r, z + oz * r)) { const k = this.K[i]; if (k.y1 <= y + prog && k.y1 > w && x + r > k.x0 && x - r < k.x1 && z + r > k.z0 && z - r < k.z1) w = k.y1; } return w;
+    let w = -50; const K = this.K, S = this.siec, N = r ? 5 : 1; for (let n = 0; n < N; n++) { const L = S.w(x + RX[n] * r, z + RZ[n] * r); for (let j = 0; j < L.length; j++) { const k = K[L[j]]; if (k.y1 <= y + prog && k.y1 > w && x + r > k.x0 && x - r < k.x1 && z + r > k.z0 && z - r < k.z1) w = k.y1; } } return w;
   }
-  sufit(x, y, z, r = 0.16) { let w = 50; for (const [ox, oz] of ROGI) for (const i of this.siec.w(x + ox * r, z + oz * r)) { const k = this.K[i]; if (k.y0 >= y && k.y0 < w && x + r > k.x0 && x - r < k.x1 && z + r > k.z0 && z - r < k.z1) w = k.y0; } return w; }
+  // podłoga i strop dla punktu (bez promienia), w jednym przejściu i bez śmieci: klocek, którego spód jest nad punktem, to strop;
+  // pozostałe, których wierzch sięga najwyżej „prog” nad punkt, to podłoga. out = [podłoga (−50: brak), strop (50: brak)]
+  pion(x, y, z, prog, out) { let d = -50, g = 50; const K = this.K, L = this.siec.w(x, z); for (let j = 0; j < L.length; j++) { const k = K[L[j]]; if (x <= k.x0 || x >= k.x1 || z <= k.z0 || z >= k.z1) continue; if (k.y0 >= y - 0.03) { if (k.y0 < g) g = k.y0; } else if (k.y1 <= y + prog && k.y1 > d) d = k.y1; } out[0] = d; out[1] = g; return out; }
+  sufit(x, y, z, r = 0.16) { let w = 50; const K = this.K, S = this.siec; for (let n = 0; n < 5; n++) { const L = S.w(x + RX[n] * r, z + RZ[n] * r); for (let j = 0; j < L.length; j++) { const k = K[L[j]]; if (k.y0 >= y && k.y0 < w && x + r > k.x0 && x - r < k.x1 && z + r > k.z0 && z - r < k.z1) w = k.y0; } } return w; }
   // promień: { t, nx, ny, nz, k } albo null (obiekt wspólny — skopiuj, jeśli ma przetrwać)
   // klocki „przestrzal” (barierki) zatrzymują chodzących, ale nie kule i wzrok
   promien(o, d, max = 200) {
-    const R = this.siec.r, zn = ++this.nrZ, ix = 1 / (d.x || 1e-9), iy = 1 / (d.y || 1e-9), iz = 1 / (d.z || 1e-9), T = this.tr; let best = max, os = 0, hit = null, i = Math.floor(o.x / R), j = Math.floor(o.z / R); const si = d.x > 0 ? 1 : -1, sj = d.z > 0 ? 1 : -1; let tx = ((i + (si > 0 ? 1 : 0)) * R - o.x) * ix, tz = ((j + (sj > 0 ? 1 : 0)) * R - o.z) * iz; const ex = Math.abs(R * ix), ez = Math.abs(R * iz); let t = 0;
+    // kierunek dokładnie wzdłuż osi nie zmienia kolumny siatki (tx/tz = ∞); dawniej taki promień szedł sąsiednią kolumną i przechodził przez ściany
+    const R = this.siec.r, zn = ++this.nrZ, ix = 1 / (d.x || 1e-9), iy = 1 / (d.y || 1e-9), iz = 1 / (d.z || 1e-9), T = this.tr; let best = max, os = 0, hit = null, i = Math.floor(o.x / R), j = Math.floor(o.z / R); const si = d.x > 0 ? 1 : -1, sj = d.z > 0 ? 1 : -1; let tx = d.x ? ((i + (si > 0 ? 1 : 0)) * R - o.x) * ix : Infinity, tz = d.z ? ((j + (sj > 0 ? 1 : 0)) * R - o.z) * iz : Infinity; const ex = Math.abs(R * ix), ez = Math.abs(R * iz); let t = 0;
     while (t < best) {
       for (const n of this.siec.w((i + 0.5) * R, (j + 0.5) * R)) { if (this.znak[n] === zn) continue; this.znak[n] = zn; const k = this.K[n]; if (k.przestrzal) continue; let a = (k.x0 - o.x) * ix, b = (k.x1 - o.x) * ix; if (a > b) { const q = a; a = b; b = q; } let c = (k.y0 - o.y) * iy, e = (k.y1 - o.y) * iy; if (c > e) { const q = c; c = e; e = q; } let f = (k.z0 - o.z) * iz, g = (k.z1 - o.z) * iz; if (f > g) { const q = f; f = g; g = q; } const t0 = Math.max(a, c, f), t1 = Math.min(b, e, g); if (t0 > t1 || t0 <= 1e-4 || t0 >= best) continue; best = t0; hit = k; os = t0 === a ? 0 : t0 === c ? 1 : 2; }
       if (tx < tz) { t = tx; tx += ex; i += si; } else { t = tz; tz += ez; j += sj; } if (Math.abs(i) > 60 || Math.abs(j) > 60) break;
@@ -86,4 +90,4 @@ export class Teren {
   wolne(x, y, z) { const i = Math.floor((x - this.g[0]) / this.R), j = Math.floor((z - this.g[1]) / this.R); if (i < 0 || j < 0 || i >= this.nx || j >= this.nz) return false; const L = this.kom[j * this.nx + i]; if (!L) return false; for (const q of L) if (Math.abs(this.Y[q] - y) < 0.6) return true; return false; }
   prosto(a, b) { const { X, Y, Z } = this, dx = X[b] - X[a], dz = Z[b] - Z[a], n = Math.ceil(Math.hypot(dx, dz) / 0.2); let y = Y[a]; for (let i = 1; i < n; i++) { const x = X[a] + dx * i / n, z = Z[a] + dz * i / n, L = this.kom[Math.floor((z - this.g[1]) / this.R) * this.nx + Math.floor((x - this.g[0]) / this.R)]; if (!L) return false; let ok = false; for (const q of L) if (Math.abs(Y[q] - y) < 0.46 && this.kosz[q] < 1.8) { y = Y[q]; ok = true; break; } if (!ok) return false; } return Math.abs(Y[b] - y) < 0.4; }
 }
-const ROGI = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+const ROGI = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]], RX = ROGI.map((r) => r[0]), RZ = ROGI.map((r) => r[1]);

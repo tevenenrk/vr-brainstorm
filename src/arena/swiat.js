@@ -25,7 +25,7 @@ const FRAG = `precision highp float; precision highp sampler2DArray; uniform sam
 #ifdef BLASK
 uniform vec4 lamP[BLASK]; uniform vec3 lamK[BLASK]; uniform float mokro;
 #ifdef POLYSK
-uniform float polysk[POLYSK]; uniform vec4 lamS[BLASK];
+uniform float polysk[POLYSK]; uniform vec4 strS[STREFY]; uniform int strZ[STREFY * 2];
 #endif
 #endif
 #include <common>
@@ -45,11 +45,14 @@ void main() {
   pl = 0.8; m = polysk[int(vW + 0.5)];
   #endif
   vec3 r = vec3(0.0); float f = 0.06 + 0.94 * pow(1.0 - max(E.y, 0.0), 4.0);
-    for (int i = 0; i < BLASK; i++) {
     #ifdef POLYSK
-    if (vP.x < lamS[i].x || vP.z < lamS[i].y || vP.x > lamS[i].z || vP.z > lamS[i].w) continue;
+    // Lampy są pogrupowane salami: piksel podłogi najpierw znajduje swoją salę (kilka prostokątów), a potem liczy tylko jej lampy.
+    // Dawniej każdy piksel sprawdzał prostokąt każdej z 40 lamp. Odblask poniżej progu widoczności (hy < 0.975) pomija potęgowanie.
+    if (m > 0.01) for (int z = 0; z < STREFY; z++) { if (vP.x < strS[z].x || vP.z < strS[z].y || vP.x > strS[z].z || vP.z > strS[z].w) continue;
+      for (int i = strZ[z * 2]; i < strZ[z * 2 + 1]; i++) { vec3 D = lamP[i].xyz - vP; float d2 = dot(D, D); vec3 hv = D * inversesqrt(d2) + E; float hy = hv.y * inversesqrt(dot(hv, hv)); if (hy < 0.975) continue; r += lamK[i] * pow(hy, 348.0) * lamP[i].w / (1.0 + d2 * 0.02); } }
+    #else
+    for (int i = 0; i < BLASK; i++) { vec3 D = lamP[i].xyz - vP; float d2 = dot(D, D); vec3 l = D / sqrt(d2), h = normalize(l + E); vec3 hh = vec3(h.x, h.y, h.z); float s = pow(max(hh.y, 0.0), mix(60.0, 420.0, pl)); r += lamK[i] * s * lamP[i].w / (1.0 + d2 * 0.02); }
     #endif
-    vec3 D = lamP[i].xyz - vP; float d2 = dot(D, D); vec3 l = D / sqrt(d2), h = normalize(l + E); vec3 hh = vec3(h.x, h.y, h.z); float s = pow(max(hh.y, 0.0), mix(60.0, 420.0, pl)); r += lamK[i] * s * lamP[i].w / (1.0 + d2 * 0.02); }
     #ifdef POLYSK
     c += r * m * f * min(vec3(1.0), 0.35 + L * 2.0); }
     #else
@@ -72,7 +75,7 @@ export async function wczytajSwiat(id, renderer, scena) {
   const { S: F, wys } = scianki(B, M.gestosc || 7), n = F.length, P = new Float32Array(n * 12), N = new Int8Array(n * 12), U = new Float32Array(n * 8), L = new Float32Array(n * 8), K = new Float32Array(n * 12), W = new Uint8Array(n * 4), I = new Uint32Array(n * 6);
   F.forEach((f, i) => { const [u0, v0, u1, v1] = f.uv, uv = f.obrT ? [[v0, u0], [v0, u1], [v1, u1], [v1, u0]] : [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]; [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([a, b], q) => { const k = i * 4 + q; for (let e = 0; e < 3; e++) { P[k * 3 + e] = f.o[e] + f.u[e] * f.W * a + f.v[e] * f.H * b; N[k * 3 + e] = f.n[e] * 127; K[k * 3 + e] = f.kol[e]; } U[k * 2] = uv[q][0]; U[k * 2 + 1] = uv[q][1]; L[k * 2] = (f.lx + 0.5 + a * (f.lw - 1)) / LM; L[k * 2 + 1] = (f.ly + 0.5 + b * (f.lh - 1)) / wys; W[k] = NR[f.mat]; }); I.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6); });
   // odblaski na mokrym (mapy nocne)
-  const uni = {}, def = {}; if (M.mokro) { const la = [...B.neony, ...B.lampy].slice(0, M.ileBlaskow || 8); def.BLASK = la.length; uni.lamP = { value: la.map((l) => new THREE.Vector4(l.x, l.y, l.z, l.blask ?? 1)) }; uni.lamK = { value: la.map((l) => new THREE.Vector3(...l.kol)) }; uni.mokro = { value: M.mokro }; if (M.polysk) { def.POLYSK = nTex; const p = new Float32Array(nTex); for (const k in M.polysk) if (NR[k] !== undefined) p[NR[k]] = M.polysk[k]; uni.polysk = { value: p }; uni.lamS = { value: la.map((l) => new THREE.Vector4(...(l.sala || [-99, -99, 99, 99]))) }; } }
+  const uni = {}, def = {}; if (M.mokro) { let la = [...B.neony, ...B.lampy].slice(0, M.ileBlaskow || 8); const sale = new Map(); if (M.polysk) { for (const l of la) { const k = (l.sala || [-99, -99, 99, 99]).join(); if (!sale.has(k)) sale.set(k, []); sale.get(k).push(l); } la = [...sale.values()].flat(); } def.BLASK = la.length; uni.lamP = { value: la.map((l) => new THREE.Vector4(l.x, l.y, l.z, l.blask ?? 1)) }; uni.lamK = { value: la.map((l) => new THREE.Vector3(...l.kol)) }; uni.mokro = { value: M.mokro }; if (M.polysk) { def.POLYSK = nTex; const p = new Float32Array(nTex); for (const k in M.polysk) if (NR[k] !== undefined) p[NR[k]] = M.polysk[k]; uni.polysk = { value: p }; const G = [...sale.values()], zak = []; let n0 = 0; for (const g of G) { zak.push(n0, n0 + g.length); n0 += g.length; } def.STREFY = G.length; uni.strS = { value: G.map((g) => new THREE.Vector4(...(g[0].sala || [-99, -99, 99, 99]))) }; uni.strZ = { value: zak }; } }
   const mk = (p, nor, u, kol, w, ix, extra, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setAttribute('kol', new THREE.BufferAttribute(kol, 3)); g.setAttribute('war', new THREE.BufferAttribute(w, 1)); for (const [a, b] of extra) g.setAttribute(a, b); g.setIndex(new THREE.BufferAttribute(ix, 1)); const m = new THREE.Mesh(g, mat); m.matrixAutoUpdate = false; m.frustumCulled = false; grupa.add(m); geo.push(g, mat); return m; };
   const klocki = mk(P, N, U, K, W, I, [['uvL', new THREE.BufferAttribute(L, 2)]], material(tex, lm, h.zakres, def, uni));
   // ---- rzeczy: światło w wierzchołkach; obustronne mają dołożone odwrócone trójkąty ----

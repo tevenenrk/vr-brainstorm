@@ -23,8 +23,8 @@ const frameOf = (n) => { const m = n.match(/^(Left|Right)Hand(_End)?$/); return 
 
 // pozycje i obroty stawów Rig w układzie rig.root (metry dla wzrostu 1,75)
 function rigWorld(local, P, Q) {
-  for (const [n, p] of SKELETON) {
-    const b = local(n);
+  for (let i = 0; i < SKELETON.length; i++) {
+    const n = SKELETON[i][0], p = SKELETON[i][1], b = local(n);
     if (!p) { P[n].copy(b.position); Q[n].copy(b.quaternion); continue; }
     P[n].copy(b.position).applyQuaternion(Q[p]).add(P[p]); Q[n].copy(Q[p]).multiply(b.quaternion);
   }
@@ -38,12 +38,13 @@ export function rigSource(rig) {
   const rest = { P: Array.from({ length: NB }, V), Q: Array.from({ length: NB }, Q) }, cur = { P: Array.from({ length: NB }, V), Q: Array.from({ length: NB }, Q) };
   BONE_DEF.forEach(([n], i) => { const m = myName(n), f = frameOf(n); rest.P[i].copy(RP[m]); rest.Q[i].copy(RQ[m]); if (f) rest.Q[i].multiply(f); });
   const P = {}, Qw = {}; for (const n of JOINT_NAMES) { P[n] = V(); Qw[n] = Q(); }
+  const kosc = (n) => rig.bones[n], ZR = BONE_DEF.map(([n]) => ({ m: myName(n), f: frameOf(n) }));
   const src = {
     boneRest: rest, boneWorld: cur, rig: new THREE.Object3D(), armLength: REST.LeftForeArm.length() + REST.LeftHand.length(),
     fingers: { L: PALCE.luzno.slice(), R: PALCE.luzno.slice() }, reach: null,
-    sync() {
-      rigWorld((n) => rig.bones[n], P, Qw);
-      BONE_DEF.forEach(([n], i) => { const m = myName(n), f = frameOf(n); cur.P[i].copy(P[m]); cur.Q[i].copy(Qw[m]); if (f) cur.Q[i].multiply(f); });
+    sync() {   // co klatkę dla każdej postaci: nazwy i układy dłoni policzone raz (ZR), bez wyrażeń regularnych i funkcji tworzonych w locie
+      rigWorld(kosc, P, Qw);
+      for (let i = 0; i < NB; i++) { const z = ZR[i]; cur.P[i].copy(P[z.m]); cur.Q[i].copy(Qw[z.m]); if (z.f) cur.Q[i].multiply(z.f); }
     },
   };
   src.sync();
