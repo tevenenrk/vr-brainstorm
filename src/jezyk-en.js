@@ -2023,4 +2023,5 @@ window.JEZYK_EN = {
   "Puść cios — wyszarpnij": "Release attack — yank it out",
   "Puść cios — wyjmij, blok — szarpnij w bok": "Release attack — pull it out, block — yank sideways",
   "Machnij palcem po prawej stronie: cięcie w tę stronę · Przytrzymaj: zamach czeka": "Swipe on the right side: cut that way · Hold: the swing waits",
+  "📱 Graj na telefonie": "📱 Play on a phone",
 };

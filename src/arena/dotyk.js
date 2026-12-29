@@ -3,8 +3,10 @@
 // (D.blok) — machnięcia. Przyciski podaje gra; te z „patrz” pozwalają też obracać widok bez odrywania palca.
 // Moduł dba też o pełny ekran w poziomie, pauzę przy wyjściu z gry i rozdzielczość dobraną do telefonu.
 const klam = (x, a, b) => Math.max(a, Math.min(b, x)), par = new URLSearchParams(location.search).get('dotyk');
-// gogle też mają „ekran dotykowy” (wskaźnik kontrolera), ale tam gra się w VR; ?dotyk=1 / ?dotyk=0 wymusza wybór
-export const TELEFON = par ? par === '1' : navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches && !/OculusBrowser|Quest|Pico|Wolvic|VR/i.test(navigator.userAgent);
+// Gogle też mają „ekran dotykowy” (wskaźnik kontrolera), ale tam gra się w VR. Samo „pointer: coarse” nie wystarcza: część telefonów
+// (np. z rysikiem) zgłasza dokładny wskaźnik. ?dotyk=1 (przycisk „Graj na telefonie”) / ?dotyk=0 wymusza wybór.
+const UA = navigator.userAgent, mq = (q) => matchMedia(q).matches;
+export const TELEFON = par ? par === '1' : !/OculusBrowser|Quest|Pico|Wolvic|\bVR\b/i.test(UA) && (/Android|iPhone|iPad|iPod/i.test(UA) || navigator.maxTouchPoints > 0 && (mq('(pointer: coarse)') || mq('(any-pointer: coarse)') && !mq('(any-pointer: fine)')));
 
 const CSS = `
 body.dotyk { --u: clamp(3px, 1vmin, 5.4px); touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
