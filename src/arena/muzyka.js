@@ -23,10 +23,12 @@ async function warstwa(sr, bojowa) {
 export class Muzyka {
   constructor() { this.wl = true; this.napiecie = 0; }
   async start(ctx) {
-    if (this.ctx || this.robi) return; this.robi = true; const [a, b] = await Promise.all([warstwa(ctx.sampleRate, false), warstwa(ctx.sampleRate, true)]); this.ctx = ctx; this.g = [a, b].map((buf) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; g.gain.value = 0; s.connect(g).connect(ctx.destination); s.start(ctx.currentTime + 0.1); (this.zr ??= []).push(s); return g; }); this.ustaw(this.napiecie);
+    if (this.ctx || this.robi) return; this.robi = true; const [a, b] = await Promise.all([warstwa(ctx.sampleRate, false), warstwa(ctx.sampleRate, true)]); this.ctx = ctx; const fil = this.fil = ctx.createBiquadFilter(); fil.type = 'lowpass'; fil.frequency.value = 18000; fil.Q.value = 0.7; fil.connect(ctx.destination); this.g = [a, b].map((buf) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; s.loop = true; g.gain.value = 0; s.connect(g).connect(fil); s.start(ctx.currentTime + 0.1); (this.zr ??= []).push(s); return g; }); this.ustaw(this.napiecie);
   }
   // zwolnione tempo: muzyka zwalnia i obniża się razem z obrazem
   tempo(k) { for (const s of this.zr || []) s.playbackRate.setTargetAtTime(k, this.ctx.currentTime, 0.12); }
+  // 0 = stoisz przy głośnikach, 1 = muzyka dochodzi zza ścian (zostaje sam dudniący bas)
+  stlum(k) { if (!this.fil || Math.abs(k - (this._st ?? -1)) < 0.02) return; this._st = k; this.fil.frequency.setTargetAtTime(240 + 17800 * (1 - k) ** 3, this.ctx.currentTime, 0.3); }
   // 0: cisza, 1: spokojnie, 2: walka
   ustaw(n) { this.napiecie = n; if (!this.g) return; const t = this.ctx.currentTime, w = this.wl ? 1 : 0; this.g[0].gain.setTargetAtTime(n ? 0.3 * w : 0, t, 0.4); this.g[1].gain.setTargetAtTime(n > 1 ? 0.26 * w : 0, t, 0.25); }
 }

@@ -20,7 +20,7 @@ export class Cialo {
   }
   async wczytaj(nazwa = 'zolnierz', kolor = null) {
     const tok = this.tok = {}, s = await loadSkin(nazwa, this.rig); if (tok !== this.tok) { s.dispose(); return; } this.skin?.dispose(); this.skin = s; this.g.add(s.holder); this.glowy = []; this.mat = [];
-    s.holder.traverse((o) => { o.frustumCulled = false; if (o.isBone && /Head$/.test(o.name)) this.glowy.push(o); if (o.isMesh) { o.castShadow = o.receiveShadow = false; for (const m of [].concat(o.material)) { if (!this.mat.includes(m)) { this.mat.push(m); if (m.metalness !== undefined) { m.metalness = 0; m.roughness = 0.9; } if (kolor) m.color.setRGB(...kolor); } } } });
+    s.holder.traverse((o) => { o.frustumCulled = false; if (o.isBone && /Head$/.test(o.name)) this.glowy.push(o); if (o.isMesh) { o.castShadow = o.receiveShadow = false; for (const m of [].concat(o.material)) { if (!this.mat.includes(m)) { this.mat.push(m); if (m.metalness !== undefined) { m.metalness = 0; m.roughness = 0.9; } if (kolor) m.color.setRGB(...kolor); if (this.dodSh && m.isMeshStandardMaterial) { m.onBeforeCompile = (sh) => this.dodSh(sh); m.customProgramCacheKey = () => 'cialo+'; } } } } });
   }
   // oko: położenie oczu w świecie; stopy: y podłogi; patrz: kierunek patrzenia (yaw); rece: { L: { p, q, palce }, R: … } — położenie nadgarstka i obrót dłoni w świecie (q może być null)
   update({ oko, stopy, patrz, v, wPowietrzu, rece, dt, tulow = null, pochyl = 0, kop = null, cofnij = 0.16, dociagnij = 0, lokiec = 0.55 }) {

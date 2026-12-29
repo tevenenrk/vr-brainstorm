@@ -88,7 +88,7 @@ export class Zbir extends Zawodnik {
     if (this.hp <= 0) { this.pada += dt; const zw = this.lezyT || 3.2; if (this.pada > zw) g.position.y -= dt * 0.35; if (this.pada > zw + 1.8) this.zejdz(); }
   }
   rysuj(dt) {
-    if (!this.czynny) return; this.rig.apply(this.poza); const s = this.skin; if (s) { const f = this.stoi ? PALCE.piesc : PALCE.luzno; s.update(this.palceL || f, this.palceP || f); } const h = this.st.Hips ? this.staw('Hips', _b) : this.grupa.position; this.S.swiatloWzgl(h.x, h.y + 0.3, h.z, _k); this.jas = Math.max(0, this.jas - dt * 7); const K = this.R.kolor, j = 1 + this.jas * 1.6; for (const m of this.mat) m.color.setRGB(_k[0] * K[0] * j, _k[1] * K[1] * j, _k[2] * K[2] * j);
+    if (!this.czynny) return; this.rig.apply(this.poza); const s = this.skin; if (s) { const f = this.stoi ? PALCE.piesc : PALCE.luzno; s.update(this.palceL || f, this.palceP || f); } const h = this.st.Hips ? this.staw('Hips', _b) : this.grupa.position; this.S.swiatloWzgl(h.x, h.y + 0.3, h.z, _k); { const W = this.wzgl ??= [1, 1, 1, 0.5], sw = this.S._sw; W[0] = _k[0]; W[1] = _k[1]; W[2] = _k[2]; W[3] = sw ? Math.max(sw[0], sw[1], sw[2]) + sw[3] * 0.3 : 0.5; } this.jas = Math.max(0, this.jas - dt * 7); const K = this.R.kolor, j = 1 + this.jas * 1.6; for (const m of this.mat) m.color.setRGB(_k[0] * K[0] * j, _k[1] * K[1] * j, _k[2] * K[2] * j);
   }
 }
 void OY;
