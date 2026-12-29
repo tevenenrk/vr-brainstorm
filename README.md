@@ -125,7 +125,7 @@ Pliki w `src/arena/`: `miecze.js` (gra), `klinga.js` (fizyka klingi), `szermierk
 
 ## Tryb: Jeden na wszystkich
 
-`jeden.html` — brutalna bijatyka „sam na wszystkich” w nocnym klubie: siedem sal (hol, magazyn, kuchnia, sala taneczna, bilard, VIP, gabinet Barona) albo gra bez końca.
+`jeden.html` — brutalna bijatyka „sam na wszystkich” w nocnym klubie: siedem sal na jednej trasie (hol → magazyn → kuchnia → bilard → sala taneczna → VIP → gabinet Barona) albo gra bez końca.
 
 - **Przedmioty:** ponad 40 rodzajów rzeczy (butelki, krzesła, kije, patelnie, noże, siekiery, gaśnice, broń palna…), około 285 sztuk na mapie. Każdą można złapać, bić nią i rzucać. Szkło pęka, kije i krzesła się łamią, ostrza wbijają się po rzucie, gaśnica wybucha obłokiem, który oślepia.
 - **Przeciwnicy:** oprychy, osiłki, ochroniarze, miecznicy i najemnicy. Każdy wygląda inaczej (cera, włosy, zarost, ubranie, czapki, okulary, kominiarki — nakrycie głowy spada po ciosie). Biją tym, co mają, strzelają, rzucają i biegną po rzeczy leżące na podłodze. Kolega na linii strzału wstrzymuje ogień tylko na chwilę. Pięści, kije, rzucone rzeczy i kule ranią także swoich, a oślepiony macha na oślep. Ranny wolniej chodzi, zgina się i opuszcza gardę. Gdy ktoś obok padnie, potrafią się zawahać. Jęczą i krzyczą nagranymi głosami (`assets/okopy`). Broń można im wyrwać z ręki, a ich samych złapać i rzucić w kolegów.
@@ -136,6 +136,14 @@ Pliki w `src/arena/`: `miecze.js` (gra), `klinga.js` (fizyka klingi), `szermierk
 - **Zwolnione tempo:** zużywa pasek skupienia (albo bez limitu — opcja w menu). Pociski lecą naprawdę, więc widać je i można zejść z drogi.
 - **VR:** chwyt łapie rzecz, broń przeciwnika albo jego samego, puszczenie w ruchu to rzut, spust strzela, B zwalnia czas, A kopnięcie, X kolano, prawa gałka unik / kucnięcie, Y menu. Drugą ręką można podtrzymać długą broń palną i białą (cios oburącz jest mocniejszy). Rzecz puszczona przy biodrze zostaje za pasem, a rzuconą w gracza można złapać w locie zaciśniętą, pustą dłonią. W goglach gra prosi o 72 obrazy na sekundę, a gdy nie nadąża, ogranicza dym, leżące ciała i liczbę ludzi naraz.
 - **Komputer:** WASD, Shift, lewy przycisk cios / zamach / strzał, prawy blok / celowanie, E weź lub odbierz, Q rzuć, X za pas / wyjmij, F kopnięcie, V chwyć i rzuć przeciwnikiem (gdy go trzymasz: lewy przycisk bije, prawy zasłania się nim), trzymany lewy przycisk prowadzi przeciwnika na wbitej broni, puszczony wyjmuje ją tą samą drogą (tępą wyszarpuje), a prawy szarpie w bok i rozcina, R zwolnione tempo, Spacja unik, C kucnięcie.
+
+**Jedna trasa i prawdziwe drzwi:**
+
+- **Trasa bez wracania:** każda sala ma jedno wejście i jedno wyjście do następnej. Dawniej bilard był ślepą salą (trzeba było wracać przez salę taneczną), a z holu dało się wejść od razu na parkiet — teraz przejście z holu zasłania roleta, a z kuchni prowadzą nowe drzwi prosto do bilardu.
+- **Zamki:** drzwi do następnej sali są zamknięte (czerwona lampka nad futryną), dopóki w obecnej ktoś stoi na nogach. Po wyczyszczeniu sali zamek szczęka, lampka robi się zielona, a skrzydła odchylają się od gracza. Kolejna sala jest obsadzana, zanim drzwi się otworzą, więc nikt nie pojawia się na oczach gracza.
+- **Posiłki wychodzą z drzwi:** każda sala ma drzwi służbowe z wnęką za ścianą (zaplecze, wyjście na zewnątrz) albo zamknięte drzwi do sąsiedniej sali. Nowy przeciwnik staje za nimi, drzwi otwierają się z hukiem, a on wychodzi do sali i dopiero wtedy zaczyna walczyć; potem drzwi się zamykają. Gracza zatrzymuje próg — do wnęk i zamkniętych sal wejść się nie da, także gdy skrzydło jest akurat uchylone.
+- W trybie bez końca drzwi między salami są otwarte, a posiłki wychodzą z drzwi służbowych w całym klubie.
+- Opis drzwi jest w mapie (`B.drzwi` w `klub.js`: środek otworu, strona, sale po obu stronach), a strefy mówią, którymi drzwiami się wchodzi (`wej`) i z których wychodzą posiłki (`drzwi`). Skrzydła, zamki i kolizję prowadzi `drzwi.js`.
 
 **Światło, cienie i dźwięk:**
 
@@ -165,7 +173,7 @@ Pliki w `src/arena/`: `miecze.js` (gra), `klinga.js` (fizyka klingi), `szermierk
 - **Mniej śmieci w pamięci:** fizyka ciała, pozy postaci, przenoszenie pozy na model i zderzenia ze światem nie tworzą już co klatkę tablic, napisów ani obiektów — w ustalonej walce z pięcioma przeciwnikami zostaje ok. 49 kB na klatkę zamiast 115 kB, czyli rzadsze przerwy na sprzątanie pamięci.
 - **Strzał ze śrutówki** zostawia najwyżej trzy rany na osobę (osiem naraz przycinało klatkę).
 
-Pliki: `jeden.js` (gra), `napastnik.js` (przeciwnik z bronią), `bezwlad.js` (fizyka trafionego ciała), `rany.js` (rany, odcinanie, krew), `przedmioty.js` (rzeczy i ich fizyka), `wyglad.js` (różny wygląd ludzi, czapki i okulary), `klub.js` (mapa), `klub-swiatla.js` (parkiet, ekran, reflektory, lustrzana kula), `blask.js` (światło lamp na postaciach, poświaty). Dźwięki walki są w `src/character/dzwiek.js`, muzyka w `muzyka.js`. Tekstury klubu robi `narzedzia/klub-tekstury.py`.
+Pliki: `jeden.js` (gra), `napastnik.js` (przeciwnik z bronią), `bezwlad.js` (fizyka trafionego ciała), `rany.js` (rany, odcinanie, krew), `przedmioty.js` (rzeczy i ich fizyka), `wyglad.js` (różny wygląd ludzi, czapki i okulary), `klub.js` (mapa), `drzwi.js` (drzwi: skrzydła, zamki, próg), `klub-swiatla.js` (parkiet, ekran, reflektory, lustrzana kula), `blask.js` (światło lamp na postaciach, poświaty). Dźwięki walki są w `src/character/dzwiek.js`, muzyka w `muzyka.js`. Tekstury klubu robi `narzedzia/klub-tekstury.py`.
 
 Kod tych trybów jest w `src/arena/`. Mapy są opisane w `mapy.js`, a ich światło jest policzone z góry — po każdej zmianie mapy trzeba uruchomić `node narzedzia/arena-swiatlo.mjs assets/arena <osada|port|zaulek|klub|dziedziniec> 80` (inaczej gra ostrzega w konsoli, że światło jest nieaktualne).
 

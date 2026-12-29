@@ -13,7 +13,7 @@ export const LM = 1024;      // szerokość mapy światła
 const E = 1e-3;
 
 export class Budowa {
-  constructor() { this.kloc = []; this.siatki = []; this.lampy = []; this.start = [[], []]; this.modele = []; this.napisy = []; this.neony = []; this.rzeczy = []; this.strefy = []; this.t = (x, z) => [x, z]; this.obr = 0; }
+  constructor() { this.kloc = []; this.siatki = []; this.lampy = []; this.start = [[], []]; this.modele = []; this.napisy = []; this.neony = []; this.rzeczy = []; this.strefy = []; this.drzwi = []; this.t = (x, z) => [x, z]; this.obr = 0; }
   // to samo dwa razy: raz normalnie, raz obrócone o 180° (mapa sprawiedliwa dla obu drużyn); fn(strona)
   sym(fn) { fn(0); const t = this.t; this.obr = 1; this.t = (x, z) => { const [a, b] = t(x, z); return [-a, -b]; }; fn(1); this.t = t; this.obr = 0; }
   // klocek; mat: nazwa albo { b: boki, g: góra, d: dół, px, nx, pz, nz }; opcje: kol (barwa), duch (bez kolizji), niewid (tylko kolizja i cień), bezC (nie rzuca cienia), gest (gęstość mapy światła), skala, obrT (tekstura obrócona), mocS (świeci samo)
@@ -111,6 +111,7 @@ export function scianki(B, gestosc = 7) {
 // podział na kratki w poziomie: szybkie pytanie „jakie klocki są w pobliżu”
 export function siec(K, r = 2) {
   const m = new Map(), kl = (i, j) => i * 4096 + j, pusta = []; K.forEach((k, n) => { for (let i = Math.floor(k.x0 / r - 0.01); i <= Math.floor(k.x1 / r + 0.01); i++) for (let j = Math.floor(k.z0 / r - 0.01); j <= Math.floor(k.z1 / r + 0.01); j++) { const q = kl(i, j); let L = m.get(q); if (!L) m.set(q, L = []); L.push(n); } });
-  return { r, w: (x, z) => m.get(kl(Math.floor(x / r), Math.floor(z / r))) || pusta };
+  // dodaj: klocek dopisany później (drzwi) trafia do tych samych kratek pod numerem n
+  return { r, w: (x, z) => m.get(kl(Math.floor(x / r), Math.floor(z / r))) || pusta, dodaj(k, n) { for (let i = Math.floor(k.x0 / r - 0.01); i <= Math.floor(k.x1 / r + 0.01); i++) for (let j = Math.floor(k.z0 / r - 0.01); j <= Math.floor(k.z1 / r + 0.01); j++) { const q = kl(i, j); let L = m.get(q); if (!L) m.set(q, L = []); L.push(n); } } };
 }
 export function suma(B) { let h = 7; const d = (v) => { h = Math.imul(h ^ Math.round(v * 1000), 16777619) >>> 0; }; for (const k of B.kloc) { d(k.x0); d(k.y0); d(k.z0); d(k.x1); d(k.y1); d(k.z1); d(k.gest || 0); d(k.niewid ? 1 : 0); } for (const s of B.siatki) { d(s.P.length); d(s.P[0]); d(s.P[1]); } return h; }

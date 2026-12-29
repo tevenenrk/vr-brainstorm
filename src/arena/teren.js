@@ -7,6 +7,9 @@ export class Teren {
     this.K = M.B.kloc.filter((k) => !k.duch); this.g = M.granice; this.siec = siec(this.K, 2); this.znak = new Uint32Array(this.K.length); this.nrZ = 0; this.tr = { t: 0, nx: 0, ny: 0, nz: 0, k: null };
     this.nawigacja();
   }
+  // Klocek dopisany po zbudowaniu mapy (skrzydło drzwi). Siatka dróg go nie widzi — kto ma przejść, temu drzwi się otwierają.
+  // Wyłącza się go, chowając pod ziemię (y0 = y1 = −30), bo kratki pamiętają tylko jego miejsce w poziomie.
+  dodaj(k) { this.K.push(k); this.siec.dodaj(k, this.K.length - 1); if (this.znak.length < this.K.length) { const z = new Uint32Array(this.K.length + 32); z.set(this.znak); this.znak = z; } return k; }
   // przesuwa walec (stopy w p, promień r, wysokość h) o dx, dz ze ślizganiem się po ścianach; zwraca true, gdy coś zatrzymało
   rusz(p, dx, dz, r = 0.28, h = 1.75) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / (r * 0.7))); let stop = false;

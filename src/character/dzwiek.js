@@ -67,6 +67,9 @@ export function graj(co, sila = 1, strona = 0, odm = 0) {
   }
   else if (co === 'drewno') { wiatr(1900 * r, 260, 0.1, 0.5 * s, 1.4, 'bandpass', 0.002); ton(320 * r, 120, 0.09, 0.25 * s); wiatr(3200, 900, 0.06, 0.25 * s, 2, 'bandpass', 0.03); wiatr(2400 * r, 700, 0.04, 0.16 * s, 2.5, 'bandpass', 0.002, 0.05 + Math.random() * 0.04); ton(150 * r, 70, 0.12, 0.14 * s, 0.01); }
   else if (co === 'metal') { const f = 700 + Math.random() * 500; for (const [k, g] of [[1, 0.09], [2.76, 0.07], [5.4, 0.045], [8.9, 0.02], [11.3, 0.012]]) ton(f * k, f * k * 0.985, 0.18 + 0.4 / k, g * s); wiatr(4000, 1500, 0.04, 0.2 * s, 0.8, 'highpass', 0.001); ton(f * 0.5, f * 0.49, 0.22, 0.035 * s); }
+  // drzwi otwarte kopnięciem: tąpnięcie skrzydła, trzask drewna i brzęk okuć; zamek: suchy szczęk i krótkie skrzypnięcie zawiasu
+  else if (co === 'drzwi') { ton(120 * r, 44, 0.2, 0.5 * s); wiatr(1500 * r, 200, 0.12, 0.5 * s, 1.1, 'bandpass', 0.002); wiatr(3400, 1100, 0.05, 0.22 * s, 2, 'bandpass', 0.002, 0.02); ton(1900 * r, 1850 * r, 0.12, 0.03 * s, 0.03); wiatr(700, 180, 0.2, 0.2 * s, 0.7, 'lowpass', 0.004, 0.16); ton(96 * r, 50, 0.12, 0.2 * s, 0.17); }
+  else if (co === 'zamek') { wiatr(4200, 2200, 0.02, 0.3 * s, 2, 'bandpass', 0.001); ton(1400 * r, 900, 0.03, 0.1 * s); wiatr(3600, 1800, 0.025, 0.24 * s, 2, 'bandpass', 0.001, 0.09); ton(520 * r, 760 * r, 0.3, 0.03 * s, 0.16, 'sawtooth'); }
   else if (co === 'stuk') { wiatr(900 * r, 220, 0.06, 0.25 * s, 1, 'bandpass', 0.002); ton(210 * r, 90, 0.07, 0.16 * s); }
   else if (co === 'ostrze') { wiatr(3400 * r, 700, 0.09, 0.3 * s, 1.2, 'bandpass', 0.003); ton(130 * r, 60, 0.1, 0.25 * s); wiatr(6500, 3800, 0.05, 0.07 * s, 4, 'bandpass', 0.002); }
   else if (co === 'gaz') { wiatr(3000, 1200, 1.3, 0.35, 0.5, 'highpass', 0.02); wiatr(900, 300, 0.9, 0.12, 0.6, 'bandpass', 0.05); }
